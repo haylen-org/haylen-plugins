@@ -1,0 +1,29 @@
+{
+    "contract": 122,
+    "id": "revenuecat",
+    "name": "RevenueCat",
+    "version": "1.0.0",
+    "description": "In-app purchases and subscriptions through RevenueCat, with offerings, purchases, restores, entitlements and the user of the app, on Apple platforms and Android.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {
+        "lua": {},
+        "apple": {"platforms": ["ios", "catalyst", "tvos", "macos"], "class": "RevenueCatPlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.revenuecat.RevenueCatPlugin"}
+    },
+    "parameters": {
+        "appleApiKey": {"type": "string", "platforms": ["ios", "catalyst", "tvos", "macos"], "required": true, "description": "The public Apple API key of the RevenueCat project, which starts with appl_."},
+        "androidApiKey": {"type": "string", "platforms": ["android"], "required": true, "description": "The public Google API key of the RevenueCat project, which starts with goog_."},
+        "debugLogs": {"type": "boolean", "default": false, "description": "Whether the SDK writes its debug log."}
+    },
+    "contributions": [
+        {
+            "type": "apple.swiftPackage",
+            "platforms": ["ios", "catalyst", "tvos", "macos"],
+            "name": "RevenueCat",
+            "url": "https://github.com/RevenueCat/purchases-ios-spm.git",
+            "exactVersion": "5.102.3",
+            "products": ["RevenueCat"]
+        },
+        {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "macos"], "name": "StoreKit.framework"}
+    ]
+}

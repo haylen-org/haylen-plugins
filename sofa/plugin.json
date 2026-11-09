@@ -1,0 +1,12 @@
+{
+    "contract": 146,
+    "id": "sofa",
+    "name": "SOFA",
+    "version": "1.0.0",
+    "description": "Loads the measured responses of the ears of a head that SOFA files hold, as the asset type sofa.hrtfSet, and gives them to the binaural voices of the mixer.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {
+        "lua": {},
+        "engine": {"cmake": "engine", "entry": "haylen_plugin_sofa"}
+    }
+}

@@ -1,0 +1,29 @@
+{
+    "contract": 122,
+    "id": "app-tracking-transparency",
+    "name": "App Tracking Transparency",
+    "version": "1.0.0",
+    "description": "The permission tracking, which asks the person on Apple platforms whether the app may track them across the apps and websites of other companies, and the advertising identifier once they allow it.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {
+        "lua": {},
+        "apple": {"platforms": ["ios", "catalyst", "tvos", "macos"], "class": "AppTrackingTransparencyPlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.apptrackingtransparency.AppTrackingTransparencyPlugin"},
+        "web": {"module": "web/app-tracking-transparency.js"}
+    },
+    "dependencies": {"permissions": "1.0.0"},
+    "permissions": ["tracking"],
+    "parameters": {
+        "trackingDescription": {
+            "type": "string",
+            "platforms": ["ios", "catalyst", "tvos", "macos"],
+            "default": "Your data is used to show you ads that are more relevant to you.",
+            "description": "The text of the prompt that tells the person why the app asks, the NSUserTrackingUsageDescription of the app."
+        }
+    },
+    "contributions": [
+        {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "macos"], "name": "AppTrackingTransparency.framework"},
+        {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "macos"], "name": "AdSupport.framework"},
+        {"type": "apple.infoPlist", "platforms": ["ios", "catalyst", "tvos", "macos"], "values": {"NSUserTrackingUsageDescription": "${trackingDescription}"}}
+    ]
+}

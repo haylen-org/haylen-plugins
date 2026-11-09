@@ -1,0 +1,20 @@
+# The engine part of the Audio Player plugin, a plugin of the engine contract that the Windows and Linux apps of the plugin link in and that the desktop player loads as a library. The tooling builds the target `haylen-plugin-audio-player` against the SDK of the engine, whose target `haylen::native` gives it the headers of the contract and nlohmann/json. On Windows it plays the queue with the media player of the Windows Runtime through C++/WinRT, whose headers come with the Windows SDK. On Linux it serves the MPRIS interface on the session bus through GDBus, whose headers come with the package `libglib2.0-dev` of Debian and Ubuntu and `glib2-devel` of Fedora, and whose library every Linux desktop has.
+cmake_minimum_required(VERSION 3.28...4.4)
+project(audio-player-engine LANGUAGES CXX)
+
+find_package(haylen CONFIG REQUIRED)
+
+add_library(haylen-plugin-audio-player AudioPlayerBridge.cpp AudioPlayerEngine.cpp AudioPlayerPlugin.cpp)
+target_link_libraries(haylen-plugin-audio-player PRIVATE haylen::native)
+target_compile_features(haylen-plugin-audio-player PRIVATE cxx_std_20)
+if(WIN32)
+  target_sources(haylen-plugin-audio-player PRIVATE windows/SystemPlayer.cpp)
+  target_compile_definitions(haylen-plugin-audio-player PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+  target_link_libraries(haylen-plugin-audio-player PRIVATE windowsapp shlwapi shcore)
+else()
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0)
+  target_sources(haylen-plugin-audio-player PRIVATE linux/SystemPlayer.cpp)
+  target_link_libraries(haylen-plugin-audio-player PRIVATE PkgConfig::GIO)
+endif()
+set_target_properties(haylen-plugin-audio-player PROPERTIES CXX_EXTENSIONS OFF CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)

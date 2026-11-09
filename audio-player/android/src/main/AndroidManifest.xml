@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- A foreground service of the type that plays media, which Android 14 and later grant with the permission of the type. The media notification needs no permission to post, since Android exempts the notifications of a media session. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- The player keeps the processor and the Wi-Fi awake while it streams with the screen off. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <application>
+        <!-- The media library service that Android Auto, Android Automotive OS, Wear OS, the assistant and the media notification bind to. It keeps the app in the foreground while the queue plays, so the engine keeps the sound playing in the background, as it does for every app whose merged manifest declares a service of this type. -->
+        <!-- Those hosts find a media app by these intent filters and bind to the service, which must be exported without a permission, as the page https://developer.android.com/media/media3/session/serve-content#manifest sets. Its callers reach only the library that the app chose to show and the controls that the media notification offers to every app, so the lint finding "ExportedService" is ignored on this element alone. -->
+        <service
+            android:name="com.haylen.plugins.audioplayer.AudioPlayerService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <!-- Declares the app as a media app of Android Auto (https://developer.android.com/training/cars/media#manifest-car-app). -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+    </application>
+</manifest>

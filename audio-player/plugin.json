@@ -1,0 +1,40 @@
+{
+    "contract": 200,
+    "id": "audio-player",
+    "name": "Audio Player",
+    "version": "1.0.0",
+    "description": "Plays a queue of songs, podcasts and radio stations through the player of each platform or through the mixer of the app, shows them in the now playing controls of the system, whose commands reach the app, keeps playing in the background and serves the media library of the app to cars, watches and the assistant.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {
+        "lua": {},
+        "engine": {"platforms": ["windows", "linux"], "cmake": "engine", "entry": "haylen_plugin_audio_player"},
+        "apple": {"class": "AudioPlayerPlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.audioplayer.AudioPlayerPlugin"},
+        "web": {"module": "web/audio-player.js"}
+    },
+    "parameters": {
+        "channelName": {
+            "type": "string",
+            "platforms": ["android"],
+            "default": "Playback",
+            "description": "Name of the notification channel of the media notification, which the person sees in the settings of the app."
+        },
+        "cacheSize": {
+            "type": "integer",
+            "platforms": ["android"],
+            "default": 268435456,
+            "description": "Bytes that the cache of the remote items keeps on the device at most, the least recently played leaving first."
+        },
+        "libraryWait": {
+            "type": "number",
+            "platforms": ["android"],
+            "default": 4,
+            "description": "Seconds that a car, a watch or the assistant waits for the Lua of the app to list a folder of the media library that the plugin did not keep yet."
+        }
+    },
+    "contributions": [
+        {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "AVFoundation.framework"},
+        {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "MediaPlayer.framework"},
+        {"type": "apple.infoPlist", "platforms": ["ios", "tvos", "visionos"], "values": {"UIBackgroundModes": ["audio"]}}
+    ]
+}

@@ -1,0 +1,17 @@
+{
+    "contract": 122,
+    "id": "google-analytics",
+    "name": "Google Analytics",
+    "version": "1.0.0",
+    "description": "Sends the events of a web app to Google Analytics 4 through gtag.js, with user properties and consent.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {"lua": {}, "web": {"module": "web/google-analytics.js"}},
+    "parameters": {
+        "measurementId": {"type": "string", "platforms": ["web"], "required": true, "description": "The measurement ID of the web data stream of the Google Analytics property, such as G-XXXXXXXXXX."},
+        "consentDefault": {
+            "type": "string",
+            "default": "granted",
+            "description": "The consent that the page starts with for the storage of Analytics and of ads, granted or denied, which setConsent changes once the person chose."
+        }
+    }
+}

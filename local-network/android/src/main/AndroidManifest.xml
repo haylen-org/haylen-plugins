@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The local network that the permission "localNetwork" asks the person for on Android 17 and later, of the group of nearby devices. Earlier versions of Android do not know it and reach the local network with "INTERNET". The picker of services needs no permission. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+</manifest>

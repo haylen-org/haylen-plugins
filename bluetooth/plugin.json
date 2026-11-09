@@ -1,0 +1,36 @@
+{
+    "contract": 122,
+    "id": "bluetooth",
+    "name": "Bluetooth",
+    "version": "1.0.0",
+    "description": "Bluetooth Low Energy as a central: scan, connect, services, characteristics, reads, writes and notifications.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {
+        "lua": {},
+        "engine": {"platforms": ["windows", "linux"], "cmake": "engine", "entry": "haylen_plugin_bluetooth"},
+        "apple": {"class": "BluetoothPlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.bluetooth.BluetoothPlugin"},
+        "web": {"module": "web/bluetooth.js"}
+    },
+    "dependencies": {"permissions": "1.0.0"},
+    "permissions": ["bluetooth"],
+    "parameters": {
+        "bluetoothUsage": {
+            "type": "string",
+            "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"],
+            "default": "The app connects to Bluetooth devices.",
+            "description": "Text of the Bluetooth permission prompt on Apple platforms."
+        },
+        "macBluetooth": {
+            "type": "boolean",
+            "platforms": ["catalyst", "macos"],
+            "default": true,
+            "description": "Whether the Mac app signs with the entitlement of the App Sandbox that Bluetooth needs. The parameter has a value on the Mac alone, so the other platforms leave the entitlement out."
+        }
+    },
+    "contributions": [
+        {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "CoreBluetooth.framework"},
+        {"type": "apple.infoPlist", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "values": {"NSBluetoothAlwaysUsageDescription": "${bluetoothUsage}"}},
+        {"type": "apple.entitlements", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "values": {"com.apple.security.device.bluetooth": "${macBluetooth}"}}
+    ]
+}

@@ -1,0 +1,38 @@
+{
+    "contract": 122,
+    "id": "camera",
+    "name": "Camera",
+    "version": "1.0.0",
+    "description": "The cameras of the device into a video stream, with photos as JPEG bytes and the permission camera.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {
+        "lua": {},
+        "engine": {"platforms": ["macos", "windows", "linux"], "cmake": "engine", "entry": "haylen_plugin_camera"},
+        "apple": {"class": "CameraPlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.camera.CameraPlugin"},
+        "web": {"module": "web/camera.js"}
+    },
+    "dependencies": {"permissions": "1.0.0"},
+    "permissions": ["camera"],
+    "parameters": {
+        "cameraUsage": {
+            "type": "string",
+            "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"],
+            "default": "The app shows the camera.",
+            "description": "The text of the camera prompt on Apple platforms, the NSCameraUsageDescription of the Info.plist."
+        },
+        "macEntitlement": {
+            "type": "boolean",
+            "platforms": ["macos"],
+            "default": true,
+            "description": "Whether the macOS app signs with the entitlement com.apple.security.device.camera, without which the hardened runtime gives the app no camera. The parameter has a value on macOS alone, so the other platforms leave the entitlement out."
+        }
+    },
+    "contributions": [
+        {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "AVFoundation.framework"},
+        {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "CoreMedia.framework"},
+        {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "ImageIO.framework"},
+        {"type": "apple.infoPlist", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "values": {"NSCameraUsageDescription": "${cameraUsage}"}},
+        {"type": "apple.entitlements", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "values": {"com.apple.security.device.camera": "${macEntitlement}"}}
+    ]
+}

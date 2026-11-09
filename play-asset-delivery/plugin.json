@@ -1,0 +1,19 @@
+{
+    "contract": 122,
+    "id": "play-asset-delivery",
+    "name": "Play Asset Delivery",
+    "version": "1.0.0",
+    "description": "Delivers the named packs of the content of an app as asset packs of Google Play, which Play downloads right after the install or when the app asks for them.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {"lua": {}, "android": {"module": "android", "class": "com.haylen.plugins.playassetdelivery.PlayAssetDeliveryPlugin"}},
+    "parameters": {
+        "fastFollowPacks": {
+            "type": "array",
+            "default": [],
+            "description": "The named packs of the content that Google Play downloads right after the install, while the others download when the app loads one of their assets."
+        }
+    },
+    "contributions": [
+        {"type": "android.assetPacks", "platforms": ["android"], "fastFollow": "${fastFollowPacks}"}
+    ]
+}

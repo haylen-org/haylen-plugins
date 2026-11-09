@@ -1,0 +1,27 @@
+{
+    "contract": 122,
+    "id": "firebase-analytics",
+    "name": "Firebase Analytics",
+    "version": "1.0.0",
+    "description": "Logs events, user properties and consent to Google Analytics through Firebase on iOS, Android and the web.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {
+        "lua": {},
+        "apple": {"platforms": ["ios"], "class": "FirebaseAnalyticsPlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.firebaseanalytics.FirebaseAnalyticsPlugin"},
+        "web": {"module": "web/firebase-analytics.js"}
+    },
+    "dependencies": {"firebase": "1.0"},
+    "parameters": {
+        "collectionEnabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether Analytics collects from the start. An app that asks for consent first sets it to false and calls setCollectionEnabled once the person agrees."
+        }
+    },
+    "contributions": [
+        {"type": "apple.swiftPackage", "platforms": ["ios"], "name": "Firebase", "url": "https://github.com/firebase/firebase-ios-sdk.git", "exactVersion": "13.1.1", "products": ["FirebaseAnalytics"]},
+        {"type": "apple.infoPlist", "platforms": ["ios"], "values": {"FIREBASE_ANALYTICS_COLLECTION_ENABLED": "${collectionEnabled}"}},
+        {"type": "android.manifestPlaceholder", "platforms": ["android"], "name": "firebaseAnalyticsCollectionEnabled", "value": "${collectionEnabled}"}
+    ]
+}

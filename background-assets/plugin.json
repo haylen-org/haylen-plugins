@@ -1,0 +1,37 @@
+{
+    "contract": 122,
+    "id": "background-assets",
+    "name": "Background Assets",
+    "version": "1.0.0",
+    "description": "Delivers the named packs of the content of an app as asset packs that the App Store hosts with Background Assets, which the system downloads with the install or when the app asks for them, on iOS, tvOS and visionOS.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {"lua": {}, "apple": {"platforms": ["ios", "tvos", "visionos"], "class": "BackgroundAssetsPlugin", "sources": "apple"}},
+    "parameters": {
+        "prefetchPacks": {
+            "type": "array",
+            "default": [],
+            "description": "The named packs of the content that the system downloads with the install and every update, while the others download when the app loads one of their assets."
+        }
+    },
+    "contributions": [
+        {"type": "apple.framework", "platforms": ["ios", "tvos", "visionos"], "name": "BackgroundAssets.framework"},
+        {
+            "type": "apple.infoPlist",
+            "platforms": ["ios", "tvos", "visionos"],
+            "values": {"BAAppGroupID": "group.$(HAYLEN_BUNDLE_IDENTIFIER)", "BAHasManagedAssetPacks": true, "BAUsesAppleHosting": true}
+        },
+        {"type": "apple.entitlements", "platforms": ["ios", "tvos", "visionos"], "values": {"com.apple.security.application-groups": ["group.$(HAYLEN_BUNDLE_IDENTIFIER)"]}},
+        {
+            "type": "apple.appExtension",
+            "platforms": ["ios", "tvos", "visionos"],
+            "name": "Downloads",
+            "kind": "extensionKit",
+            "point": "com.apple.background-asset-downloader-extension",
+            "sources": "apple-extension",
+            "minimumVersion": "26.0",
+            "frameworks": ["BackgroundAssets.framework", "StoreKit.framework"],
+            "entitlements": {"com.apple.security.application-groups": ["group.$(HAYLEN_BUNDLE_IDENTIFIER)"]}
+        },
+        {"type": "apple.assetPacks", "platforms": ["ios", "tvos", "visionos"], "prefetch": "${prefetchPacks}"}
+    ]
+}

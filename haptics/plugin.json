@@ -1,0 +1,18 @@
+{
+    "contract": 122,
+    "id": "haptics",
+    "name": "Haptics",
+    "version": "1.0.0",
+    "description": "Vibrates the device and plays the impacts, selection ticks and notification feedback of its haptic engine.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {
+        "lua": {},
+        "engine": {"platforms": ["macos", "windows", "linux"], "cmake": "engine", "entry": "haylen_plugin_haptics"},
+        "apple": {"class": "HapticsPlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.haptics.HapticsPlugin"},
+        "web": {"module": "web/haptics.js"}
+    },
+    "contributions": [
+        {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "CoreHaptics.framework"}
+    ]
+}

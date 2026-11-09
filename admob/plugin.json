@@ -1,0 +1,44 @@
+{
+    "contract": 122,
+    "id": "admob",
+    "name": "AdMob",
+    "version": "1.0.0",
+    "description": "The banner, interstitial and rewarded ads of Google AdMob, with the consent form of the User Messaging Platform, on iOS and Android.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {"lua": {}, "apple": {"platforms": ["ios"], "class": "AdMobPlugin", "sources": "apple"}, "android": {"module": "android", "class": "com.haylen.plugins.admob.AdMobPlugin"}},
+    "parameters": {
+        "iosAppId": {
+            "type": "string",
+            "platforms": ["ios"],
+            "required": true,
+            "description": "The app ID of the iOS app in AdMob, such as ca-app-pub-3940256099942544~1458002511, the one of the test ads of Google."
+        },
+        "androidAppId": {
+            "type": "string",
+            "platforms": ["android"],
+            "required": true,
+            "description": "The app ID of the Android app in AdMob, such as ca-app-pub-3940256099942544~3347511713, the one of the test ads of Google."
+        },
+        "testDeviceIds": {"type": "array", "default": [], "description": "The IDs of the devices that always receive test ads, which the log of the SDK prints for each device."}
+    },
+    "contributions": [
+        {
+            "type": "apple.swiftPackage",
+            "platforms": ["ios"],
+            "name": "GoogleMobileAds",
+            "url": "https://github.com/googleads/swift-package-manager-google-mobile-ads.git",
+            "exactVersion": "13.12.0",
+            "products": ["GoogleMobileAds"]
+        },
+        {
+            "type": "apple.swiftPackage",
+            "platforms": ["ios"],
+            "name": "GoogleUserMessagingPlatform",
+            "url": "https://github.com/googleads/swift-package-manager-google-user-messaging-platform.git",
+            "exactVersion": "3.1.0",
+            "products": ["GoogleUserMessagingPlatform"]
+        },
+        {"type": "apple.infoPlist", "platforms": ["ios"], "values": {"GADApplicationIdentifier": "${iosAppId}", "SKAdNetworkItems": [{"SKAdNetworkIdentifier": "cstr6suwn9.skadnetwork"}]}},
+        {"type": "android.manifestPlaceholder", "platforms": ["android"], "name": "admobAppId", "value": "${androidAppId}"}
+    ]
+}

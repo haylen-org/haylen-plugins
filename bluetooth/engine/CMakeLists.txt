@@ -1,0 +1,21 @@
+# The engine part of the Bluetooth plugin, a plugin of the engine contract that the apps of the plugin on Windows and Linux link in and that the desktop player loads as a library. The tooling builds the target `haylen-plugin-bluetooth` against the SDK of the engine, whose target `haylen::native` gives it the headers of the contract and nlohmann/json. Each system serves Bluetooth Low Energy through its own API: the Windows Runtime of `Windows.Devices.Bluetooth` through C++/WinRT, whose headers come with the Windows SDK, on Windows, and BlueZ on the system bus through libdbus on Linux, whose headers come with the package `libdbus-1-dev` of Debian and Ubuntu and `dbus-devel` of Fedora.
+cmake_minimum_required(VERSION 3.28...4.4)
+project(bluetooth-engine LANGUAGES CXX)
+
+find_package(haylen CONFIG REQUIRED)
+
+add_library(haylen-plugin-bluetooth BluetoothBridge.cpp BluetoothEngine.cpp BluetoothPlugin.cpp BluetoothRequest.cpp)
+target_link_libraries(haylen-plugin-bluetooth PRIVATE haylen::native)
+target_compile_features(haylen-plugin-bluetooth PRIVATE cxx_std_20)
+if(WIN32)
+  target_sources(haylen-plugin-bluetooth PRIVATE WindowsBluetooth.cpp WindowsBluetoothWorker.cpp)
+  target_compile_definitions(haylen-plugin-bluetooth PRIVATE NOMINMAX)
+  target_link_libraries(haylen-plugin-bluetooth PRIVATE windowsapp)
+else()
+  find_package(PkgConfig REQUIRED)
+  find_package(Threads REQUIRED)
+  pkg_check_modules(DBUS REQUIRED IMPORTED_TARGET dbus-1)
+  target_sources(haylen-plugin-bluetooth PRIVATE BluezObject.cpp LinuxBluetooth.cpp)
+  target_link_libraries(haylen-plugin-bluetooth PRIVATE PkgConfig::DBUS Threads::Threads)
+endif()
+set_target_properties(haylen-plugin-bluetooth PROPERTIES CXX_EXTENSIONS OFF CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)

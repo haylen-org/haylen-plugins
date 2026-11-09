@@ -1,0 +1,41 @@
+{
+    "contract": 122,
+    "id": "firebase",
+    "name": "Firebase",
+    "version": "1.0.0",
+    "description": "Configures the Firebase app that the other Firebase plugins use, from the configuration files of the Firebase project.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {
+        "lua": {},
+        "apple": {"platforms": ["ios"], "class": "FirebasePlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.firebase.FirebasePlugin"},
+        "web": {"module": "web/firebase.js"}
+    },
+    "parameters": {
+        "servicesPlist": {
+            "type": "file",
+            "platforms": ["ios"],
+            "required": true,
+            "description": "The GoogleService-Info.plist of the iOS app of the Firebase project, relative to the app folder, such as platform/firebase/GoogleService-Info.plist."
+        },
+        "servicesJson": {
+            "type": "file",
+            "platforms": ["android"],
+            "required": true,
+            "description": "The google-services.json of the Android app of the Firebase project, relative to the app folder, such as platform/firebase/google-services.json."
+        },
+        "webConfig": {
+            "type": "object",
+            "platforms": ["web"],
+            "required": true,
+            "description": "The configuration object of the web app of the Firebase project, with apiKey, authDomain, projectId, appId, messagingSenderId and measurementId."
+        }
+    },
+    "contributions": [
+        {"type": "apple.swiftPackage", "platforms": ["ios"], "name": "Firebase", "url": "https://github.com/firebase/firebase-ios-sdk.git", "exactVersion": "13.1.1", "products": ["FirebaseCore"]},
+        {"type": "apple.infoPlist", "platforms": ["ios"], "values": {"FirebaseAppDelegateProxyEnabled": false}},
+        {"type": "apple.resource", "platforms": ["ios"], "path": "${servicesPlist}"},
+        {"type": "android.gradlePlugin", "platforms": ["android"], "id": "com.google.gms.google-services", "version": "4.5.0"},
+        {"type": "android.projectFile", "platforms": ["android"], "from": "${servicesJson}", "to": "app/google-services.json"}
+    ]
+}

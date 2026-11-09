@@ -1,0 +1,27 @@
+{
+    "name": "SOFA Sample",
+    "identifier": "com.haylen.sofa",
+    "version": "1.0.0",
+    "category": "utility",
+    "description": "Loads a set of head responses from a SOFA file, shows what it holds and plays a sound around the head through it.",
+    "orientation": "any",
+    "window": {
+        "title": "SOFA Sample",
+        "width": 1280,
+        "height": 720,
+        "resizable": true
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "clearColor": "#FF101418",
+    "splash": {
+        "logo": "logo.png",
+        "background": "#FF101418"
+    },
+    "plugins": {
+        "sofa": {"path": ".."}
+    }
+}
