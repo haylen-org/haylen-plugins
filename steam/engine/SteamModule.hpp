@@ -15,9 +15,6 @@ class SteamModule final {
     // Loads the library and answers nothing when no folder holds it, with the reason in `failure`.
     [[nodiscard]] static std::unique_ptr<SteamModule> load(std::string& failure);
 
-    // The folders where the library and the file of the app id lie, the folder of the binary first.
-    [[nodiscard]] static std::vector<std::filesystem::path> getFolders();
-
     SteamModule(const SteamModule&) = delete;
     SteamModule& operator=(const SteamModule&) = delete;
 
@@ -42,6 +39,8 @@ class SteamModule final {
 
     explicit SteamModule(void* value) : handle(value) {}
 
+    // The folders where the library lies, the folder of the binary first.
+    [[nodiscard]] static std::vector<std::filesystem::path> getFolders();
     [[nodiscard]] static std::filesystem::path getBinaryFolder();
     [[nodiscard]] static void* open(const std::filesystem::path& path);
 

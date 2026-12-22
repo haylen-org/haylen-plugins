@@ -7,8 +7,7 @@
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-// The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
-extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_steam(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
+extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_steam_process(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
     static_cast<void>(kernel);
     return steam::SteamEngine::define(definition);
 }
@@ -22,6 +21,7 @@ HaylenResult SteamEngine::define(HaylenPluginDefinition* definition) {
         {.service = Contract::text(HAYLEN_CORE_LIFETIMES_SERVICE), .flags = 0, .resolved = &instance.lifetimes},
         {.service = Contract::text(HAYLEN_CORE_PROCESS_SERVICE), .flags = 0, .resolved = &instance.process},
         {.service = Contract::text(HAYLEN_CORE_LOG_SERVICE), .flags = 0, .resolved = &instance.logs},
+        {.service = Contract::text(HAYLEN_CORE_PLUGIN_PARAMETERS_SERVICE), .flags = 0, .resolved = &instance.parameters},
         {.service = Contract::text(HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE), .flags = 0, .resolved = &instance.services.replies},
     }};
     instance.provisions = {{
@@ -50,8 +50,15 @@ HaylenResult SteamEngine::define(HaylenPluginDefinition* definition) {
 HaylenResult SteamEngine::startProcess(void* self, const HaylenKernel*, HaylenError* error) {
     auto* part = static_cast<SteamEngine*>(self);
     return Contract::guard(error, [&]() -> HaylenResult {
+        HaylenVariant values{};
+        const auto* table = static_cast<const HaylenCorePluginParametersTable*>(part->parameters.table);
+        const HaylenResult read = table->get(part->parameters.self, Contract::text(kId), &values, error);
+        if (read != HAYLEN_RESULT_OK) {
+            return read;
+        }
+
         std::string reason;
-        const SteamClient::Start started = part->client.start(reason);
+        const SteamClient::Start started = part->client.start(values, reason);
         if (started == SteamClient::Start::Relaunch) {
             return static_cast<const HaylenCoreProcessTable*>(part->process.table)->exit(part->process.self, 0, Contract::text(reason), error);
         }

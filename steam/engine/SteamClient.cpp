@@ -1,16 +1,22 @@
 #include "SteamClient.hpp"
 
 #include <algorithm>
-#include <fstream>
 #include <iterator>
+#include <limits>
 #include <string_view>
 #include <utility>
 
-#include <nlohmann/json.hpp>
+#include "Contract.hpp"
 
 namespace steam {
 
-SteamClient::Start SteamClient::start(std::string& failure) {
+SteamClient::Start SteamClient::start(const HaylenVariant& parameters, std::string& failure) {
+    const std::optional<AppId_t> app = readAppId(parameters, failure);
+    if (!app) {
+        reason = failure;
+        return Start::Unavailable;
+    }
+
     module = SteamModule::load(failure);
     if (module == nullptr || !resolve()) {
         reason = failure.empty() ? "The Steam API library of the app is not one of the Steamworks SDK that the plugin was built with. Build the app again." : failure;
@@ -18,15 +24,12 @@ SteamClient::Start SteamClient::start(std::string& failure) {
         return Start::Unavailable;
     }
 
-    // A Debug run names the app to Steam through the variables of the Steamworks SDK, so Steam serves an app that it did not start.
-    const std::string development = SteamModule::getEnvironment("HAYLEN_STEAM_APP_ID");
-    if (!development.empty()) {
-        SteamModule::setEnvironment("SteamAppId", development);
-        SteamModule::setEnvironment("SteamGameId", development);
-    }
-
-    const std::uint32_t app = readAppId();
-    if (app != 0 && restart(app)) {
+    // A Debug run names the app to Steam through the variables of the Steamworks SDK, so Steam serves an app that it did not start, and every other run that Steam did not start goes through Steam again.
+    if (SteamModule::getEnvironment("HAYLEN_STEAM_DEBUG_RUN") == "true") {
+        const std::string named = std::to_string(*app);
+        SteamModule::setEnvironment("SteamAppId", named);
+        SteamModule::setEnvironment("SteamGameId", named);
+    } else if (restart(*app)) {
         failure = "Steam starts the app again through itself, since it did not start it.";
         return Start::Relaunch;
     }
@@ -106,21 +109,20 @@ void SteamClient::dispatch() {
     }
 }
 
-// The build step writes the file only into a built app, so the relaunch never happens in a run of the player or a Debug run.
-std::uint32_t SteamClient::readAppId() {
-    for (const std::filesystem::path& folder : SteamModule::getFolders()) {
-        std::ifstream file(folder / "haylen-steam.json");
-        if (!file) {
-            continue;
-        }
-
-        const nlohmann::json parsed = nlohmann::json::parse(file, nullptr, false);
-        if (parsed.is_object() && parsed.value("appId", 0) > 0) {
-            return parsed.value("appId", std::uint32_t{0});
+// The tooling checks that the parameter is a whole number, and a Steam app id is above 0 and fits 32 bits.
+std::optional<AppId_t> SteamClient::readAppId(const HaylenVariant& parameters, std::string& failure) {
+    if (parameters.kind == HAYLEN_VARIANT_MAP) {
+        const HaylenVariantMap& map = parameters.value.map;
+        for (std::size_t index = 0; index < map.count; ++index) {
+            const HaylenVariant& value = map.values[index];
+            if (Contract::view(map.keys[index]) == "appId" && value.kind == HAYLEN_VARIANT_INTEGER && value.value.integer > 0 && value.value.integer <= std::numeric_limits<AppId_t>::max()) {
+                return static_cast<AppId_t>(value.value.integer);
+            }
         }
     }
 
-    return 0;
+    failure = "The parameter \"appId\" of the plugin \"steam\" holds no Steam app id. Give it the app id that Steamworks shows on the page of the app, a whole number such as 480, in \"haylen.json\".";
+    return std::nullopt;
 }
 
 bool SteamClient::resolve() {

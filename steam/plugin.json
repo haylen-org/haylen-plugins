@@ -1,5 +1,5 @@
 {
-    "contract": 200,
+    "contract": 236,
     "id": "steam",
     "name": "Steam",
     "version": "1.0.0",
@@ -7,19 +7,19 @@
     "platforms": ["macos", "windows", "linux"],
     "parts": {
         "lua": {},
-        "engine": {"cmake": "engine", "entry": "haylen_plugin_steam", "scope": "process"}
+        "engine": {"cmake": "engine", "processEntry": "haylen_plugin_steam_process"}
     },
     "parameters": {
-        "appId": {"type": "string", "required": true, "description": "The Steam app id of the app in digits, such as \"480\", which Steamworks shows on the page of the app."}
+        "appId": {"type": "integer", "required": true, "description": "The Steam app id of the app, a whole number such as 480, which Steamworks shows on the page of the app."}
     },
     "contributions": [
-        {"type": "developmentEnvironment", "platforms": ["macos", "windows", "linux"], "HAYLEN_STEAM_APP_ID": "${appId}"},
+        {"type": "developmentEnvironment", "platforms": ["macos", "windows", "linux"], "HAYLEN_STEAM_DEBUG_RUN": "true"},
         {"type": "toolExtension", "platforms": ["windows", "linux"], "name": "steamFiles", "kinds": ["buildStep"], "python": {"module": "steam_tools.extension"}},
         {
             "type": "apple.buildScript",
             "platforms": ["macos"],
             "name": "Place the Steam API library",
-            "script": "if [ -z \"$STEAMWORKS_SDK_DIR\" ] || [ ! -f \"$STEAMWORKS_SDK_DIR/redistributable_bin/osx/libsteam_api.dylib\" ]; then echo \"error: The Steam plugin needs the Steamworks SDK. Download it from https://partner.steamgames.com/downloads/list, unpack it and set the environment variable STEAMWORKS_SDK_DIR to its folder sdk.\"; exit 1; fi\nmkdir -p \"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\ncp -f \"$STEAMWORKS_SDK_DIR/redistributable_bin/osx/libsteam_api.dylib\" \"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/libsteam_api.dylib\"\ncodesign --force --timestamp=none --sign \"${EXPANDED_CODE_SIGN_IDENTITY:--}\" \"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/libsteam_api.dylib\"\nprintf '{\"appId\": %s}\\n' \"${appId}\" > \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/haylen-steam.json\"\n",
+            "script": "if [ -z \"$STEAMWORKS_SDK_DIR\" ] || [ ! -f \"$STEAMWORKS_SDK_DIR/redistributable_bin/osx/libsteam_api.dylib\" ]; then echo \"error: The Steam plugin needs the Steamworks SDK. Download it from https://partner.steamgames.com/downloads/list, unpack it and set the environment variable STEAMWORKS_SDK_DIR to its folder sdk.\"; exit 1; fi\nmkdir -p \"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH\"\ncp -f \"$STEAMWORKS_SDK_DIR/redistributable_bin/osx/libsteam_api.dylib\" \"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/libsteam_api.dylib\"\ncodesign --force --timestamp=none --sign \"${EXPANDED_CODE_SIGN_IDENTITY:--}\" \"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/libsteam_api.dylib\"\n",
             "basedOnDependencyAnalysis": false
         }
     ]

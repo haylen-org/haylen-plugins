@@ -24,11 +24,11 @@ std::unique_ptr<SteamModule> SteamModule::load(std::string& failure) {
     return nullptr;
 }
 
-// A macOS app keeps its libraries in the folder `Frameworks` and its files in `Resources` of its bundle, next to the folder of its executable.
+// A macOS app keeps its libraries in the folder `Frameworks` of its bundle, next to the folder of its executable.
 std::vector<std::filesystem::path> SteamModule::getFolders() {
     const std::filesystem::path binary = getBinaryFolder();
 #if defined(__APPLE__)
-    return {binary, binary.parent_path() / "Frameworks", binary.parent_path() / "Resources"};
+    return {binary, binary.parent_path() / "Frameworks"};
 #else
     return {binary};
 #endif

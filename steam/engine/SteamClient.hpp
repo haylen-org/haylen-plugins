@@ -4,6 +4,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -12,6 +13,7 @@
 #include <steam/steam_api.h>
 
 #include "SteamModule.hpp"
+#include "haylen/contract/HaylenContract.h"
 
 namespace steam {
 
@@ -39,8 +41,8 @@ class SteamClient final {
     using Listener = std::function<void(const void* data)>;
     using Completion = std::function<void(const void* data, bool failed)>;
 
-    // Loads the library and starts the API, and answers why it did not in `reason`.
-    [[nodiscard]] Start start(std::string& reason);
+    // Loads the library and starts the API for the app that the parameters of the plugin name, and answers why it did not in `reason`.
+    [[nodiscard]] Start start(const HaylenVariant& parameters, std::string& reason);
     void shutdown();
 
     [[nodiscard]] bool isRunning() const {
@@ -95,8 +97,8 @@ class SteamClient final {
         Completion completion;
     };
 
-    // The Steam id of the app that the build step writes next to the app, which the relaunch through Steam needs, or 0 for a run without it, such as a Debug run that names the app in the environment.
-    [[nodiscard]] static std::uint32_t readAppId();
+    // The Steam app id of the parameter `appId`, which the start of the API and the relaunch through Steam take.
+    [[nodiscard]] static std::optional<AppId_t> readAppId(const HaylenVariant& parameters, std::string& failure);
 
     [[nodiscard]] bool resolve();
     [[nodiscard]] static std::string getVersions();

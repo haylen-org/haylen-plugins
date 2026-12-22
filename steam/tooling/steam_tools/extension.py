@@ -6,7 +6,7 @@ import sys
 
 
 class Extension:
-    """The build step of the Steam plugin on Windows and Linux, which puts the Steam API library of the Steamworks SDK next to the executable of the app and writes the Steam app id that the engine part reads to start the app again through Steam."""
+    """The build step of the Steam plugin on Windows and Linux, which puts the Steam API library of the Steamworks SDK next to the executable of the app."""
 
     LIBRARIES = (
         ("windows", "win64", "steam_api64.dll"),
@@ -33,11 +33,7 @@ class Extension:
         source = pathlib.Path(sdk) / "redistributable_bin" / folder / name
         if not sdk or not source.is_file():
             raise ValueError(f'The Steam plugin needs the Steamworks SDK. Download it from {Extension.DOWNLOAD}, unpack it and set the environment variable "STEAMWORKS_SDK_DIR" to its folder "sdk".')
-        app = start["parameters"]["appId"]
-        if not app.isdigit():
-            raise ValueError(f'The parameter "appId" of the plugin "steam" is the Steam app id in digits, such as "480", not "{app}".')
         shutil.copy2(source, product / name)
-        (product / "haylen-steam.json").write_text(json.dumps({"appId": int(app)}) + "\n", encoding="utf-8")
         Extension.write({"message": "log", "level": "info", "text": f"Placed the Steam API library {name} next to the app."})
 
     @staticmethod

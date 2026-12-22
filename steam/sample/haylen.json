@@ -19,7 +19,7 @@
     "plugins": {
         "steam": {
             "path": "..",
-            "parameters": {"appId": "480"}
+            "parameters": {"appId": 480}
         }
     }
 }

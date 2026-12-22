@@ -23,7 +23,7 @@ An app that ships on Steam and on other stores lists the plugin in a build profi
     "profiles": {
         "steam": {
             "plugins": {
-                "steam": {"git": "https://github.com/haylen-org/haylen-plugins", "ref": "main", "path": "steam", "parameters": {"appId": "480"}}
+                "steam": {"git": "https://github.com/haylen-org/haylen-plugins", "ref": "main", "path": "steam", "parameters": {"appId": 480}}
             },
             "formats": ["steam"]
         }
@@ -33,17 +33,18 @@ An app that ships on Steam and on other stores lists the plugin in a build profi
 
 | Parameter | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `appId` | string | Required | The Steam app id of the app in digits, such as `"480"`, which Steamworks shows on the page of the app. |
+| `appId` | integer | Required | The Steam app id of the app, a whole number such as `480`, which Steamworks shows on the page of the app. |
 
 ## Setup
 
 - **The Steamworks SDK.** Valve hands the SDK only to the partners that sign in to Steamworks, so no repository holds it. Download it from [the downloads of Steamworks](https://partner.steamgames.com/downloads/list), unpack it and set the environment variable `STEAMWORKS_SDK_DIR` to its folder `sdk`, which holds `public` and `redistributable_bin`. Every build of the app reads the SDK from that variable, the machine of each developer and the machines of continuous integration alike, and a build without it stops with a sentence that names the variable and the page of the downloads. The path never goes into `haylen.json`, since it belongs to the machine.
 - **The library of Steam.** The engine part compiles against the headers of the SDK and loads the Steam API library when the app starts. On Windows and Linux the build step `steamFiles` of the plugin copies the library of the SDK next to the executable of every build, and on macOS a build phase of the Xcode project copies it into the folder `Frameworks` of the app and signs it with the identity of the app. The desktop player takes the library next to the engine part that it loads. An app whose folder lacks the library still runs, and `steam.statusAsync` answers why Steam is not there.
-- **Debug runs.** The command `haylen app run` hands the Debug runs the variable `HAYLEN_STEAM_APP_ID` with the `appId` of the plugin, and the engine part names the app to Steam through the variables `SteamAppId` and `SteamGameId` of the Steamworks SDK before the API starts, so Steam serves the app while the Steam client runs and the user owns the app, without the file `steam_appid.txt`. No Release build carries the variable.
-- **The start through Steam.** Every build writes `haylen-steam.json` with the `appId` next to the executable on Windows and Linux and in the folder `Resources` of the app on macOS. A built app that a person starts without Steam asks Steam to start it again, and the process ends at once without opening its window, as Steamworks requires. A Debug run never does, since the Steamworks SDK keeps an app that names itself through the environment.
+- **The app id.** The engine part reads `appId` through the service `haylen.core.PluginParameters` of the engine as the process starts, before any package opens, and hands it to the Steamworks SDK: to `SteamAPI_RestartAppIfNecessary` in every run but a Debug run, which answers whether Steam started the app, and to the variables `SteamAppId` and `SteamGameId` in a Debug run, as the SDK reads them. An `appId` that is not a whole number above 0 that fits 32 bits leaves the app without Steam, and `steam.statusAsync` answers the parameter and what it needs.
+- **Debug runs.** The command `haylen app run` hands the Debug runs the variable `HAYLEN_STEAM_DEBUG_RUN`, and the engine part then names the app to Steam through `SteamAppId` and `SteamGameId` before the API starts, so Steam serves the app while the Steam client runs and the user owns the app, without the file `steam_appid.txt`. No Release build carries the variable.
+- **The start through Steam.** A run that Steam did not start and that is no Debug run asks Steam to start the app again, and the process ends at once without opening its window, as Steamworks requires. So the desktop player run by hand outside `haylen app run` goes through Steam too.
 - **The overlay.** The engine part starts the Steam API before the window of the app opens, so the overlay hooks the graphics of the app. The overlay of Steam draws into the frames that the app presents, so while it shows, the plugin asks for every frame, also in an app whose `window.redraw` is `onChange`.
 - **Steam Input.** The app describes its actions in the action manifest of Steam Input that it uploads in Steamworks, and binds each action of its action map to an action of the manifest with `steam.bindActionAsync`. The plugin starts Steam Input as the API starts and reads the controllers at the start of every frame.
-- **Packages.** The command `haylen app package --format steam` lays the Windows or Linux build out as the depots of Steam, with the library of Steam and `haylen-steam.json` in them, as the distribution guide of Haylen describes. A macOS build ships its app bundle, which holds both.
+- **Packages.** The command `haylen app package --format steam` lays the Windows or Linux build out as the depots of Steam, with the library of Steam in them, as the distribution guide of Haylen describes. A macOS build ships its app bundle, which holds the library.
 
 ## Lua API
 
@@ -212,6 +213,14 @@ end, {owner = scene})
 | `steam.bindAction`, `steam.unbindAction`, `steam.activateActionSet`, `steam.actionOrigins` | `{action, steamAction, analog}`, `{action}`, `{set}`, `{steamAction, set, analog}` | As the Lua functions. |
 
 The engine part sends the events of the table above as `steam.<event>`.
+
+## Tests
+
+The CMake project of `tests/` holds the tests of the engine part, which run it through its process entry `haylen_plugin_steam_process` with the fakes of the services of the plugin contract from the test kit `haylen::test` of the SDK, so they need no Steam client. They check that an app whose `appId` names no Steam app id runs without Steam and that the log names the parameter. The command `plugin test` builds them against the desktop SDK of this machine and the Steamworks SDK of `STEAMWORKS_SDK_DIR` and runs them:
+
+```sh
+haylen plugin test path/to/steam
+```
 
 ## License
 
