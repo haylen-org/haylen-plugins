@@ -34,6 +34,7 @@ The README of each plugin documents its installation, its parameters, its setup 
 | [`camera`](camera) | The cameras of the device in a video stream, with photos as JPEG bytes and the permission `camera`. | iOS, Mac Catalyst, tvOS, visionOS, macOS, Android, Web, Windows, Linux |
 | [`car-app`](car-app) | The car display of CarPlay, Android Auto and Android Automotive OS through the templates of each system that the app describes as Lua tables, the map of a navigation app as displays of the engine, and the connection, the driving state and the limits of the car. | iOS, Android |
 | [`dialogs`](dialogs) | Native messages and the pickers of files to open, of a place to save, of a folder and of photos. | iOS, Mac Catalyst, tvOS, visionOS, macOS, Android, Web, Windows, Linux |
+| [`eos`](eos) | Epic Online Services: the sign-in with an Epic account, an account of the device or another platform, achievements, stats, leaderboards and the friends of the overlay, with lobbies, matches and sign-in through `haylen.net`. | iOS, macOS, Windows, Linux, Android |
 | [`firebase`](firebase) | Configures the Firebase app that the other Firebase plugins use. | iOS, Android, Web |
 | [`firebase-analytics`](firebase-analytics) | Events, user properties and consent of Google Analytics through Firebase. | iOS, Android, Web |
 | [`firebase-crashlytics`](firebase-crashlytics) | Crashes, the Lua errors that stop the app and the errors the app records, in Firebase Crashlytics. | iOS, Android |

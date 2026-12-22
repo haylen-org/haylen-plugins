@@ -1,0 +1,21 @@
+# 🧭 Epic Online Services — plugin guide
+
+This folder is the plugin of Epic Online Services of Haylen: the services of Epic for games on Windows, macOS, Linux, iOS and Android, with the module of the Lua API in `source/`, an engine part in `engine/` of the process scope that loads the library of the SDK at run time and adds the transport, the matchmaker and the authenticator of `haylen.net`, the Android module in `android/` that loads the SDK on Android and hands the engine part its settings, and a tool extension in `tooling/` that places the library of the SDK and the settings of the product next to the executable of Windows and Linux builds. The plugin owns no permission. This file is binding for every change of the plugin.
+
+## Rules
+
+- The plugin follows the `AGENTS.md` of the Haylen repository and the plugin format of its `docs/platform/plugins.md`, with the writing, comment and naming standards of both.
+- The SDK of Epic Online Services comes from the folder that the environment variable `EOS_SDK_DIR` names, never from `haylen.json` or a file of the repository, and every build that lacks it stops with a sentence that names the variable and the Developer Portal of Epic. The repository holds no file of the SDK.
+- The engine part loads the library of the SDK at run time and never links it, so an app runs where the SDK is missing and every call then answers `unsupported` with the reason. It reaches the engine only through the services of the plugin contract, so it builds as a closed plugin too.
+- The SDK starts once in the process and its platform lives until the process stops, since the SDK never starts again in the same process. Every call of the SDK completes in the tick of the stage `haylen.stage.platform`, on the frame thread, and each part waits for its calls in a group that it forgets as it ends and removes its notifications before it goes.
+- The module checks every option, name and value with the sentences that the README lists, so the engine part only applies what the module checked.
+- Matches go through `haylen.net` alone: the transport `eos.Network`, the matchmaker `eos.Lobbies` and the authenticator `eos.Account`, so the code of a match runs on every transport.
+- Every change updates `README.md`, which documents the complete Lua API, the setup and what each platform does, and the sample in `sample/`.
+
+## Verify
+
+- Lua: `luac -p source/*.lua sample/source/main.lua`.
+- Engine part: `clang-format --dry-run --Werror` of `engine/`, a syntax check of every source with the headers of the engine and of the SDK, and a build of the app on macOS, iOS, Android, on Windows with MSVC and on Linux with Clang against the SDK of `EOS_SDK_DIR`.
+- Android module: a build of the app for Android, whose `verification-metadata.xml` Gradle writes with `--write-verification-metadata sha256`.
+- Tool extension: `uv run ruff check` and `uv run ruff format --check` in `tooling/`.
+- The sample: `haylen app run sample` with `--target` on each platform, with the parameters of a product of the Developer Portal in its `haylen.json`.

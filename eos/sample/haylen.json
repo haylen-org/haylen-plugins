@@ -1,0 +1,32 @@
+{
+    "name": "Haylen EOS",
+    "identifier": "com.haylen.app.eos",
+    "version": "1.0.0",
+    "category": "game",
+    "description": "The sample of the plugin of Epic Online Services, which signs the user in with an Epic account or an account of the device, unlocks an achievement, counts a stat, opens the friends in the overlay and hosts a lobby whose members greet each other through the peer-to-peer network of Epic.",
+    "window": {
+        "title": "Haylen EOS",
+        "width": 1280,
+        "height": 720,
+        "resizable": true
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "clearColor": "#FF101418",
+    "plugins": {
+        "eos": {
+            "path": "..",
+            "parameters": {
+                "productName": "Haylen EOS",
+                "productId": "your-product-id",
+                "sandboxId": "your-sandbox-id",
+                "deploymentId": "your-deployment-id",
+                "clientId": "your-client-id",
+                "clientSecret": "your-client-secret"
+            }
+        }
+    }
+}

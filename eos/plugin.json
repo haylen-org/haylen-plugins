@@ -1,0 +1,61 @@
+{
+    "contract": 200,
+    "id": "eos",
+    "name": "Epic Online Services",
+    "version": "1.0.0",
+    "description": "Epic Online Services on Windows, macOS, Linux, iOS and Android: the sign-in with an Epic account, a device or the account of another service, achievements, stats and leaderboards, the sessions of servers and hosts, the social overlay, and the peer-to-peer network and the lobbies of Epic for the matches of haylen.net.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {
+        "lua": {},
+        "android": {"module": "android", "class": "com.haylen.plugins.eos.EosPlugin"},
+        "engine": {"platforms": ["ios", "macos", "android", "windows", "linux"], "cmake": "engine", "entry": "haylen_plugin_eos", "scope": "process"}
+    },
+    "parameters": {
+        "productName": {"type": "string", "required": true, "description": "The name of the app that Epic Online Services shows in its logs and reports, such as \"Haylen Arena\"."},
+        "productId": {"type": "string", "required": true, "description": "The product ID of the app, which the Developer Portal of Epic shows under the product settings."},
+        "sandboxId": {"type": "string", "required": true, "description": "The ID of the sandbox that the build runs in, such as the Dev sandbox while the app is made and the Live sandbox once it ships."},
+        "deploymentId": {"type": "string", "required": true, "description": "The ID of the deployment of the sandbox that the build runs in."},
+        "clientId": {"type": "string", "required": true, "description": "The ID of a client of the product whose policy is for game clients, which every copy of the app carries."},
+        "clientSecret": {"type": "string", "required": true, "description": "The secret of that client, which every copy of the app carries too, so it never belongs to a client of a trusted server."}
+    },
+    "contributions": [
+        {
+            "type": "developmentEnvironment",
+            "platforms": ["macos", "windows", "linux"],
+            "HAYLEN_EOS_PRODUCT_NAME": "${productName}",
+            "HAYLEN_EOS_PRODUCT_ID": "${productId}",
+            "HAYLEN_EOS_SANDBOX_ID": "${sandboxId}",
+            "HAYLEN_EOS_DEPLOYMENT_ID": "${deploymentId}",
+            "HAYLEN_EOS_CLIENT_ID": "${clientId}",
+            "HAYLEN_EOS_CLIENT_SECRET": "${clientSecret}"
+        },
+        {"type": "toolExtension", "platforms": ["windows", "linux"], "name": "eosFiles", "kinds": ["buildStep"], "python": {"module": "eos_tools.extension"}},
+        {
+            "type": "apple.infoPlist",
+            "platforms": ["ios", "macos"],
+            "values": {
+                "HaylenEosProductName": "${productName}",
+                "HaylenEosProductId": "${productId}",
+                "HaylenEosSandboxId": "${sandboxId}",
+                "HaylenEosDeploymentId": "${deploymentId}",
+                "HaylenEosClientId": "${clientId}",
+                "HaylenEosClientSecret": "${clientSecret}"
+            }
+        },
+        {
+            "type": "apple.buildScript",
+            "platforms": ["macos"],
+            "name": "Place the library of Epic Online Services",
+            "script": "if [ -z \"$EOS_SDK_DIR\" ] || [ ! -f \"$EOS_SDK_DIR/Bin/libEOSSDK-Mac-Shipping.dylib\" ]; then echo \"error: The plugin eos needs the SDK of Epic Online Services. Download the C SDK from https://dev.epicgames.com/portal, unpack it and set the environment variable EOS_SDK_DIR to its folder SDK.\"; exit 1; fi\nmkdir -p \"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH\"\ncp -f \"$EOS_SDK_DIR/Bin/libEOSSDK-Mac-Shipping.dylib\" \"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/libEOSSDK-Mac-Shipping.dylib\"\ncodesign --force --timestamp=none --sign \"${EXPANDED_CODE_SIGN_IDENTITY:--}\" \"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/libEOSSDK-Mac-Shipping.dylib\"\n",
+            "basedOnDependencyAnalysis": false
+        },
+        {
+            "type": "apple.buildScript",
+            "platforms": ["ios"],
+            "name": "Place the framework of Epic Online Services",
+            "script": "if [ -z \"$EOS_SDK_DIR\" ] || [ ! -d \"$EOS_SDK_DIR/Bin/IOS/EOSSDK.framework\" ]; then echo \"error: The plugin eos needs the SDK of Epic Online Services. Download the iOS SDK from https://dev.epicgames.com/portal, unpack it and set the environment variable EOS_SDK_DIR to its folder SDK.\"; exit 1; fi\nmkdir -p \"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH\"\nrm -rf \"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/EOSSDK.framework\"\ncp -R \"$EOS_SDK_DIR/Bin/IOS/EOSSDK.framework\" \"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/EOSSDK.framework\"\ncodesign --force --timestamp=none --sign \"${EXPANDED_CODE_SIGN_IDENTITY:--}\" \"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/EOSSDK.framework\"\n",
+            "basedOnDependencyAnalysis": false
+        },
+        {"type": "apple.framework", "platforms": ["ios"], "name": "AuthenticationServices.framework"}
+    ]
+}
