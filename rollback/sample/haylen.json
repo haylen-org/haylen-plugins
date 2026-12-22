@@ -1,0 +1,27 @@
+{
+    "name": "Haylen Rollback",
+    "identifier": "com.haylen.app.rollback",
+    "version": "1.0.0",
+    "category": "game",
+    "description": "The sample of the rollback plugin, where two players push a ball into the goal of the other over the network: one app hosts a WebSocket server and the other joins it by its address, from any platform, the page of a browser included.",
+    "window": {
+        "title": "Haylen Rollback",
+        "width": 1280,
+        "height": 720,
+        "resizable": true
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "clearColor": "#FF14201A",
+    "lua": {
+        "hashSeed": 7400
+    },
+    "plugins": {
+        "rollback": {
+            "path": ".."
+        }
+    }
+}
