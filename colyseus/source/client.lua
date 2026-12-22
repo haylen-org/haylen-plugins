@@ -6,6 +6,7 @@ local net = require('haylen.net')
 local Auth = require('colyseus.auth')
 local Call = require('colyseus.call')
 local HttpClient = require('colyseus.http-client')
+local OwnerWatch = require('colyseus.owner-watch')
 local Protocol = require('colyseus.protocol')
 local Room = require('colyseus.room')
 
@@ -13,7 +14,7 @@ local Client = {}
 Client.__index = Client
 
 Client.kDefaultEndpoint = 'ws://127.0.0.1:2567'
-Client.kOptions = {headers = true, protocol = true}
+Client.kOptions = {headers = true, protocol = true, owner = true}
 Client.kSettings = {hostname = true, secure = true, port = true, pathname = true, searchParams = true}
 Client.kJoinTimeout = 30
 Client.kLatencyOptions = {pingCount = true, owner = true, cancel = true, timeout = true}
@@ -28,10 +29,48 @@ function Client.new(endpoint, options)
     elseif protocol ~= 'ws' then
         error(string.format('The transport of a Colyseus client is "ws" or "h3", not "%s".', tostring(protocol)), 3)
     end
-    local client = setmetatable({settings = Client.settingsOf(endpoint or Client.kDefaultEndpoint)}, Client)
+    local client = setmetatable({settings = Client.settingsOf(endpoint or Client.kDefaultEndpoint), ended = false, rooms = {}, calls = setmetatable({}, {__mode = 'k'})}, Client)
     client.http = HttpClient.new(client, options.headers)
     client.auth = Auth.new(client.http)
+    if options.owner ~= nil then
+        client.ownerWatch = OwnerWatch.new(options.owner, function()
+            client:finish()
+        end)
+    end
     return client
+end
+
+-- Follows a call of the client, which fails with the code `cancelled` once the owner of the client ended.
+function Client:track(call)
+    if self.ended then
+        call:stop('cancelled', string.format('The call "%s" was cancelled, because the owner of its Colyseus client ended.', call.name))
+        return
+    end
+    self.calls[call] = true
+end
+
+-- Ends the client with its owner: every room it joined leaves with consent, every call it waits for fails with the code `cancelled` and every listener of its authentication ends.
+function Client:finish()
+    if self.ended then
+        return
+    end
+    self.ended = true
+    local calls = {}
+    for call in pairs(self.calls) do
+        calls[#calls + 1] = call
+    end
+    self.calls = setmetatable({}, {__mode = 'k'})
+    for _, call in ipairs(calls) do
+        call:stop('cancelled', string.format('The call "%s" was cancelled, because the owner of its Colyseus client ended.', call.name))
+    end
+    local rooms = {}
+    for room in pairs(self.rooms) do
+        rooms[#rooms + 1] = room
+    end
+    for _, room in ipairs(rooms) do
+        room:leave()
+    end
+    self.auth.changeSignal:clear()
 end
 
 -- Reads an endpoint as an address of the schemes `ws`, `wss`, `http` or `https`, or as a table with `hostname`, `secure`, `port`, `pathname` and `searchParams`.
@@ -171,6 +210,11 @@ function Client:matchmake(method, roomName, joinOptions, options, name)
         request:cancel()
     end)
     local path = '/matchmake/' .. method .. '/' .. Client.encodeComponent(roomName)
+    local promise = call:start(timeout, options)
+    self:track(call)
+    if call.settled then
+        return promise
+    end
     async.spawn(function()
         local response, message, failure = self.http:postAsync(path, {body = joinOptions or {}, timeout = timeout, cancel = request}):await()
         if call.settled then
@@ -185,9 +229,9 @@ function Client:matchmake(method, roomName, joinOptions, options, name)
         if method == 'reconnect' and type(reservation) == 'table' then
             reservation.reconnectionToken = joinOptions.reconnectionToken
         end
-        self:seat(reservation, call)
+        self:seat(reservation, call, options.owner)
     end)
-    return call:start(timeout, options)
+    return promise
 end
 
 -- Joins the room of a seat reservation that the matchmaker of the server made, such as one that a server of the app asked for on behalf of the player.
@@ -198,16 +242,22 @@ function Client:consumeSeatReservationAsync(reservation, options)
     options = Room.checkOptions(options, Call.kOptions, 'client:consumeSeatReservationAsync', 3)
     local timeout = Call.timeout(options, Client.kJoinTimeout, 'client:consumeSeatReservationAsync', 3)
     local call = Call.new('client:consumeSeatReservationAsync')
-    self:seat(reservation, call)
-    return call:start(timeout, options)
+    local promise = call:start(timeout, options)
+    self:track(call)
+    if not call.settled then
+        self:seat(reservation, call, options.owner)
+    end
+    return promise
 end
 
-function Client:seat(reservation, call)
+-- Makes the room of a seat reservation, which leaves once `owner` or the owner of the client ends, and connects it.
+function Client:seat(reservation, call, owner)
     if type(reservation) ~= 'table' or type(reservation.roomId) ~= 'string' or type(reservation.sessionId) ~= 'string' or type(reservation.name) ~= 'string' then
         call:reject('server', 'The seat reservation of the Colyseus server lacks the name, the room ID or the session ID of the room.', reservation)
         return
     end
-    local room = Room.new(self, reservation)
+    local room = Room.new(self, reservation, owner)
+    self.rooms[room] = true
     call.abort = function()
         room:finish(Protocol.kCloseCodes.consented)
     end
@@ -231,6 +281,7 @@ function Client:latencyAsync(options)
     local call = Call.new('client:latencyAsync', function()
         socket:close()
     end)
+    self:track(call)
     local latencies = {}
     local sentAt = 0
     local ping = function()

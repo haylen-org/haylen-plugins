@@ -25,7 +25,7 @@ The command lists the plugin in the `plugins` section of the `haylen.json` of th
 - **Messages.** A message has a type, a string or a whole number, and a payload that travels as MessagePack, which `room:send` writes and `room:onMessage` reads. A request, `room:requestAsync`, is a message whose handler on the server answers the client, so the app awaits its result.
 - **Reconnection.** A connection that drops with one of the codes of a drop, `1001`, `1005`, `1006` or `4010`, tells the listeners of `drop` and reconnects with the reconnection token of the room after a delay that grows with each attempt, while the messages that `room:send` sends meanwhile wait, up to `maxEnqueuedMessages`, and leave once the connection is back. A room that joined less than `minUptime` seconds before the drop leaves instead, since its server most likely refused it. Every other close leaves the room and tells the listeners of `leave`. The settings live in `room.reconnection`.
 - **Inputs and the clock.** A room whose server declares an input schema with `defineInput` describes it in the welcome, and `room:input()` returns its handle. The app writes the fields of `input.data` and calls `input:send()` once a step, which sends only the fields that changed, numbered from 1. The server stamps its messages with its time and the number of the last input that it processed, which the plugin reads to measure the round trip of each input and to estimate the time of the server in `room.clock`.
-- **Owners and time.** Every asynchronous call takes an `owner`, a `cancel` and a `timeout` in seconds, and fails with the code `cancelled` when its owner ends or its cancellation cancels first, and with the code `timeout` when its time runs out. Every listener takes an `owner` and ends with it. The waits of the plugin count real seconds, so the pause of the app and its time scale never stop a reconnection or a request.
+- **Owners and time.** Every asynchronous call takes an `owner`, a `cancel` and a `timeout` in seconds, and fails with the code `cancelled` when its owner ends or its cancellation cancels first, and with the code `timeout` when its time runs out. Every listener takes an `owner` and ends with it. A room belongs to the `owner` of its join, or to the [default owner](https://github.com/haylen-org/haylen/blob/main/docs/lua-api/events.md#owners) without one, and leaves with consent once that owner ends, and a client made with an `owner` ends with it, as [`colyseus.newClient`](#colyseusnewclientendpoint-options) describes. Every listener of a room ends once the room leaves, however it leaves. The waits of the plugin count real seconds, so the pause of the app and its time scale never stop a reconnection or a request.
 - **Transports.** The plugin joins rooms over a WebSocket, the transport `ws` of Colyseus. The transport `h3` of Colyseus runs over raw streams of WebTransport, which the WebTransport sessions of `haylen.net` do not carry, since they speak the protocol of `haylen.net` peers, so a client with the transport `h3` raises an error that says so.
 
 ## How the state decodes
@@ -196,6 +196,7 @@ Makes a [`Client`](#client) of the server at `endpoint`, an address with the sch
 | --- | --- | --- | --- |
 | `headers` | table | none | The headers that every HTTP request of the client sends. |
 | `protocol` | string | `ws` | The transport of the rooms. Only `ws` runs, as [How a room connects](#how-a-room-connects) explains. |
+| `owner` | table or userdata | none | An object, such as an autoload, whose end ends the client: every room that it joined leaves with consent, every call that it waits for fails with the code `cancelled`, every listener of `client.auth` ends, and every later call fails with the code `cancelled`. A client without an owner lives as long as the app holds it. |
 
 ### colyseus.selectByLatencyAsync(endpoints, clientOptions, latencyOptions)
 
@@ -249,7 +250,7 @@ The codes of the errors of the server, by name: `matchmakeNoHandler` (520), `mat
 
 ### Client
 
-A client of one server. Every method that joins a room resolves with the [`Room`](#room) once the server welcomed the client, and takes the options `owner`, `cancel` and `timeout`, 30 seconds by default. A join fails with the code `server` and the status and the body of the answer in `data` when the matchmaker refuses it, `network` when the server does not answer, `connection` or `closed` when the WebSocket of the room fails or closes before the welcome, `timeout` and `cancelled`.
+A client of one server. Every method that joins a room resolves with the [`Room`](#room) once the server welcomed the client, and takes the options `owner`, `cancel` and `timeout`, 30 seconds by default. The `owner` of a join, such as a scene, gives the join up when it ends first and then owns the room, which leaves with consent once the owner ends. A join fails with the code `server` and the status and the body of the answer in `data` when the matchmaker refuses it, `network` when the server does not answer, `connection` or `closed` when the WebSocket of the room fails or closes before the welcome, `timeout` and `cancelled`.
 
 | Method | Description |
 | --- | --- |

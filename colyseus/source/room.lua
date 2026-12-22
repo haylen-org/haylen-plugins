@@ -6,6 +6,7 @@ local net = require('haylen.net')
 local signal = require('haylen.signal')
 local timer = require('haylen.timer')
 local Call = require('colyseus.call')
+local OwnerWatch = require('colyseus.owner-watch')
 local Protocol = require('colyseus.protocol')
 local RoomClock = require('colyseus.room-clock')
 local RoomInput = require('colyseus.input.room-input')
@@ -49,7 +50,8 @@ function Room.newReconnection()
     }
 end
 
-function Room.new(client, reservation)
+-- Makes the room of a seat reservation, which leaves with consent once `owner`, or the default owner of Haylen when it is nil, ends.
+function Room.new(client, reservation, owner)
     local room = setmetatable({
         client = client,
         name = reservation.name,
@@ -82,6 +84,13 @@ function Room.new(client, reservation)
     for event in pairs(Room.kEvents) do
         room.signals[event] = signal.newSignal()
     end
+    room.ownerWatch = OwnerWatch.new(owner, function()
+        local call = room.joinCall
+        if call ~= nil then
+            call:stop('cancelled', string.format('The call "%s" was cancelled.', call.name))
+        end
+        room:leave()
+    end)
     return room
 end
 
@@ -276,6 +285,8 @@ function Room:finish(code, reason)
     end
     self.leaveCode = code
     self.reconnecting = false
+    self.ownerWatch:release()
+    self.client.rooms[self] = nil
     if self.retryTimer ~= nil then
         self.retryTimer:cancel()
         self.retryTimer = nil

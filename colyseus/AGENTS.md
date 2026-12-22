@@ -10,6 +10,7 @@ This folder is the Colyseus plugin of Haylen: the client of Colyseus, written in
 - The decoder matches the decoder of `@colyseus/schema` operation by operation, with the reference counts, the collection of structures and the reconciliation of a full state, so a change of the schemas is a change of the same function here.
 - The client matches the SDK of Colyseus message by message, with its codes, its handshake, its reconnection and its defaults, and a message of the server that it cannot read is reported as the error `4217` of the room, never raised.
 - Every asynchronous call goes through `source/call.lua`, so it takes `owner`, `cancel` and `timeout` and fails in the shape `{code, message, data}`.
+- A room and a client end with their owners through `source/owner-watch.lua`: a room leaves with consent once the owner of its join ends, every listener of a room ends when it leaves, and a client made with an `owner` leaves its rooms and cancels its calls once that owner ends, so the signatures of the official SDK stay as they are.
 - The input encoder writes the same bytes as the `InputEncoder` of `@colyseus/schema/input`, field by field in the order of their indexes.
 - The API keeps the vocabulary of Haylen: options in one table whose unknown keys raise `Unknown option "<key>".`, listeners with an `owner` through `haylen.signal`, and positions and keys that count from 1.
 - The prediction matches the prediction of the SDK of Colyseus, `Predict` and its modes, function by function, with its constants and defaults, in the vocabulary of Haylen.

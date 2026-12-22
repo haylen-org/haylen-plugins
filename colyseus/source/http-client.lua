@@ -79,6 +79,11 @@ function HttpClient:requestAsync(method, path, options, name)
     headers.accept = headers.accept or 'application/json'
 
     local url = self.client:httpEndpoint(path)
+    local promise = call:start(timeout, options)
+    self.client:track(call)
+    if call.settled then
+        return promise
+    end
     async.spawn(function()
         local response, message = http.client.request({url = url, method = method, headers = headers, body = body, timeoutSeconds = timeout, controller = controller}):await()
         if response == nil then
@@ -87,7 +92,7 @@ function HttpClient:requestAsync(method, path, options, name)
         end
         HttpClient.settle(call, url, response)
     end)
-    return call:start(timeout, options)
+    return promise
 end
 
 function HttpClient.settle(call, url, response)
