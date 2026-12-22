@@ -1,9 +1,55 @@
--- Lua API of the Colyseus plugin, which an app loads with `require('colyseus')`. It decodes the state of a Colyseus room from the binary form of its schemas, with no copy of the schemas of the server, and calls the listeners of its changes.
+-- Lua API of the Colyseus plugin, which an app loads with `require('colyseus')`. It joins the rooms of a Colyseus server, decodes their state from the binary form of its schemas, with no copy of the schemas of the server, and calls the listeners of its changes.
+local async = require('async')
+local Client = require('colyseus.client')
+local Protocol = require('colyseus.protocol')
+local Room = require('colyseus.room')
 local Reflection = require('colyseus.schema.reflection')
 local Decoder = require('colyseus.schema.decoder')
 local Callbacks = require('colyseus.schema.callbacks')
 
 local colyseus = {}
+
+-- The codes with which a room closes, by name, such as `colyseus.CloseCode.consented`.
+colyseus.CloseCode = Protocol.kCloseCodes
+
+-- The codes of the errors of the server, by name, such as `colyseus.ErrorCode.matchmakeNoHandler`.
+colyseus.ErrorCode = Protocol.kErrorCodes
+
+-- Makes a client of the server at `endpoint`, as the README describes.
+function colyseus.newClient(endpoint, options)
+    if endpoint ~= nil and type(endpoint) ~= 'string' and type(endpoint) ~= 'table' then
+        error(string.format('The endpoint of "colyseus.newClient" is an address or a table of settings, not a %s.', type(endpoint)), 2)
+    end
+    return Client.new(endpoint, options)
+end
+
+-- Measures every endpoint and resolves with the client of the one with the lowest latency, or fails with the code `unreachable` when none answers.
+function colyseus.selectByLatencyAsync(endpoints, clientOptions, latencyOptions)
+    if type(endpoints) ~= 'table' or #endpoints == 0 then
+        error('The function "colyseus.selectByLatencyAsync" takes a list of one endpoint or more.', 2)
+    end
+    local clients = {}
+    local measures = {}
+    for index, endpoint in ipairs(endpoints) do
+        clients[index] = colyseus.newClient(endpoint, clientOptions)
+        measures[index] = clients[index]:latencyAsync(latencyOptions)
+    end
+    return async.promise(function()
+        local results = async.allSettled(measures):await()
+        local best
+        local bestLatency = math.huge
+        for index, result in ipairs(results) do
+            if result.ok and result.value < bestLatency then
+                best = clients[index]
+                bestLatency = result.value
+            end
+        end
+        if best == nil then
+            error({code = 'unreachable', message = 'None of the Colyseus servers answered the measure of their latency.'}, 0)
+        end
+        return best
+    end)
+end
 
 -- Makes the decoder of a state from the bytes of the description of its types that the server sends, as the README describes.
 function colyseus.newDecoder(reflection)
@@ -17,10 +63,17 @@ function colyseus.newDecoder(reflection)
     return decoder
 end
 
--- Returns the listeners of the changes of the state of a decoder, the same object every time.
-function colyseus.callbacks(decoder)
+-- Returns the listeners of the changes of the state of a room or a decoder, the same object every time.
+function colyseus.callbacks(source)
+    local decoder = source
+    if getmetatable(source) == Room then
+        decoder = source.decoder
+        if decoder == nil then
+            error('The room has no state yet. Call "colyseus.callbacks" once the join resolved.', 2)
+        end
+    end
     if getmetatable(decoder) ~= Decoder then
-        error(string.format('The function "colyseus.callbacks" takes a decoder of "colyseus.newDecoder", not a %s.', type(decoder)), 2)
+        error(string.format('The function "colyseus.callbacks" takes a room or a decoder of "colyseus.newDecoder", not a %s.', type(source)), 2)
     end
     if decoder.callbacks == nil then
         decoder.callbacks = Callbacks.new(decoder)

@@ -1,0 +1,72 @@
+-- An asynchronous call of the plugin whose work runs on events, such as a join that waits for its socket. Its promise settles with the value or the failure that the work hands it, or fails with the code `timeout` once its deadline passes and with the code `cancelled` when its owner ends or its cancellation cancels first, and in both cases the work stops through `abort`. Every failure has the shape `{code, message, data}`.
+local async = require('async')
+local timer = require('haylen.timer')
+
+local Call = {}
+Call.__index = Call
+
+Call.kOptions = {owner = true, cancel = true, timeout = true}
+
+-- Makes a call named `name` in its messages, whose work `abort(code)` stops.
+function Call.new(name, abort)
+    local promise, resolve = async.deferred()
+    return setmetatable({name = name, promise = promise, settle = resolve, settled = false, abort = abort}, Call)
+end
+
+-- Reads the option `timeout` of a call, a number of seconds above 0, or its default, raising at the caller `level` levels up.
+function Call.timeout(options, default, name, level)
+    local timeout = options.timeout
+    if timeout == nil then
+        return default
+    end
+    if type(timeout) ~= 'number' or timeout ~= timeout or timeout <= 0 or timeout == math.huge then
+        error(string.format('The option "timeout" of "%s" is a number of seconds above 0.', name), level)
+    end
+    return timeout
+end
+
+function Call:resolve(value)
+    if self.settled then
+        return
+    end
+    self.settled = true
+    self.settle({value = value})
+end
+
+function Call:reject(code, message, data)
+    if self.settled then
+        return
+    end
+    self.settled = true
+    self.settle({failure = {code = code, message = message, data = data}})
+end
+
+-- Returns the promise of the call with its deadline of `seconds` and the `owner` and `cancel` of `options`.
+function Call:start(seconds, options)
+    local watcher = timer.waitAsync(seconds, {owner = options.owner, cancel = options.cancel, processMode = 'always', unscaled = true})
+    return async.promise(function()
+        local outcome = async.race({self.promise, watcher}):await()
+        if outcome == true then
+            self:stop('timeout', string.format('The call "%s" did not finish within %g seconds.', self.name, seconds))
+        elseif outcome == nil then
+            self:stop('cancelled', string.format('The call "%s" was cancelled.', self.name))
+        end
+        outcome = self.promise:await()
+        if outcome.failure ~= nil then
+            error(outcome.failure, 0)
+        end
+        return outcome.value
+    end)
+end
+
+function Call:stop(code, message)
+    if self.settled then
+        return
+    end
+    self:reject(code, message)
+    if self.abort ~= nil then
+        self.abort(code)
+    end
+end
+
+return Call

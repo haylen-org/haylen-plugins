@@ -1,6 +1,6 @@
 # 🧭 Colyseus — plugin guide
 
-This folder is the Colyseus plugin of Haylen: the client of Colyseus, written in Lua alone in `source/`. The decoder of the schemas lives in `source/schema/`. The plugin owns no permission and has no native part. This file is binding for every change of the plugin.
+This folder is the Colyseus plugin of Haylen: the client of Colyseus, written in Lua alone in `source/`: the client, the rooms and the HTTP client in `source/`, and the decoder of the schemas in `source/schema/`. The plugin owns no permission and has no native part. This file is binding for every change of the plugin.
 
 ## Rules
 
@@ -8,6 +8,8 @@ This folder is the Colyseus plugin of Haylen: the client of Colyseus, written in
 - The plugin always follows the latest release of Colyseus and of its schemas. A new release is read in the sources of the SDK of Colyseus and of `@colyseus/schema`, and the plugin adopts what changed at once, with no path for an earlier release.
 - The decoder reads every message as hostile: every read checks its bytes first through `source/schema/reader.lua`, every index and reference is a whole number from 0, and a structure of the wrong kind is damage. Damage raises a `Reader.Damaged` value that the decoder turns into its sentence, and any other Lua error is a bug of the plugin.
 - The decoder matches the decoder of `@colyseus/schema` operation by operation, with the reference counts, the collection of structures and the reconciliation of a full state, so a change of the schemas is a change of the same function here.
+- The client matches the SDK of Colyseus message by message, with its codes, its handshake, its reconnection and its defaults, and a message of the server that it cannot read is reported as the error `4217` of the room, never raised.
+- Every asynchronous call goes through `source/call.lua`, so it takes `owner`, `cancel` and `timeout` and fails in the shape `{code, message, data}`.
 - The API keeps the vocabulary of Haylen: options in one table whose unknown keys raise `Unknown option "<key>".`, listeners with an `owner` through `haylen.signal`, and positions and keys that count from 1.
 - Every change updates `README.md`, which documents the complete Lua API.
 

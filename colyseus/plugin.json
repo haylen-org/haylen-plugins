@@ -3,7 +3,7 @@
     "id": "colyseus",
     "name": "Colyseus",
     "version": "1.0.0",
-    "description": "The client of Colyseus, the multiplayer framework of Node.js, in Lua alone: the state of a room decoded from the schemas that the server describes, with the listeners of its changes.",
+    "description": "The client of Colyseus, the multiplayer framework of Node.js, in Lua alone: matchmaking, rooms over WebSockets with their messages, requests and reconnection, and the state of a room decoded from the schemas that the server describes, with the listeners of its changes.",
     "platforms": [
         "ios",
         "catalyst",
