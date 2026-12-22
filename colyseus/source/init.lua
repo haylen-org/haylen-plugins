@@ -7,6 +7,7 @@ local Reflection = require('colyseus.schema.reflection')
 local Decoder = require('colyseus.schema.decoder')
 local Callbacks = require('colyseus.schema.callbacks')
 local Predict = require('colyseus.predict.predict')
+local Drift = require('colyseus.predict.drift')
 
 local colyseus = {}
 local Sources = {}
@@ -74,6 +75,17 @@ end
 function colyseus.newPredict(source, options)
     local callbacks = Sources.callbacks(source, 'colyseus.newPredict', 3)
     return Predict.new(callbacks, getmetatable(source) == Room and source or nil, options)
+end
+
+-- Returns `matched`, `jitter` or `diverging` for the `drift` of a rollback against a tolerance, as the README describes.
+function colyseus.classifyDrift(drift, tolerance)
+    if type(drift) ~= 'table' or type(drift.ema) ~= 'number' or type(drift.peak) ~= 'number' then
+        error('The function "colyseus.classifyDrift" takes the "drift" of a rollback.', 2)
+    end
+    if tolerance ~= nil and type(tolerance) ~= 'number' then
+        error(string.format('The tolerance of "colyseus.classifyDrift" is a number, not a %s.', type(tolerance)), 2)
+    end
+    return Drift.classify(drift, tolerance)
 end
 
 -- Returns the callbacks of the decoder of a room or of a decoder, raising a sentence that names the function `name` at the caller `level` levels up.

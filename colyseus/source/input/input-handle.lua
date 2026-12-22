@@ -18,9 +18,15 @@ function InputHandle.__index(self, key)
     elseif key == 'stepSeconds' then
         local tickRate = rawget(self, 'tickRate')
         return tickRate and 1 / tickRate
+    elseif key == 'stepMs' then
+        local tickRate = rawget(self, 'tickRate')
+        return tickRate and 1000 / tickRate
     elseif key == 'subStepSeconds' then
         local tickRate = rawget(self, 'tickRate')
         return tickRate and 1 / tickRate / rawget(self, 'subSteps')
+    elseif key == 'subStepMs' then
+        local tickRate = rawget(self, 'tickRate')
+        return tickRate and 1000 / tickRate / rawget(self, 'subSteps')
     elseif key == 'pendingCount' then
         return rawget(self, 'sentCount') - rawget(self, 'lastProcessed')
     elseif key == 'replayBufferSize' then
@@ -47,6 +53,8 @@ function InputHandle.new(room, schemaType, options, settings)
         stampRender = settings.stampRender,
         stampReckon = settings.stampReckon,
         renderDelay = options.renderDelay or 0,
+        renderDelayExplicit = options.renderDelay ~= nil,
+        renderDelayProvider = nil,
         allowRewind = options.allowRewind,
         bufferSize = math.max(InputHandle.kBufferFloor, math.ceil(window / stepMs * InputHandle.kBufferHeadroom)),
         sentCount = 0,
@@ -150,13 +158,31 @@ function InputHandle:sampleStamp()
     local renderDelta = 0
     if synced then
         reckon = math.floor(math.max(0, clock:serverNow()) + 0.5) & 0xffffffff
-        renderDelta = math.floor(math.min(0xffff, math.max(0, self.renderDelay + clock:smoothedRtt() / 2)) + 0.5)
+        renderDelta = math.floor(math.min(0xffff, math.max(0, self:resolveRenderDelay() + clock:smoothedRtt() / 2)) + 0.5)
     end
     self.pendingReckon = reckon
     if self.stampReckon then
         return reckon, renderDelta
     end
     return reckon > renderDelta and reckon - renderDelta or 0, renderDelta
+end
+
+-- Makes the input stamp the delay that `provider()` returns, such as the delay of a prediction, unless the option `renderDelay` gave one, so the delay that the app draws with and the delay that the server rewinds by stay one value.
+function InputHandle:bindRenderDelay(provider)
+    if type(provider) ~= 'function' then
+        error(string.format('The provider of "input:bindRenderDelay" is a function, not a %s.', type(provider)), 2)
+    end
+    if not self.renderDelayExplicit then
+        self.renderDelayProvider = provider
+    end
+end
+
+function InputHandle:resolveRenderDelay()
+    local provider = self.renderDelayProvider
+    if provider ~= nil then
+        return provider()
+    end
+    return self.renderDelay
 end
 
 function InputHandle:recordSent(seq)

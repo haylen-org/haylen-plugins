@@ -1,10 +1,13 @@
--- The prediction of a room: it smooths the fields of the instances of the state between the patches of the server, by interpolation, extrapolation, easing or reckoning, so what the app draws moves at the rate of its frames and not of the patches. Every time is in milliseconds. The prediction owns every listener that it adds to the state, which end with `destroy()` or once nothing refers to the prediction.
+-- The prediction of a room: it smooths the fields of the instances of the state between the patches of the server, by interpolation, extrapolation, easing or reckoning, so what the app draws moves at the rate of its frames and not of the patches, and it drives the rollbacks of what this client predicts, whose fields then read through them. Every time is in milliseconds. The prediction owns every listener that it adds to the state, which end with `destroy()` or once nothing refers to the prediction.
 local log = require('haylen.log')
 local RoomClock = require('colyseus.room-clock')
 local SchemaType = require('colyseus.schema.schema-type')
+local InputHandle = require('colyseus.input.input-handle')
 local Attachment = require('colyseus.predict.attachment')
 local Reckoning = require('colyseus.predict.reckoning')
+local Reconciler = require('colyseus.predict.reconciler')
 local SchemaFields = require('colyseus.predict.schema-fields')
+local SimReconciler = require('colyseus.predict.sim-reconciler')
 local Slot = require('colyseus.predict.slot')
 
 local Predict = {}
@@ -12,15 +15,19 @@ Predict.__index = Predict
 
 Predict.kModes = {lerp = true, extrapolate = true, damped = true, reckon = true, raw = true}
 Predict.kFieldModes = {lerp = true, extrapolate = true, damped = true}
-Predict.kSmoothingOptions = {mode = true, delay = true, smoothMs = true, maxExtrapolate = true, tickInterval = true, snap = true, clock = true, renderPresent = true}
-Predict.kReckonOptions = {mode = true, step = true, smoothMs = true, substep = true, snap = true, clock = true, renderPresent = true}
-Predict.kRawOptions = {mode = true, clock = true, renderPresent = true}
+Predict.kSmoothingOptions = {mode = true, delay = true, smoothMs = true, maxExtrapolate = true, tickInterval = true, snap = true, clock = true, renderPresent = true, diagnostics = true}
+Predict.kReckonOptions = {mode = true, step = true, smoothMs = true, substep = true, snap = true, clock = true, renderPresent = true, diagnostics = true}
+Predict.kRawOptions = {mode = true, clock = true, renderPresent = true, diagnostics = true}
+Predict.kReconcilerOptions = {input = true, step = true, fields = true, smoothMs = true, snap = true, stepMs = true, stepSeconds = true, subSteps = true, warnOnDivergence = true}
+Predict.kSimOptions = {input = true, world = true, step = true, adopt = true, pose = true, interpolate = true, smoothMs = true, snap = true, stepMs = true, stepSeconds = true, subSteps = true, warnOnDivergence = true}
 Predict.kDefaultsOptions = {mode = true, delay = true, smoothMs = true, maxExtrapolate = true, tickInterval = true, snap = true, step = true, substep = true}
 Predict.kFieldOptions = {mode = true, delay = true, smoothMs = true, maxExtrapolate = true, tickInterval = true, snap = true, angle = true}
 Predict.kReckonConfig = {mode = true, fields = true, step = true, substep = true, snap = true, smoothMs = true, angle = true, snapshot = true}
-Predict.kNumberOptions = {delay = true, smoothMs = true, maxExtrapolate = true, tickInterval = true, snap = true}
-Predict.kFunctionOptions = {step = true, snapshot = true}
-Predict.kBooleanOptions = {renderPresent = true, angle = true}
+Predict.kNumberOptions = {delay = true, smoothMs = true, maxExtrapolate = true, tickInterval = true, snap = true, warnOnDivergence = true}
+Predict.kPositiveOptions = {substep = true, stepMs = true, stepSeconds = true}
+Predict.kFunctionOptions = {step = true, snapshot = true, adopt = true, pose = true, interpolate = true}
+Predict.kBooleanOptions = {renderPresent = true, angle = true, diagnostics = true}
+Predict.kMaxStepsPerFrame = 5
 Predict.kSmoothing = {delay = 100, smoothMs = 50, maxExtrapolate = 200, tickInterval = 0, snap = 0}
 Predict.kReckon = {smoothMs = 50, substep = 16, snap = 0}
 Predict.noInputWarned = false
@@ -40,6 +47,7 @@ function Predict.new(callbacks, room, options)
         room = room,
         clock = options.clock or (room ~= nil and room.clock or nil),
         renderPresent = options.renderPresent ~= false,
+        diagnostics = options.diagnostics == true,
         mode = mode,
         defaults = nil,
         profiles = {},
@@ -53,6 +61,11 @@ function Predict.new(callbacks, room, options)
         slots = {},
         reckonings = {},
         attachments = {},
+        boundProfile = {mode = 'bound'},
+        driven = {},
+        fixedStepMs = nil,
+        stepAccumulator = 0,
+        lastFrameTime = nil,
         renderTime = 0,
         destroyed = false,
     }, Predict)
@@ -89,8 +102,10 @@ function Predict.checkOptions(options, known, name, level)
         end
         if key == 'mode' and not Predict.kModes[value] then
             error(string.format('The option "mode" of "%s" is "lerp", "extrapolate", "damped", "reckon" or "raw", not "%s".', name, tostring(value)), level)
-        elseif key == 'substep' and (type(value) ~= 'number' or value <= 0) then
-            error(string.format('The option "substep" of "%s" is a number of milliseconds above 0, not %s.', name, tostring(value)), level)
+        elseif Predict.kPositiveOptions[key] and (type(value) ~= 'number' or value <= 0) then
+            error(string.format('The option "%s" of "%s" is a number above 0, not %s.', key, name, tostring(value)), level)
+        elseif key == 'subSteps' and (math.type(value) ~= 'integer' or value < 1) then
+            error(string.format('The option "subSteps" of "%s" is a whole number from 1, not %s.', name, tostring(value)), level)
         elseif Predict.kNumberOptions[key] and (type(value) ~= 'number' or value < 0) then
             error(string.format('The option "%s" of "%s" is a number of milliseconds from 0, not %s.', key, name, tostring(value)), level)
         elseif Predict.kFunctionOptions[key] and type(value) ~= 'function' then
@@ -355,17 +370,21 @@ function Predict:presentFunction()
     end
 end
 
+-- Follows a field with a profile. A field that a rollback drives keeps the new slot aside, which samples the server until the rollback ends.
 function Predict:track(instance, field, profile, angle)
-    if self.slots[instance] ~= nil and self.slots[instance][field] ~= nil then
+    local existing = self.slots[instance] and self.slots[instance][field]
+    local boundOver = existing and existing.bound
+    if boundOver ~= nil then
+        self:freeStash(boundOver)
+    elseif existing ~= nil then
         self:untrack(instance, field)
     end
     local slot = Slot.new(instance, field, profile, angle, instance[field] or 0, RoomClock.now())
-    local slots = self.slots[instance]
-    if slots == nil then
-        slots = {}
-        self.slots[instance] = slots
+    if boundOver ~= nil then
+        boundOver.stash = slot
+    else
+        self:slotsOf(instance)[field] = slot
     end
-    slots[field] = slot
     slot.listener = self.callbacks:listen(instance, field, function(current)
         self:sample(slot, current)
     end, {owner = self})
@@ -388,14 +407,39 @@ function Predict:untrack(instance, field)
     if slot == nil then
         return
     end
+    if slot.bound ~= nil then
+        self:freeStash(slot.bound)
+        return
+    end
     slot.listener:disconnect()
+    self:removeSlot(instance, field)
+end
+
+function Predict:slotsOf(instance)
+    local slots = self.slots[instance]
+    if slots == nil then
+        slots = {}
+        self.slots[instance] = slots
+    end
+    return slots
+end
+
+function Predict:removeSlot(instance, field)
+    local slots = self.slots[instance]
     slots[field] = nil
     if next(slots) == nil then
         self.slots[instance] = nil
     end
 end
 
--- Stops smoothing every field of `instance`, whose fields then read as the server sent them.
+function Predict:freeStash(bound)
+    if bound.stash ~= nil then
+        bound.stash.listener:disconnect()
+        bound.stash = nil
+    end
+end
+
+-- Stops smoothing every field of `instance`, whose fields then read as the server sent them, and stops overlaying the rollbacks of its fields.
 function Predict:detach(instance)
     local slots = self.slots[instance]
     if slots ~= nil then
@@ -404,13 +448,19 @@ function Predict:detach(instance)
             fields[#fields + 1] = field
         end
         for _, field in ipairs(fields) do
-            self:untrack(instance, field)
+            local bound = slots[field].bound
+            if bound ~= nil then
+                self:freeStash(bound)
+                self:removeSlot(instance, field)
+            else
+                self:untrack(instance, field)
+            end
         end
     end
     self.reckonings[instance] = nil
 end
 
--- Takes the time of the frame, which every value of the frame reads, and the local time without it.
+-- Takes the time of the frame, which every value of the frame reads, and the local time without it, advances every rollback, event and spawn, and returns how many fixed steps of the rollbacks are due, which the app sends as that many inputs.
 function Predict:tick(now)
     if now == nil then
         now = RoomClock.now()
@@ -418,6 +468,164 @@ function Predict:tick(now)
         error(string.format('The time of "predict:tick" is a number of milliseconds, not a %s.', type(now)), 2)
     end
     self.renderTime = now
+    local steps = 0
+    local stepMs = self.fixedStepMs
+    if stepMs ~= nil then
+        local dt = self.lastFrameTime == nil and 0 or now - self.lastFrameTime
+        self.stepAccumulator = self.stepAccumulator + dt
+        steps = math.floor(self.stepAccumulator / stepMs)
+        -- After a hitch the backlog is dropped, so a slow frame never sends a burst of inputs.
+        if steps > Predict.kMaxStepsPerFrame then
+            self.stepAccumulator = 0
+            steps = Predict.kMaxStepsPerFrame
+        else
+            self.stepAccumulator = self.stepAccumulator - steps * stepMs
+        end
+    end
+    self.lastFrameTime = now
+
+    -- The loop reaches only the parts that existed before it, since a step or a listener may add more.
+    local driven = self.driven
+    local count = #driven
+    for index = 1, count do
+        local part = driven[index]
+        if not part.destroyed then
+            part:tick(now)
+            if part.prune ~= nil then
+                part:prune()
+            end
+        end
+    end
+    local live = 0
+    for index = 1, #driven do
+        local part = driven[index]
+        if not part.destroyed then
+            live = live + 1
+            driven[live] = part
+        end
+    end
+    for index = #driven, live + 1, -1 do
+        driven[index] = nil
+    end
+    return steps
+end
+
+-- Paces the fixed steps that `tick` returns by the step of the first rollback, and warns about a rollback of another step.
+function Predict:adoptFixedStep(stepMs)
+    if self.fixedStepMs == nil then
+        self.fixedStepMs = stepMs
+        self.stepAccumulator = 0
+        self.lastFrameTime = nil
+    elseif math.abs(self.fixedStepMs - stepMs) > 1e-6 then
+        log.warning(string.format('A rollback steps every %g milliseconds while the prediction paces its steps every %g, and "predict:tick" paces one rate. Make a prediction for each rate.', stepMs, self.fixedStepMs))
+    end
+end
+
+-- Makes the rollback of one instance of the state, such as the player of this client, as the README describes.
+function Predict:addReconciler(instance, options)
+    self:checkAlive('predict:addReconciler', 3)
+    if type(instance) ~= 'table' then
+        error(string.format('The method "predict:addReconciler" takes an instance of the state, not a %s.', type(instance)), 2)
+    end
+    options = self:checkRollbackOptions(options, Predict.kReconcilerOptions, 'predict:addReconciler')
+    if options.fields ~= nil then
+        Predict.checkFieldList(options.fields, 'predict:addReconciler', 3)
+    end
+    local reconciler = Reconciler.new(instance, options, self.diagnostics, self.clock, 3)
+    self:drive(reconciler, options.input)
+    return reconciler
+end
+
+-- Makes the rollback of a simulation of the app, such as a physics world, as the README describes.
+function Predict:addSim(options)
+    self:checkAlive('predict:addSim', 3)
+    options = self:checkRollbackOptions(options, Predict.kSimOptions, 'predict:addSim')
+    if type(options.world) ~= 'table' then
+        error(string.format('The option "world" of "predict:addSim" is a table, not a %s.', type(options.world)), 2)
+    end
+    local simulation = SimReconciler.new(options, self.tracker, self.diagnostics, self.clock, 3)
+    self:drive(simulation, options.input)
+    return simulation
+end
+
+-- Checks the options of a rollback, whose `input` and `step` it needs, raising at the caller of the factory.
+function Predict:checkRollbackOptions(options, known, name)
+    options = Predict.checkOptions(options, known, name, 4)
+    if getmetatable(options.input) ~= InputHandle then
+        error(string.format('The option "input" of "%s" is the input of the room, from "room:input()".', name), 3)
+    end
+    if type(options.step) ~= 'function' then
+        error(string.format('The option "step" of "%s" is a function, not a %s.', name, type(options.step)), 3)
+    end
+    return options
+end
+
+function Predict.checkFieldList(fields, name, level)
+    if type(fields) ~= 'table' then
+        error(string.format('The option "fields" of "%s" is a list of names of fields, not a %s.', name, type(fields)), level)
+    end
+    for index, field in ipairs(fields) do
+        if type(field) ~= 'string' then
+            error(string.format('The item %d of "fields" of "%s" is the name of a field, not a %s.', index, name, type(field)), level)
+        end
+    end
+end
+
+-- Paces and advances a rollback, binds the delay that the input stamps to the delay of the prediction and overlays the numbers that the rollback drives on the fields of the state.
+function Predict:drive(controller, input)
+    self:adoptFixedStep(controller.stepMs)
+    input:bindRenderDelay(function()
+        return self.defaults.delay
+    end)
+    local registrations = {}
+    for _, registration in ipairs(controller:boundRegistrations()) do
+        if #registration.fields > 0 and self.tracker:refIdOf(registration.source) ~= nil then
+            registration.slots = self:registerBound(controller, registration.source, registration.fields, registration.keys)
+            registrations[#registrations + 1] = registration
+        end
+    end
+    if #registrations > 0 then
+        controller:on('destroy', function()
+            for _, registration in ipairs(registrations) do
+                self:unregisterBound(registration)
+            end
+        end, {owner = self})
+    end
+    self.driven[#self.driven + 1] = controller
+end
+
+-- Lets a rollback drive the fields of `source`, whose slots of smoothing stay aside, still sampling the server, until the rollback ends.
+function Predict:registerBound(controller, source, fields, keys)
+    local slots = self:slotsOf(source)
+    local added = {}
+    for index, field in ipairs(fields) do
+        local existing = slots[field]
+        local stash = existing
+        if existing ~= nil and existing.bound ~= nil then
+            log.warning(string.format('The field "%s" of the state is already driven by a rollback, and the newer rollback drives it now.', field))
+            stash = existing.bound.stash
+        end
+        local slot = Slot.new(source, field, self.boundProfile, false, source[field] or 0, 0)
+        slot.bound = {controller = controller, key = keys[index], stash = stash}
+        slots[field] = slot
+        added[index] = slot
+    end
+    return added
+end
+
+function Predict:unregisterBound(registration)
+    local source = registration.source
+    for index, field in ipairs(registration.fields) do
+        local slot = registration.slots[index]
+        local slots = self.slots[source]
+        if slots ~= nil and slots[field] == slot then
+            if slot.bound.stash ~= nil then
+                slots[field] = slot.bound.stash
+            else
+                self:removeSlot(source, field)
+            end
+        end
+    end
 end
 
 -- Returns the smoothed value of a field, or the value of the server for a field that the prediction does not follow.
@@ -519,15 +727,21 @@ function Predict:computeRaw(slot)
     return slot.value
 end
 
+function Predict.computeBound(_, slot)
+    local bound = slot.bound
+    return bound.controller:value(bound.key)
+end
+
 Predict.kComputers = {
     lerp = Predict.computeLerp,
     extrapolate = Predict.computeExtrapolate,
     damped = Predict.computeDamped,
     reckon = Predict.computeReckon,
     raw = Predict.computeRaw,
+    bound = Predict.computeBound,
 }
 
--- Stops every smoothing and every listener of the prediction.
+-- Stops every smoothing, rollback and listener of the prediction.
 function Predict:destroy()
     if self.destroyed then
         return
@@ -550,6 +764,11 @@ function Predict:destroy()
     end
     for _, instance in ipairs(instances) do
         self:detach(instance)
+    end
+    local driven = self.driven
+    self.driven = {}
+    for _, part in ipairs(driven) do
+        part:destroy()
     end
     self.destroyed = true
 end

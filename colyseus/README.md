@@ -45,6 +45,11 @@ The command lists the plugin in the `plugins` section of the `haylen.json` of th
 - **The time of the server.** While `room.clock` hears the time of the server, which needs an input that the room on the server declares with `defineInput`, every value is stamped with the time of the server of its patch and the interpolation follows `clock:serverNow()`, so the jitter of the network never reaches the motion. Without it, the values are stamped with the local time when they arrive.
 - **Frames.** The app calls `predict:tick()` once a frame, before it reads the values with `predict:value`, so every value of a frame reads the same time.
 - **Profiles.** The defaults of the prediction are one profile that every field without settings of its own follows, so `predict:setDefaults` retunes them all at once. The fields of `attach` and `attachAll` with settings of their own share a profile for each group of settings.
+- **Rollback.** What this client controls, such as its own player, cannot wait for the server. A rollback, `predict:addReconciler` for one instance or `predict:addSim` for a whole simulation, runs the `step` function of the app at once for every input that the app sends, with the same fixed step as the server. When the server acknowledges an input, the rollback compares the state of the server with what it predicted for that input. A match costs nothing. A difference takes the state of the server, replays every input that the server has not processed yet and fades the difference over `smoothMs`, so the player never sees a jump, while a difference past `snap` is a teleport and jumps at once.
+- **Fixed steps.** `predict:tick()` returns how many fixed steps of the rollbacks are due in the frame, at most 5, and the app sends that many inputs right after it, before it reads any value. A rollback renders between its last two steps by the time of the frame, so it moves smoothly at any rate of the display. The step comes from the server, which sets it with `setFixedTimestep`, or from the options `stepMs` or `stepSeconds`.
+- **One delay.** The input of a rollback stamps the delay of the prediction, the option `delay`, so the server rewinds a shot to exactly what the player saw, unless `room:input` got its own `renderDelay`.
+- **Overlay.** The fields that a rollback drives read through it in `predict:value`, so the app reads every instance the same way. The smoothing that `attach` or `attachAll` gave the field stays aside and takes over again once the rollback is destroyed.
+- **Determinism.** A replay runs the same `step` again, so the step depends only on its state, its input and `ctx`. A value that only the live step knows, such as a random number, goes through `ctx:memo`, which a replay reads back. The step of the client and of the server share their constants and their step, and the option `warnOnDivergence` warns when the corrections keep exceeding a tolerance, a sign that the two simulations differ.
 - **Teleports, angles and quiet gaps.** A field with `snap` starts again from a value that jumps further than it, instead of gliding there. A field with `angle` takes the short way around the circle. A value that arrives after a quiet gap, such as an object that stops and starts again, starts its motion from the value it held, instead of gliding over the whole gap.
 
 ## Usage
@@ -133,6 +138,41 @@ end
 return Arena
 ```
 
+A rollback predicts the player of this client and sends one input for each due step.
+
+```lua
+local colyseus = require('colyseus')
+
+local Arena = {}
+
+function Arena.move(ctx, player, command)
+    player.x = player.x + command.dx * 200 * ctx.dt
+    player.y = player.y + command.dy * 200 * ctx.dt
+end
+
+function Arena:enter()
+    self.input = self.room:input()
+    self.predict = colyseus.newPredict(self.room)
+    self.predict:attachAll('players', {x = 'lerp', y = 'lerp'})
+    local me = self.room.state.players:get(self.room.sessionId)
+    self.me = self.predict:addReconciler(me, {input = self.input, step = Arena.move, fields = {'x', 'y'}})
+end
+
+function Arena:update()
+    local steps = self.predict:tick()
+    for _ = 1, steps do
+        self.input.data.dx = self.joystick.x
+        self.input.data.dy = self.joystick.y
+        self.input:send()
+    end
+    for _, player in self.room.state.players:entries() do
+        self.sprites[player.name]:setPosition(self.predict:value(player, 'x'), self.predict:value(player, 'y'))
+    end
+end
+
+return Arena
+```
+
 ## Lua API
 
 ```lua
@@ -187,7 +227,12 @@ Makes a [`Predict`](#predict) of the state of a room or of a decoder of `colyseu
 | `step` | function | none | With the mode `reckon`, `step(state, dt, elapsedMs)`, which moves a copy of an instance by `dt` seconds, ending at the time `elapsedMs` of the server. |
 | `substep` | number | `16` | With the mode `reckon`, the longest step that `step` takes, in milliseconds. |
 | `clock` | table | `room.clock` | A clock with the methods of [`RoomClock`](#roomclock), for a decoder or a replay. |
+| `diagnostics` | boolean | `false` | Whether the rollbacks measure their drift on every acknowledgment and warn about a memo that two calls share and a field that a step uses and its `fields` leave out, which costs time and suits development. |
 | `renderPresent` | boolean | `true` | Whether `reckon` runs to `clock:renderNow()`, the smooth time of the server, instead of `clock:serverNow()`. |
+
+### colyseus.classifyDrift(drift, tolerance)
+
+Returns `diverging` while the rolling drift of a rollback, `controller.drift`, reaches `tolerance`, `jitter` while only its peak does, and `matched` otherwise. A tolerance below `0.001`, or none, takes `0.001`, the noise of floats.
 
 ### colyseus.CloseCode
 
@@ -247,12 +292,15 @@ The input of a room, whose fields the app writes in `input.data` and sends with 
 | `input:onSend(listener, options)` | Calls `listener(seq)` after every send and returns its `Connection`. The options hold an `owner`. |
 | `input:at(seq)` | Returns the values of an input that the server has not processed yet, which a prediction replays, or `nil`. |
 | `input:reckonTimeAt(seq)` | Returns the time of the server that the input stamped, or `0`. |
+| `input:bindRenderDelay(provider)` | Makes the input stamp the delay that `provider()` returns, unless `room:input` got a `renderDelay`. A rollback binds the delay of its prediction. |
 | `input:reset()` | Starts again from no input, so the next send writes every field, and counts the reset in `input.epoch`. A reconnection resets the input. |
 | `input.mode` | The mode of the input. |
 | `input.tickRate` | The steps per second of the simulation of the server, or `nil` when it announced none. |
 | `input.stepSeconds` | The seconds of one step, or `nil`. |
+| `input.stepMs` | The milliseconds of one step, or `nil`. |
 | `input.subSteps` | The steps of the physics within one step, `1` by default. |
 | `input.subStepSeconds` | The seconds of one step of the physics, or `nil`. |
+| `input.subStepMs` | The milliseconds of one step of the physics, or `nil`. |
 | `input.patchRate` | The milliseconds between two patches of the server, or `nil`. |
 | `input.sentCount` | The number of the last input sent. |
 | `input.lastProcessed` | The number of the last input that the server processed. |
@@ -345,7 +393,7 @@ Returns the [`Input`](#input) of the room, which the first call makes with its o
 | --- | --- | --- | --- |
 | `mode` | string | `reliable` | `reliable` sends every input once over the connection, and `unreliable` repeats the last `historySize` inputs in every packet, so the server rebuilds a lost one. |
 | `historySize` | integer | `3` | The inputs that every unreliable packet carries. |
-| `renderDelay` | number | `0` | The milliseconds by which the app shows the world behind the server, which the input stamps so the server rewinds to what the player saw. |
+| `renderDelay` | number | `0`, or the delay of the prediction of a rollback | The milliseconds by which the app shows the world behind the server, which the input stamps so the server rewinds to what the player saw. |
 | `allowRewind` | function | none | `allowRewind(data)` tells whether a reliable input stamps its times, so the server rewinds only for the inputs that need it, such as a shot. |
 
 #### room:pingAsync(options)
@@ -383,13 +431,15 @@ The prediction of the state of a room, which `colyseus.newPredict` makes. It own
 | `predict:attach(instance, settings)` | Smooths the fields of an instance that the decoder delivered, as the [settings of an attachment](#settings-of-an-attachment) say. A field that the instance lacks or that holds no number raises an error. Attaching a field again replaces its smoothing. |
 | `predict:attachAll([parent,] key, settings)` | Attaches every item that the collection `key` of `parent`, or of the root state without it, holds and adds, and detaches every item that it removes, and returns an [`Attachment`](#attachment). An item whose type lacks a field of the settings leaves that field out, so a collection of several types shares one attachment. |
 | `predict:detach(instance)` | Stops smoothing every field of an instance. |
-| `predict:tick([now])` | Takes the time of the frame, the local time in milliseconds of `clock:now()` without `now`, which every value of the frame reads. The app calls it once a frame before it reads values. |
+| `predict:tick([now])` | Takes the time of the frame, the local time in milliseconds of `clock:now()` without `now`, which every value of the frame reads, advances every rollback and returns how many fixed steps are due, at most 5, which the app sends as that many inputs. The app calls it once a frame before it sends inputs and reads values. The first rollback sets the step, and a rollback with another step writes a warning. |
+| `predict:addReconciler(instance, options)` | Makes and returns the [`Reconciler`](#reconciler) of one instance, such as the player of this client. |
+| `predict:addSim(options)` | Makes and returns the [`SimReconciler`](#simreconciler) of a simulation of the app, such as a physics world. |
 | `predict:value(instance, field)` | Returns the smoothed value of a field, or the value of the server for a field that the prediction does not follow. |
 | `predict:valueAt(instance, field, time)` | Returns the value of a reckoned field run to the time `time` of the server, such as the time of a hit, and the value that `predict:value` returns for every other field. |
 | `predict:read(instance, fields, [out])` | Writes the values of the list `fields` into the table `out`, or a new table, by their names and returns it. |
 | `predict:readAt(instance, fields, time, [out])` | Writes the values of `fields` at the time `time` of the server into `out`, or a new table, and returns it, running the instance once for every reckoned field. |
 | `predict:setDefaults(options)` | Changes the defaults, which take the keys `mode`, `delay`, `smoothMs`, `maxExtrapolate`, `tickInterval`, `snap`, `step` and `substep`. Every field that follows the defaults takes them at once, while a group with settings of its own keeps the defaults it was attached with. |
-| `predict:destroy()` | Stops every smoothing and every listener of the prediction. |
+| `predict:destroy()` | Stops every smoothing, rollback and listener of the prediction. |
 | `predict.mode` | The mode of the defaults. |
 | `predict.destroyed` | Whether `destroy` ran. |
 
@@ -413,6 +463,74 @@ end
 
 predict:attach(rocket, {mode = 'reckon', fields = {'x', 'y'}, step = Rocket.fly})
 ```
+
+### Reconciler
+
+The rollback of one instance of the state, which `predict:addReconciler(instance, options)` makes. It keeps a copy of the fields of the instance in `reconciler.state`, which `step` moves.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `input` | `Input` | required | The input of the room, from `room:input()`, whose sends the reconciler steps. |
+| `step` | function | required | `step(ctx, state, command)`, which moves `state` by one input `command`, the values of the input by the names of its fields, with the [`StepContext`](#stepcontext) `ctx`. |
+| `fields` | list | every field of numbers, strings and booleans | The fields that the reconciler copies, predicts and takes from the server. |
+| `smoothMs` | number | the patch interval, or `50` | The milliseconds over which a correction fades, where `0` jumps at once. |
+| `snap` | number | `0` | The correction past which every field jumps, such as a respawn, where `0` never jumps. |
+| `stepMs` | number | the step of the server | The milliseconds of one fixed step. |
+| `stepSeconds` | number | the step of the server | The seconds of one fixed step, which `ctx.dt` takes exactly. |
+| `subSteps` | integer | the substeps of the server, or `1` | The steps of the physics within one step. |
+| `warnOnDivergence` | number | none | Writes a warning, at most once a second, while the rolling drift reaches this size. |
+
+| Member | Description |
+| --- | --- |
+| `reconciler.state` | The predicted copy of the fields. The logic of the game, such as a hit test, reads it. |
+| `reconciler:value(field)` | The number of a field rendered between the last two steps with its correction, or the value of a field that holds no number. |
+
+The members that every rollback shares follow.
+
+| Member | Description |
+| --- | --- |
+| `controller:reset()` | Starts again from the state of the server and forgets the inputs sent before, as after a respawn. A reset of the input, such as a reconnection, resets the controller on its own. |
+| `controller:on(event, listener, options)` | Listens to `reconcile`, which calls `listener(acked)` for every input that the server acknowledged, or to `destroy`, and returns its `Connection`. The options hold an `owner`. |
+| `controller:destroy()` | Stops the rollback, whose fields read through the smoothing of the prediction again. |
+| `controller.destroyed` | Whether the rollback was destroyed. |
+| `controller.pendingCount` | The inputs that the server has not processed yet. |
+| `controller.stepMs` | The milliseconds of one fixed step. |
+| `controller.drift` | The drift, `{ema, peak}`, which [`colyseus.classifyDrift`](#colyseusclassifydriftdrift-tolerance) reads. It is measured with `diagnostics` or `warnOnDivergence`. |
+| `controller.lastCorrection` | The correction of each field at the last acknowledgment, with `diagnostics` or `warnOnDivergence`. |
+| `controller.lastCorrectionMag` | The largest correction of the last acknowledgment, with `diagnostics` or `warnOnDivergence`. |
+| `controller.reconcileSeq` | How many acknowledgments the rollback took. |
+
+### SimReconciler
+
+The rollback of a simulation of the app, which `predict:addSim(options)` makes. It takes the options `input`, `step`, `smoothMs`, `snap`, `stepMs`, `stepSeconds`, `subSteps` and `warnOnDivergence` of a reconciler, with these.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `world` | table | required | What the step moves. Each instance of the state in it is replaced by a copy of its fields, which takes the state of the server on a correction, while any other value stays as it is. A collection raises an error, so each item of a collection goes in a part of its own. |
+| `step` | function | required | `step(ctx, world, command)`, which moves the world by one input. |
+| `adopt` | function | none | `adopt(world)`, which restores what the copies of the instances do not hold, such as the bodies of a physics world, from the state of the server. A world without instances of the state needs it. |
+| `pose` | function | none | `pose(world)`, which returns a table of more numbers to render by their names. |
+| `interpolate` | function | none | `interpolate(from, to, alpha)`, which returns the rendered pose between two poses, such as for angles. |
+
+| Member | Description |
+| --- | --- |
+| `sim.world` | The world, with the copies of the instances in place of the instances. |
+| `sim:value(key)` | One number of the pose rendered between the last two steps with its correction, named `<part>.<field>` for a field of an instance of the world, such as `ship.x`, or by its name in `pose`. |
+| `sim:pose()` | The whole pose rendered between the last two steps. The table is the same every frame. |
+
+### StepContext
+
+What every step of a rollback receives as `ctx`.
+
+| Member | Description |
+| --- | --- |
+| `ctx.dt` and `ctx.dtMs` | The fixed step in seconds and in milliseconds. |
+| `ctx.tick` | The number of the input that the step runs. |
+| `ctx.subSteps`, `ctx.subDt` and `ctx.subDtMs` | The steps of the physics within one step, and the length of each in seconds and in milliseconds, which match the server to the bit. |
+| `ctx.isReplay` | Whether the step is a replay after a correction. |
+| `ctx.reckonTime` | The time of the server that the input stamped for the rewind of the server, or the estimate of the time of the server now. |
+| `ctx.lagCompActive` | Whether the server rewinds for this input. |
+| `ctx:memo([key,] compute)` | Returns what `compute()` returns in the live step and the same value in every replay of the step, with one value for each key. |
 
 ### Attachment
 
@@ -518,6 +636,15 @@ A `SetSchema`, a `CollectionSchema` or a `StreamSchema` of the state, whose item
 | `The mode of the field "<field>" is "lerp", "extrapolate" or "damped", not "<mode>".` | A field of the settings of an attachment names another mode. |
 | `The mode "reckon" of "<method>" needs a "step" function, in its settings or in the options of "colyseus.newPredict".` | An attachment reckons without a step. |
 | `The option "<option>" of "<function>" is <what it takes>.` | An option of the prediction holds another value. |
+| `The option "input" of "<method>" is the input of the room, from "room:input()".` | A rollback got another value as its input. |
+| `The fixed step of the simulation is unknown. The room on the server sets it with "setFixedTimestep" or "setTimestep", or the options give "stepMs" or "stepSeconds", since a wrong step makes every replay diverge.` | A rollback has no step. |
+| `A reconciler needs "fields", since its instance has no field of numbers, strings or booleans of the state to follow. Pass an instance of the state, or list "fields".` | The instance of `predict:addReconciler` is no instance of the state, and its options list no fields. |
+| `The part "<part>" of the world is an instance of the state that the decoder has not delivered. Pass the instance of the state, such as inside "onAdd".` | The world of `predict:addSim` holds an instance that the state does not hold. |
+| `The part "<part>" of the world holds no numbers, strings or booleans, such as a collection. Put each item of a collection in a part of its own.` | The world of `predict:addSim` holds a collection of the state. |
+| `A simulation needs a point to restore: put instances of the state in "world", which it follows on its own, or give the function "adopt".` | The world of `predict:addSim` holds no instance of the state and its options have no `adopt`. |
+| `A rollback has no event "<event>". Its events are "reconcile" and "destroy".` | The event of `controller:on` is another name. |
+| `The method "ctx:memo" takes an optional key and a function that computes the value.` | The arguments of `ctx:memo` are other values. |
+| `The function "colyseus.classifyDrift" takes the "drift" of a rollback.` | The argument of `colyseus.classifyDrift` is another value. |
 | `The prediction was destroyed, so "<method>" cannot run.` | A method of a destroyed prediction ran. |
 | `The authentication has no event "<event>". Its event is "change".` | The event of `auth:on` is another name. |
 | `The method "<method>" takes an instance of the state of the room, not a <type>.` | A method of the callbacks got another value where it takes an instance. |
