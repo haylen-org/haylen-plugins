@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The map that the app draws on the surface of the car display, in the navigation template of a navigation app and beside the content of the map template of the other categories. Android grants them at install. -->
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+    <uses-permission android:name="androidx.car.app.MAP_TEMPLATES" />
+
+    <application>
+        <!-- The car library of Android Automotive OS, which tells whether the car drives, and which a phone does not hold. -->
+        <uses-library
+            android:name="android.car"
+            android:required="false" />
+    </application>
+</manifest>

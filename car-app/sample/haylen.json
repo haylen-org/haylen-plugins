@@ -1,0 +1,34 @@
+{
+    "name": "Haylen Car App",
+    "identifier": "com.haylen.carapp",
+    "version": "1.0.0",
+    "category": "utility",
+    "description": "The sample of the Car App plugin, which shows a navigation app on the car display with its map, its places and an alert, and logs every event of the car.",
+    "orientation": "any",
+    "window": {
+        "title": "Haylen Car App",
+        "width": 1280,
+        "height": 720,
+        "resizable": true
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "clearColor": "#FF101418",
+    "splash": {
+        "logo": "logo.png",
+        "background": "#FF101418"
+    },
+    "plugins": {
+        "car-app": {
+            "path": "..",
+            "parameters": {
+                "carPlayEntitlement": "com.apple.developer.carplay-maps",
+                "navigationScenes": true,
+                "androidCategory": "androidx.car.app.category.NAVIGATION"
+            }
+        }
+    }
+}

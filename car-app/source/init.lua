@@ -1,0 +1,247 @@
+-- Lua API of the Car App plugin, which an app loads with `require('car-app')`. It shows the app on the car display of CarPlay, Android Auto and Android Automotive OS through the templates of each platform, which the app describes once as tables: lists, grids, tabs, information, points of interest, a map with its buttons and content, search, voice control, alerts, action sheets and the now playing screen. The category of the app on each platform decides which templates it shows. The map of a navigation app is a display of the engine, which the app opens an output on and draws into, and the module tells the app whether a car shows it and whether the car drives.
+local async = require('async')
+local bridge = require('haylen.bridge')
+local haylen = require('haylen')
+
+local Templates = require('car-app.templates')
+
+local handle = bridge.plugin('car-app')
+local carApp = {}
+
+-- The state of the module, which the native part reports as the module loads and at every change, and which the app reads at once.
+local State = {
+    connection = 'none',
+    drivingState = 'unknown',
+    limits = {},
+}
+
+State.kEvents = {
+    connectionChanged = true,
+    drivingStateChanged = true,
+    limitsChanged = true,
+    selected = true,
+    action = true,
+    tabSelected = true,
+    searchChanged = true,
+    searchSubmitted = true,
+    popped = true,
+    regionChanged = true,
+    zoom = true,
+}
+State.kEventNames = 'connectionChanged, drivingStateChanged, limitsChanged, selected, action, tabSelected, searchChanged, searchSubmitted, popped, regionChanged and zoom'
+State.kCallOptions = {owner = true, cancel = true}
+State.kImages = {image = true, tabImage = true}
+
+-- Whether the native part of the plugin runs on this platform, which iOS and Android load.
+carApp.available = handle.native
+
+-- The category of the app on the platform that runs, such as `navigation`, which the parameter `carPlayEntitlement` names on iOS and `androidCategory` on Android, or nil.
+carApp.category = Templates.category(haylen.platform, handle.parameters)
+
+-- The ids of the displays of the engine that show the map of a navigation app while a car shows them: the base view of the map template of CarPlay, the Dashboard and the instrument cluster of CarPlay, and the surface of the map templates of Android Auto and Android Automotive OS.
+carApp.displays = {carplay = 'car-app.carplay', dashboard = 'car-app.dashboard', cluster = 'car-app.cluster', android = 'car-app.android'}
+
+function State.options(options)
+    if options == nil then
+        return {}
+    end
+    if type(options) ~= 'table' then
+        error(string.format('The options of a call of the plugin "car-app" are a table, not a %s.', type(options)), 3)
+    end
+    for key in pairs(options) do
+        if not State.kCallOptions[key] then
+            error('Unknown option "' .. tostring(key) .. '".', 3)
+        end
+    end
+    return options
+end
+
+-- Copies a description for the bridge, with the PNG files of its images marked as bytes.
+function State.payload(value)
+    if type(value) ~= 'table' then
+        return value
+    end
+    local copy = {}
+    for key, item in pairs(value) do
+        if State.kImages[key] and type(item) == 'string' then
+            copy[key] = bridge.bytes(item)
+        else
+            copy[key] = State.payload(item)
+        end
+    end
+    return copy
+end
+
+-- Checks a template and the category of the app, and raises the sentence of the first mistake at the call of the app.
+function State.check(template)
+    local checked, message = pcall(Templates.check, template)
+    if checked then
+        checked, message = pcall(Templates.allow, template, haylen.platform, handle.parameters)
+    end
+    if not checked then
+        error(message, 3)
+    end
+end
+
+-- A promise that rejects at once, for a platform whose native part runs while the app names no category for it, which reaches the error screen only when the app does not await it.
+function State.withoutCategory()
+    local parameter = haylen.platform == 'ios' and 'carPlayEntitlement' or 'androidCategory'
+    local message = string.format('The app shows nothing in the car, since the parameter "%s" of the plugin "car-app" names no category.', parameter)
+    return async.promise(function()
+        error({code = 'unsupported', message = message}, 0)
+    end)
+end
+
+function State.call(method, payload, options)
+    if carApp.available and carApp.category == nil then
+        return State.withoutCategory()
+    end
+    return handle:callAsync(method, payload, {owner = options.owner, cancel = options.cancel})
+end
+
+function State.apply(report)
+    State.connection = report.connection or State.connection
+    State.drivingState = report.drivingState or State.drivingState
+    State.limits = report.limits or State.limits
+end
+
+-- Whether a car shows the app now: `none`, `projection` when a phone shows it on the car display, as CarPlay and Android Auto do, or `native` when the car runs it, as Android Automotive OS does.
+function carApp.connection()
+    return State.connection
+end
+
+-- Whether the car drives: `parked`, `moving`, or `unknown` where the system does not tell, which is CarPlay, Android Auto and every place without a car. Android Automotive OS tells it through its restrictions of the user experience, which a game or a video that only plays while parked follows.
+function carApp.drivingState()
+    return State.drivingState
+end
+
+-- What the car limits now: `listItems` and `gridItems`, the items that a list and a grid show at most, `depth`, the templates that the car shows at once, and on CarPlay `keyboard` and `lists`, which are true while the car limits the keyboard and the length of the lists, as it does while it drives.
+function carApp.limits()
+    local copy = {}
+    for key, value in pairs(State.limits) do
+        copy[key] = value
+    end
+    copy.depth = Templates.depth(carApp.category)
+    return copy
+end
+
+-- Replaces every template that the car shows with `template`, which the car shows at once and every time it connects again. Answers `{connection}`.
+function carApp.setRootAsync(template, options)
+    State.check(template)
+    options = State.options(options)
+    if Templates.kModal[template.type] then
+        error(string.format('The template "%s" of the type "%s" shows over the others with "presentAsync".', template.id, template.type), 2)
+    end
+    return State.call('setRoot', {template = State.payload(template), depth = Templates.depth(carApp.category)}, options)
+end
+
+-- Shows `template` over the templates that the car shows, as long as the category allows one more. Answers `{connection}`.
+function carApp.pushAsync(template, options)
+    State.check(template)
+    options = State.options(options)
+    if Templates.kModal[template.type] then
+        error(string.format('The template "%s" of the type "%s" shows over the others with "presentAsync".', template.id, template.type), 2)
+    end
+    return State.call('push', {template = State.payload(template), depth = Templates.depth(carApp.category)}, options)
+end
+
+-- Replaces the template of the same id, wherever it shows, with `template`, such as the new results of a search or the item that plays. Answers `{connection}`.
+function carApp.updateAsync(template, options)
+    State.check(template)
+    options = State.options(options)
+    return State.call('update', {template = State.payload(template)}, options)
+end
+
+-- Takes the template on top away, as the back button of the car does. Answers `{connection}`.
+function carApp.popAsync(options)
+    return State.call('pop', {}, State.options(options))
+end
+
+-- Takes every template but the root away. Answers `{connection}`.
+function carApp.popToRootAsync(options)
+    return State.call('popToRoot', {}, State.options(options))
+end
+
+-- Shows an alert, an action sheet or the voice control template over every template until the person picks an action or the app dismisses it. Answers `{connection}`.
+function carApp.presentAsync(template, options)
+    State.check(template)
+    options = State.options(options)
+    if not Templates.kModal[template.type] then
+        error(string.format('The template "%s" of the type "%s" shows with "setRootAsync" or "pushAsync", while "presentAsync" shows an alert, an action sheet or the voice control template.', template.id, template.type), 2)
+    end
+    return State.call('present', {template = State.payload(template)}, options)
+end
+
+-- Dismisses the template that `presentAsync` shows. Answers `{connection}`.
+function carApp.dismissAsync(options)
+    return State.call('dismiss', {}, State.options(options))
+end
+
+-- Checks the shortcuts of the Dashboard of CarPlay and the texts of its instrument cluster.
+function State.checkDashboard(dashboard)
+    if type(dashboard) ~= 'table' then
+        error('The Dashboard is a table with its "buttons" and its "clusterText".', 3)
+    end
+    local buttons = dashboard.buttons or {}
+    local checked, message = pcall(function()
+        Templates.ids({id = 'dashboard'}, 'buttons', buttons)
+        for _, button in ipairs(buttons) do
+            local titles = Templates.list({id = 'dashboard'}, 'buttons.titles', button.titles, true)
+            for _, title in ipairs(titles) do
+                Templates.string({id = 'dashboard'}, 'buttons.titles', title, true)
+            end
+            Templates.string({id = 'dashboard'}, 'buttons.link', button.link, false)
+            Templates.image({id = 'dashboard'}, 'buttons.image', button.image)
+        end
+        for _, text in ipairs(Templates.list({id = 'dashboard'}, 'clusterText', dashboard.clusterText, false)) do
+            Templates.string({id = 'dashboard'}, 'clusterText', text, true)
+        end
+    end)
+    if not checked then
+        error(message, 3)
+    end
+end
+
+-- Sets the shortcuts that the Dashboard of CarPlay shows beside the map of a navigation app while no guidance drives, at most two, each of which sends the event `action` and opens its `link` on the car display, and the texts that the instrument cluster shows then, from the longest to the shortest. CarPlay shows the map in the Dashboard only while the app offers shortcuts there, and Android for Cars has no Dashboard, so the call fails with the code `unsupported` there. Answers `{connection}`.
+function carApp.setDashboardAsync(dashboard, options)
+    State.checkDashboard(dashboard)
+    options = State.options(options)
+    if haylen.platform ~= 'ios' then
+        return async.promise(function()
+            error({code = 'unsupported', message = 'Only CarPlay has a Dashboard and an instrument cluster that show the map of an app.'}, 0)
+        end)
+    end
+    return State.call('setDashboard', State.payload({buttons = dashboard.buttons or {}, clusterText = dashboard.clusterText or {}}), options)
+end
+
+-- Calls `listener` with the payload of each event of the car, as the README lists, and returns a `Connection` that ends with `owner`.
+function carApp.on(event, listener, options)
+    if not State.kEvents[event] then
+        error(string.format('The plugin "car-app" sends no event "%s". Its events are %s.', tostring(event), State.kEventNames), 2)
+    end
+    if type(listener) ~= 'function' then
+        error('The listener of an event of the plugin "car-app" is a function.', 2)
+    end
+    options = options or {}
+    for key in pairs(options) do
+        if key ~= 'owner' then
+            error('Unknown option "' .. tostring(key) .. '".', 2)
+        end
+    end
+    return handle:on(event, listener, {owner = options.owner})
+end
+
+-- The module keeps the state that the native part reports, before the listeners of the app hear the change.
+if carApp.available then
+    handle:on('connectionChanged', State.apply)
+    handle:on('drivingStateChanged', State.apply)
+    handle:on('limitsChanged', State.apply)
+    haylen.spawn(function()
+        local report = handle:callAsync('attach'):await()
+        if report then
+            State.apply(report)
+        end
+    end)
+end
+
+return carApp

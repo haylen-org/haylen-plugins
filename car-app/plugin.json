@@ -1,0 +1,64 @@
+{
+    "contract": 200,
+    "id": "car-app",
+    "name": "Car App",
+    "version": "1.0.0",
+    "description": "Shows the app on the car display of CarPlay, Android Auto and Android Automotive OS through the templates of each platform, which Lua describes once, hands the engine the map surfaces of navigation apps as displays, holds the engine when the car opens the app and tells the app whether the car drives.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {
+        "lua": {},
+        "apple": {"platforms": ["ios"], "class": "CarAppPlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.carapp.CarAppPlugin"}
+    },
+    "parameters": {
+        "carPlayEntitlement": {
+            "type": "string",
+            "platforms": ["ios"],
+            "description": "The CarPlay entitlement that Apple granted the app, which names its category, such as \"com.apple.developer.carplay-maps\" for a navigation app. Without it the app does not show on CarPlay."
+        },
+        "navigationScenes": {
+            "type": "boolean",
+            "platforms": ["ios"],
+            "default": false,
+            "description": "Whether a navigation app shows its map in the Dashboard of CarPlay and in the instrument cluster of the cars that show maps there."
+        },
+        "androidCategory": {
+            "type": "string",
+            "platforms": ["android"],
+            "description": "The category of the app for Android Auto and Android Automotive OS, such as \"androidx.car.app.category.NAVIGATION\". Without it the app declares no car app service."
+        },
+        "minCarApiLevel": {
+            "type": "integer",
+            "platforms": ["android"],
+            "default": 7,
+            "description": "The oldest Car App API level of the host that the app runs with, which the map with content and the headers of the templates need at level 7."
+        }
+    },
+    "contributions": [
+        {"type": "apple.framework", "platforms": ["ios"], "name": "CarPlay.framework"},
+        {"type": "apple.framework", "platforms": ["ios"], "name": "MapKit.framework"},
+        {"type": "apple.scene", "platforms": ["ios"], "role": "CPTemplateApplicationSceneSessionRoleApplication", "delegateClass": "CarAppSceneDelegate", "sceneClass": "CPTemplateApplicationScene"},
+        {"type": "apple.scene", "platforms": ["ios"], "role": "CPTemplateApplicationDashboardSceneSessionRoleApplication", "delegateClass": "CarAppDashboardDelegate", "sceneClass": "CPTemplateApplicationDashboardScene"},
+        {"type": "apple.scene", "platforms": ["ios"], "role": "CPTemplateApplicationInstrumentClusterSceneSessionRoleApplication", "delegateClass": "CarAppClusterDelegate", "sceneClass": "CPTemplateApplicationInstrumentClusterScene"},
+        {
+            "type": "apple.infoPlist",
+            "platforms": ["ios"],
+            "values": {
+                "UIApplicationSceneManifest": {"CPSupportsDashboardNavigationScene": "${navigationScenes}", "CPSupportsInstrumentClusterNavigationScene": "${navigationScenes}"}
+            }
+        },
+        {"type": "apple.entitlements", "platforms": ["ios"], "values": {"${carPlayEntitlement}": true}},
+        {
+            "type": "android.manifest",
+            "platforms": ["android"],
+            "application": {
+                "children": [
+                    "<!-- The car app service of the category ${androidCategory}, which Android Auto and Android Automotive OS bind to. The Car App Library requires it exported without a permission, since the car host binds to it, and the service checks its caller with the host validator of the library in code, as the page https://developer.android.com/training/cars/apps/library/set-up-project sets, so the lint finding \"ExportedService\" is ignored on this element alone. -->\n<service android:name=\"com.haylen.plugins.carapp.CarAppService\" android:exported=\"true\" tools:ignore=\"ExportedService\">\n    <intent-filter>\n        <action android:name=\"androidx.car.app.CarAppService\" />\n        <category android:name=\"${androidCategory}\" />\n    </intent-filter>\n</service>",
+                    "<!-- The oldest Car App API level that the car app of the category ${androidCategory} runs with. -->\n<meta-data android:name=\"androidx.car.app.minCarApiLevel\" android:value=\"${minCarApiLevel}\" />",
+                    "<!-- Tells Android Auto that the car app of the category ${androidCategory} shows its car display through the templates of the Car App Library. -->\n<meta-data android:name=\"com.google.android.gms.car.application\" android:resource=\"@xml/car_app_automotive_desc\" />",
+                    "<!-- The activity of the Car App Library that shows the templates of the car app of the category ${androidCategory} on Android Automotive OS, without a launcher entry, since the same package runs on phones. -->\n<activity android:name=\"androidx.car.app.activity.CarAppActivity\" android:exported=\"true\" android:launchMode=\"singleTask\" android:theme=\"@android:style/Theme.DeviceDefault.NoActionBar\">\n    <meta-data android:name=\"distractionOptimized\" android:value=\"true\" />\n</activity>"
+                ]
+            }
+        }
+    ]
+}

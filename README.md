@@ -32,6 +32,7 @@ The README of each plugin documents its installation, its parameters, its setup 
 | [`background-assets`](background-assets) | The named packs of the content as asset packs that the App Store hosts with Background Assets, downloaded with the install or when the app asks for them. | iOS, tvOS, visionOS |
 | [`bluetooth`](bluetooth) | Bluetooth Low Energy as a central: scans, connections, services, characteristics, reads, writes and notifications, with the permission `bluetooth`. | iOS, Mac Catalyst, tvOS, visionOS, macOS, Android, Web, Windows, Linux |
 | [`camera`](camera) | The cameras of the device in a video stream, with photos as JPEG bytes and the permission `camera`. | iOS, Mac Catalyst, tvOS, visionOS, macOS, Android, Web, Windows, Linux |
+| [`car-app`](car-app) | The car display of CarPlay, Android Auto and Android Automotive OS through the templates of each system that the app describes as Lua tables, the map of a navigation app as displays of the engine, and the connection, the driving state and the limits of the car. | iOS, Android |
 | [`dialogs`](dialogs) | Native messages and the pickers of files to open, of a place to save, of a folder and of photos. | iOS, Mac Catalyst, tvOS, visionOS, macOS, Android, Web, Windows, Linux |
 | [`firebase`](firebase) | Configures the Firebase app that the other Firebase plugins use. | iOS, Android, Web |
 | [`firebase-analytics`](firebase-analytics) | Events, user properties and consent of Google Analytics through Firebase. | iOS, Android, Web |
