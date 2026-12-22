@@ -1,12 +1,12 @@
 {
-    "name": "Haptics Sample",
-    "identifier": "com.haylen.haptics",
+    "name": "Haylen Haptics",
+    "identifier": "com.haylen.app.haptics",
     "version": "1.0.0",
     "category": "utility",
     "description": "Plays every vibration and feedback of the Haptics plugin and shows each answer.",
     "orientation": "any",
     "window": {
-        "title": "Haptics Sample",
+        "title": "Haylen Haptics",
         "width": 1280,
         "height": 720,
         "resizable": true

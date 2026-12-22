@@ -1,6 +1,6 @@
 {
     "name": "Haylen Car App",
-    "identifier": "com.haylen.carapp",
+    "identifier": "com.haylen.app.carapp",
     "version": "1.0.0",
     "category": "utility",
     "description": "The sample of the Car App plugin, which shows a navigation app on the car display with its map, its places and an alert, and logs every event of the car.",

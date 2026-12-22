@@ -1,12 +1,12 @@
 {
-    "name": "Share",
-    "identifier": "com.haylen.share",
+    "name": "Haylen Share",
+    "identifier": "com.haylen.app.share",
     "version": "1.0.0",
     "category": "social",
     "description": "The sample of the Share plugin, with a button for every call.",
     "orientation": "any",
     "window": {
-        "title": "Share",
+        "title": "Haylen Share",
         "width": 1280,
         "height": 720,
         "resizable": true

@@ -1,12 +1,12 @@
 {
-    "name": "Pack Lab",
-    "identifier": "com.haylen.packlab",
+    "name": "Haylen Pack Lab",
+    "identifier": "com.haylen.app.packlab",
     "version": "1.0.0",
     "category": "developer",
     "description": "Checks the delivery of the named packs of the content by Google Play and by the App Store.",
     "orientation": "landscape",
     "window": {
-        "title": "Pack Lab",
+        "title": "Haylen Pack Lab",
         "width": 1280,
         "height": 720,
         "resizable": true

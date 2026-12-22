@@ -1,12 +1,12 @@
 {
-    "name": "Location Sample",
-    "identifier": "com.haylen.location",
+    "name": "Haylen Location",
+    "identifier": "com.haylen.app.location",
     "version": "1.0.0",
     "category": "utility",
     "description": "Reads the location with the Location plugin, one fix or its updates, and asks for the permissions location, preciseLocation and backgroundLocation.",
     "orientation": "any",
     "window": {
-        "title": "Location Sample",
+        "title": "Haylen Location",
         "width": 1280,
         "height": 720,
         "resizable": true

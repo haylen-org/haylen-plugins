@@ -1,12 +1,12 @@
 {
-    "name": "Camera Sample",
-    "identifier": "com.haylen.camera",
+    "name": "Haylen Camera",
+    "identifier": "com.haylen.app.camera",
     "version": "1.0.0",
     "category": "utility",
     "description": "Shows the picture of every camera with the Camera plugin, takes photos and asks for the permission camera.",
     "orientation": "any",
     "window": {
-        "title": "Camera Sample",
+        "title": "Haylen Camera",
         "width": 1280,
         "height": 720,
         "resizable": true

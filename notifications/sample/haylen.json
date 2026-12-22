@@ -1,12 +1,12 @@
 {
-    "name": "Notifications",
-    "identifier": "com.haylen.notifications",
+    "name": "Haylen Notifications",
+    "identifier": "com.haylen.app.notifications",
     "version": "1.0.0",
     "category": "utility",
     "description": "The sample of the Notifications plugin, with a button for every call.",
     "orientation": "any",
     "window": {
-        "title": "Notifications",
+        "title": "Haylen Notifications",
         "width": 1280,
         "height": 720,
         "resizable": true

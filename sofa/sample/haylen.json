@@ -1,12 +1,12 @@
 {
-    "name": "SOFA Sample",
-    "identifier": "com.haylen.sofa",
+    "name": "Haylen SOFA",
+    "identifier": "com.haylen.app.sofa",
     "version": "1.0.0",
     "category": "utility",
     "description": "Loads a set of head responses from a SOFA file, shows what it holds and plays a sound around the head through it.",
     "orientation": "any",
     "window": {
-        "title": "SOFA Sample",
+        "title": "Haylen SOFA",
         "width": 1280,
         "height": 720,
         "resizable": true

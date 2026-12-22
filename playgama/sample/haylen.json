@@ -1,12 +1,12 @@
 {
-    "name": "Playgama Bridge",
-    "identifier": "com.haylen.playgama",
+    "name": "Haylen Playgama",
+    "identifier": "com.haylen.app.playgama",
     "version": "1.0.0",
     "category": "game",
     "description": "The sample of the Playgama Bridge plugin, with a button for every call.",
     "orientation": "any",
     "window": {
-        "title": "Playgama Bridge",
+        "title": "Haylen Playgama",
         "width": 1280,
         "height": 720,
         "resizable": true

@@ -1,12 +1,12 @@
 {
-    "name": "Motion Sample",
-    "identifier": "com.haylen.motion",
+    "name": "Haylen Motion",
+    "identifier": "com.haylen.app.motion",
     "version": "1.0.0",
     "category": "utility",
     "description": "Starts the motion sensors of the Motion plugin, shows every reading and the tilt, and rolls a ball with it.",
     "orientation": "any",
     "window": {
-        "title": "Motion Sample",
+        "title": "Haylen Motion",
         "width": 1280,
         "height": 720,
         "resizable": true

@@ -1,6 +1,6 @@
 {
     "name": "Haylen Audio Player",
-    "identifier": "com.haylen.audioplayer",
+    "identifier": "com.haylen.app.audioplayer",
     "version": "1.0.0",
     "category": "music",
     "description": "The sample of the Audio Player plugin, which plays a queue in the now-playing controls of the system, lists it in a media library and logs every event and command.",

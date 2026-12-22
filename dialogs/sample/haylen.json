@@ -1,12 +1,12 @@
 {
-    "name": "Dialogs",
-    "identifier": "com.haylen.dialogs",
+    "name": "Haylen Dialogs",
+    "identifier": "com.haylen.app.dialogs",
     "version": "1.0.0",
     "category": "utility",
     "description": "The sample of the Dialogs plugin, with a button for every dialog and its answer.",
     "orientation": "any",
     "window": {
-        "title": "Dialogs",
+        "title": "Haylen Dialogs",
         "width": 1280,
         "height": 720,
         "resizable": true

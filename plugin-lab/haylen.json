@@ -1,11 +1,11 @@
 {
-    "name": "Plugin Lab",
-    "identifier": "com.haylen.pluginlab",
+    "name": "Haylen Plugin Lab",
+    "identifier": "com.haylen.app.pluginlab",
     "version": "1.0.0",
     "category": "developer",
     "orientation": "portrait",
     "window": {
-        "title": "Plugin Lab",
+        "title": "Haylen Plugin Lab",
         "width": 720,
         "height": 1280,
         "resizable": true

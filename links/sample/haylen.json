@@ -1,12 +1,12 @@
 {
-    "name": "Links Sample",
-    "identifier": "com.haylen.links",
+    "name": "Haylen Links",
+    "identifier": "com.haylen.app.links",
     "version": "1.0.0",
     "category": "utility",
     "description": "Opens urls through the Links plugin and shows each answer.",
     "orientation": "any",
     "window": {
-        "title": "Links Sample",
+        "title": "Haylen Links",
         "width": 1280,
         "height": 720,
         "resizable": true

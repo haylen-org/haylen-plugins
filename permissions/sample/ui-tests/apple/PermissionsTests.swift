@@ -86,8 +86,8 @@ class PermissionsTests: HaylenUiTestCase {
         scrollUntilVisible(apps, named: "Apps", in: settings, file: file, line: line)
         apps.tap()
 
-        let name = settings.staticTexts["Permissions Sample"]
-        scrollUntilVisible(name, named: "Permissions Sample", in: settings, file: file, line: line)
+        let name = settings.staticTexts["Haylen Permissions"]
+        scrollUntilVisible(name, named: "Haylen Permissions", in: settings, file: file, line: line)
         name.tap()
 
         waitFor(settings.staticTexts["Notifications"], file: file, line: line).tap()
