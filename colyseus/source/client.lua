@@ -3,6 +3,7 @@ local async = require('async')
 local haylen = require('haylen')
 local datetime = require('datetime')
 local net = require('haylen.net')
+local Auth = require('colyseus.auth')
 local Call = require('colyseus.call')
 local HttpClient = require('colyseus.http-client')
 local Protocol = require('colyseus.protocol')
@@ -29,6 +30,7 @@ function Client.new(endpoint, options)
     end
     local client = setmetatable({settings = Client.settingsOf(endpoint or Client.kDefaultEndpoint)}, Client)
     client.http = HttpClient.new(client, options.headers)
+    client.auth = Auth.new(client.http)
     return client
 end
 

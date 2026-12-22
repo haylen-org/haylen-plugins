@@ -24,6 +24,7 @@ The command lists the plugin in the `plugins` section of the `haylen.json` of th
 - **Matchmaking.** A join asks the matchmaker of the server over HTTP for a seat in a room, through the route `/matchmake/<method>/<room>` with the join options as JSON, and the server answers with a seat reservation. The client then opens the WebSocket of that seat, and the join resolves once the server welcomes the client with the description of the state.
 - **Messages.** A message has a type, a string or a whole number, and a payload that travels as MessagePack, which `room:send` writes and `room:onMessage` reads. A request, `room:requestAsync`, is a message whose handler on the server answers the client, so the app awaits its result.
 - **Reconnection.** A connection that drops with one of the codes of a drop, `1001`, `1005`, `1006` or `4010`, tells the listeners of `drop` and reconnects with the reconnection token of the room after a delay that grows with each attempt, while the messages that `room:send` sends meanwhile wait, up to `maxEnqueuedMessages`, and leave once the connection is back. A room that joined less than `minUptime` seconds before the drop leaves instead, since its server most likely refused it. Every other close leaves the room and tells the listeners of `leave`. The settings live in `room.reconnection`.
+- **Inputs and the clock.** A room whose server declares an input schema with `defineInput` describes it in the welcome, and `room:input()` returns its handle. The app writes the fields of `input.data` and calls `input:send()` once a step, which sends only the fields that changed, numbered from 1. The server stamps its messages with its time and the number of the last input that it processed, which the plugin reads to measure the round trip of each input and to estimate the time of the server in `room.clock`.
 - **Owners and time.** Every asynchronous call takes an `owner`, a `cancel` and a `timeout` in seconds, and fails with the code `cancelled` when its owner ends or its cancellation cancels first, and with the code `timeout` when its time runs out. Every listener takes an `owner` and ends with it. The waits of the plugin count real seconds, so the pause of the app and its time scale never stop a reconnection or a request.
 - **Transports.** The plugin joins rooms over a WebSocket, the transport `ws` of Colyseus. The transport `h3` of Colyseus runs over raw streams of WebTransport, which the WebTransport sessions of `haylen.net` do not carry, since they speak the protocol of `haylen.net` peers, so a client with the transport `h3` raises an error that says so.
 
@@ -161,6 +162,67 @@ A client of one server. Every method that joins a room resolves with the [`Room`
 
 The [`HttpClient`](#httpclient) of the client, which reaches the other routes of the server.
 
+#### client.auth
+
+The [`Auth`](#auth) of the client, which signs the user in through the routes `/auth` of the server.
+
+### Auth
+
+The authentication of a client. The token of the signed-in user travels with every request of `client.http` in the header `Authorization` and with every join, and the plugin keeps it in the file `colyseus-auth-token` of the storage of the app, so the next start signs in with it again. Each call takes the options `owner`, `cancel`, `timeout` and `headers` of [`HttpClient`](#httpclient) and fails like its requests.
+
+| Member | Description |
+| --- | --- |
+| `auth.token` | The token of the signed-in user, or `nil`. The app may set it, such as to a token that its own server got from a provider. |
+| `auth.settings` | The path of the routes, `/auth`, and the name of the file of the token, `colyseus-auth-token`, which the app may change before it signs in. |
+| `auth:on('change', listener, options)` | Calls `listener({user, token})` after every sign-in, registration and sign-out, and returns its `Connection`. The first listener also hears the user of the kept token, or a table without a user. The options hold an `owner`. |
+| `auth:userDataAsync(options)` | Resolves with `{user}` of the signed-in user, or fails with the code `unauthenticated` without a token. |
+| `auth:registerWithEmailAndPasswordAsync(email, password, extra, options)` | Registers a user and signs it in, with `extra` as the options that the server reads. Resolves with `{user, token}`. |
+| `auth:signInWithEmailAndPasswordAsync(email, password, options)` | Signs a user in and resolves with `{user, token}`. |
+| `auth:signInAnonymouslyAsync(extra, options)` | Signs an anonymous user in and resolves with `{user, token}`. |
+| `auth:sendPasswordResetEmailAsync(email, options)` | Asks the server to send the email that resets the password, and resolves with its answer. |
+| `auth:signInWithProviderAsync(providerName)` | Fails with the code `unsupported`, since a provider signs in through a window of a browser that answers the page that opened it, which an app is not. The app signs in on its own server and sets `auth.token` instead. |
+| `auth:signOutAsync()` | Forgets the token, removes its file and tells the listeners of `change`. |
+
+### Input
+
+The input of a room, whose fields the app writes in `input.data` and sends with `input:send()`.
+
+| Member | Description |
+| --- | --- |
+| `input.data` | The plain table of the fields of the input, which the app writes. A key that the input schema lacks writes a warning once, since it never reaches the server. |
+| `input:send()` | Sends the fields that changed since the last send and returns the number of the input, or `0` when the connection is down and nothing left. A value that the type of its field cannot hold raises an error that names the field. |
+| `input:onSend(listener, options)` | Calls `listener(seq)` after every send and returns its `Connection`. The options hold an `owner`. |
+| `input:at(seq)` | Returns the values of an input that the server has not processed yet, which a prediction replays, or `nil`. |
+| `input:reckonTimeAt(seq)` | Returns the time of the server that the input stamped, or `0`. |
+| `input:reset()` | Starts again from no input, so the next send writes every field, and counts the reset in `input.epoch`. A reconnection resets the input. |
+| `input.mode` | The mode of the input. |
+| `input.tickRate` | The steps per second of the simulation of the server, or `nil` when it announced none. |
+| `input.stepSeconds` | The seconds of one step, or `nil`. |
+| `input.subSteps` | The steps of the physics within one step, `1` by default. |
+| `input.subStepSeconds` | The seconds of one step of the physics, or `nil`. |
+| `input.patchRate` | The milliseconds between two patches of the server, or `nil`. |
+| `input.sentCount` | The number of the last input sent. |
+| `input.lastProcessed` | The number of the last input that the server processed. |
+| `input.pendingCount` | The inputs that the server has not processed yet. |
+| `input.replayBufferSize` | How many inputs the input keeps for a replay. |
+| `input.epoch` | How many times the input was reset. |
+
+### RoomClock
+
+The clock of a room. Every time is in milliseconds: the times of the server count from the start of the room, and the local time is the wall clock of the device.
+
+| Method | Description |
+| --- | --- |
+| `clock:serverNow()` | The estimate of the time of the server now. |
+| `clock:renderNow()` | The time of the server that a smooth render follows, which runs at the pace of the local clock and moves toward the estimate over `250` milliseconds by default. |
+| `clock:setRenderTau(milliseconds)` | Sets how fast `renderNow` moves toward the estimate, where `0` follows it at once. |
+| `clock:rtt()` | The last round trip of an input. |
+| `clock:smoothedRtt()` | The smoothed round trip. |
+| `clock:jitter()` | How far the arrivals of the patches stray from their interval. |
+| `clock:lastServerTime()` | The time of the server of the last timed message, `0` before the first. |
+| `clock:patchInterval()` | The milliseconds between two patches, which the server announces. |
+| `clock:now()` | The local time. |
+
 ### HttpClient
 
 Each method sends a request to a path of the server and resolves with `{status, headers, data}`, where `data` is the decoded JSON of a JSON answer and the text of any other, and `headers` has lowercase names. It fails with the code `server` and `{status, code, body}` in `data` when the server answers with an error status, and with the code `network` when no answer arrives.
@@ -195,6 +257,7 @@ A room that the client joined.
 | `room.state` | The root instance of the state, or `nil` before the first state. |
 | `room.connected` | Whether the WebSocket of the room is open. |
 | `room.reconnectionToken` | The token with which `client:reconnectAsync` joins the room again. |
+| `room.clock` | The [`RoomClock`](#roomclock) of the room. The app may replace it with a table that has the same methods. |
 | `room.reconnection` | The settings of the reconnection, which the app may change: `enabled` (`true`), `maxRetries` (15), `delay` (0.1), `minDelay` (0.1), `maxDelay` (5) and `minUptime` (5) in seconds, `maxEnqueuedMessages` (10) and `backoff(attempt, delay)`, which returns the delay of an attempt, `2 ^ attempt * delay` by default. |
 
 #### room:on(event, listener, options)
@@ -220,6 +283,17 @@ Sends a message whose payload is the string `bytes` as it is.
 #### room:requestAsync(messageType, payload, options)
 
 Sends a message and resolves with what the handler of its type on the server returns. It fails with the code `rejected` when the handler rejects it, `server` when the handler fails, `closed` when the connection is down or ends first, and `timeout` after 10 seconds by default.
+
+#### room:input(options)
+
+Returns the [`Input`](#input) of the room, which the first call makes with its options, while a later call returns the same input and writes a warning when its options differ. A room whose server declares no input raises an error.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `mode` | string | `reliable` | `reliable` sends every input once over the connection, and `unreliable` repeats the last `historySize` inputs in every packet, so the server rebuilds a lost one. |
+| `historySize` | integer | `3` | The inputs that every unreliable packet carries. |
+| `renderDelay` | number | `0` | The milliseconds by which the app shows the world behind the server, which the input stamps so the server rewinds to what the player saw. |
+| `allowRewind` | function | none | `allowRewind(data)` tells whether a reliable input stamps its times, so the server rewinds only for the inputs that need it, such as a shot. |
 
 #### room:pingAsync(options)
 
@@ -338,6 +412,10 @@ A `SetSchema`, a `CollectionSchema` or a `StreamSchema` of the state, whose item
 | `The Colyseus room has no event "<event>". Its events are "stateChange", "error", "leave", "drop" and "reconnect".` | The event of `room:on` is another name. |
 | `The option "timeout" of "<method>" is a number of seconds above 0.` | The timeout of an asynchronous call is another value. |
 | `The function "colyseus.selectByLatencyAsync" takes a list of one endpoint or more.` | The endpoints of `colyseus.selectByLatencyAsync` are no list or an empty one. |
+| `The Colyseus room "<room>" declares no input. Its room on the server declares one with "defineInput".` | The room of `room:input` has no input. |
+| `The input of the Colyseus room "<room>" has the field "<field>", which is no number, string or boolean, and an input holds only those.` | The input schema of the server holds a structure or a collection. |
+| `The field "<field>" of the input is <what it takes>.` | A field of `input.data` holds a value that its type cannot hold when `input:send` runs. |
+| `The authentication has no event "<event>". Its event is "change".` | The event of `auth:on` is another name. |
 | `The method "<method>" takes an instance of the state of the room, not a <type>.` | A method of the callbacks got another value where it takes an instance. |
 | `The instance of the state has no field "<field>".` | A method of the callbacks names a field that the type of the instance lacks. |
 | `The listener of "<method>" is a function, not a <type>.` | A method of the callbacks got another value as its listener. |

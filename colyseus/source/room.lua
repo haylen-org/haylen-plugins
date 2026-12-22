@@ -7,6 +7,8 @@ local signal = require('haylen.signal')
 local timer = require('haylen.timer')
 local Call = require('colyseus.call')
 local Protocol = require('colyseus.protocol')
+local RoomClock = require('colyseus.room-clock')
+local RoomInput = require('colyseus.input.room-input')
 local Reader = require('colyseus.schema.reader')
 local Reflection = require('colyseus.schema.reflection')
 
@@ -15,6 +17,7 @@ local Room = {}
 Room.kEvents = {stateChange = true, error = true, leave = true, drop = true, reconnect = true}
 Room.kListenOptions = {owner = true}
 Room.kLeaveOptions = {consented = true, owner = true, cancel = true, timeout = true}
+Room.kInputOptions = {mode = true, historySize = true, renderDelay = true, allowRewind = true}
 Room.kRequestTimeout = 10
 Room.kLeaveTimeout = 10
 Room.kPingTimeout = 10
@@ -56,6 +59,8 @@ function Room.new(client, reservation)
         reconnectionToken = nil,
         reconnection = Room.newReconnection(),
         decoder = nil,
+        clock = RoomClock.new(),
+        inputState = nil,
         socket = nil,
         joinedAt = nil,
         joinCall = nil,
@@ -202,6 +207,15 @@ function Room:requestAsync(messageType, payload, options)
     local head = string.char(Protocol.kRoomRequest) .. Protocol.encodeNumber(requestId) .. Protocol.encodeType(messageType)
     self.socket:sendBinary(payload == nil and head or head .. net.encodeMessagePack(payload))
     return call:start(timeout, options)
+end
+
+-- Returns the input of the room, which the first call makes with its options, as the README describes.
+function Room:input(options)
+    options = Room.checkOptions(options, Room.kInputOptions, 'room:input', 3)
+    if self.inputState == nil then
+        error(string.format('The Colyseus room "%s" declares no input. Its room on the server declares one with "defineInput".', self.name), 2)
+    end
+    return self.inputState:getHandle(options)
 end
 
 -- Measures the round trip to the server and resolves with it in milliseconds.
@@ -359,6 +373,9 @@ function Room:startReconnection(code, reason)
     end
     self.reconnecting = true
     self.retryCount = 0
+    if self.inputState ~= nil then
+        self.inputState:reset()
+    end
     self:retry()
 end
 
@@ -397,7 +414,7 @@ end
 function Room:dispatch(first, reader, data)
     local code = first & Protocol.kCodeMask
     if first & Protocol.kTimed ~= 0 then
-        self:skipTimePrefix(reader)
+        self:readTimePrefix(reader)
     end
     if code == Protocol.kJoinRoom then
         self:onJoin(reader, data)
@@ -434,10 +451,15 @@ function Room:dispatch(first, reader, data)
     end
 end
 
--- Skips the time of the server and the last input that it processed, which a timed message carries in front of its body for the inputs of a room.
-function Room:skipTimePrefix(reader)
-    reader:need(8)
-    reader.position = reader.position + 8
+-- Reads the time of the server and the last input that it processed, which a timed message carries in front of its body, and hands them to the clock with the round trip of that input.
+function Room:readTimePrefix(reader)
+    local serverNow = reader:readUint32()
+    local inputSeq = reader:readUint32()
+    local rttSample = -1
+    if self.inputState ~= nil then
+        rttSample = self.inputState:ackInput(inputSeq)
+    end
+    self.clock:sample(serverNow, rttSample)
 end
 
 function Room.readType(reader)
@@ -475,7 +497,7 @@ function Room:deliver(messageType, payload)
     end
 end
 
--- Reads the welcome of the server: the reconnection token, the serializer, the description of the state and the sections that follow, which the protocol lets a client skip by their length, and acknowledges it.
+-- Reads the welcome of the server: the reconnection token, the serializer, the description of the state and the sections that follow, of which the plugin reads the input of the room and skips the others by their length, and acknowledges it.
 function Room:onJoin(reader, data)
     local token = Room.readShortString(reader)
     local serializer = Room.readShortString(reader)
@@ -497,12 +519,23 @@ function Room:onJoin(reader, data)
         reader.position = reader.position + length
     end
     while reader:hasMore() do
-        reader:readUint8()
+        local tag = reader:readUint8()
         local size = reader:readNumber()
         if math.type(size) ~= 'integer' or size < 0 or size > reader:remaining() then
             Reader.fail('A section of the welcome of the server is longer than its message.')
         end
-        reader.position = reader.position + size
+        local last = reader.position + size - 1
+        if tag == Protocol.kSectionInputReflection then
+            self.inputState = self.inputState or RoomInput.new(self)
+            self.inputState:applyReflection(data, reader.position, last)
+        elseif tag == Protocol.kSectionInputOptions then
+            self.inputState = self.inputState or RoomInput.new(self)
+            self.inputState:applyOptions(Reader.new(data, reader.position, last))
+        end
+        reader.position = last + 1
+    end
+    if self.inputState ~= nil and self.inputState.patchRate ~= nil and self.clock.setPatchInterval ~= nil then
+        self.clock:setPatchInterval(self.inputState.patchRate)
     end
     self:welcome(token)
 end

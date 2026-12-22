@@ -56,7 +56,7 @@ function SchemaType.quantized(min, max, bits, wrap)
         span = steps - 1
     end
     local reads = {[8] = 'readUint8', [16] = 'readUint16', [32] = 'readUint32'}
-    return {kind = 'quantized', quantized = {min = min, range = max - min, span = span, read = reads[bits]}}
+    return {kind = 'quantized', quantized = {min = min, max = max, bits = bits, wrap = wrap and true or false, range = max - min, span = span, read = reads[bits]}}
 end
 
 -- Reads a quantized number and returns its float, which every language computes to the same bits.
