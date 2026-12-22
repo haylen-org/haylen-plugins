@@ -28,10 +28,10 @@ function StepContext:memo(key, compute)
     return self.controller.memos:run(self.tick, self.isReplay, key, compute)
 end
 
--- Predicts an event of a channel of `predict:addEvent` in the live step, which a replay never predicts again, and which waits until the server processed the input of the step.
+-- Predicts an event of a channel of `predict:defineEvent` in the live step, which a replay never predicts again, and which waits until the server processed the input of the step.
 function StepContext:predict(channel, payload)
     if type(channel) ~= 'table' or channel.predictFromSim == nil then
-        error('The method "ctx:predict" takes a channel of "predict:addEvent".', 2)
+        error('The method "ctx:predict" takes a channel of "predict:defineEvent".', 2)
     end
     if not self.isReplay then
         channel:predictFromSim(self.tick, payload, self.controller.input)

@@ -1,12 +1,10 @@
 -- The spawns that the client shows at once, such as a bullet that the player fires, before the server adds their items to a collection. Each spawn waits as a predicted table that the `step` of the app moves, until the server adds an item that it matches, the oldest one by default or the one that `correlate` picks, which confirms it, or until its time to live runs out, which rejects it. Every item of the collection is an entry, with the predicted table of its spawn while one matched it.
-local signal = require('haylen.signal')
 local RoomClock = require('colyseus.room-clock')
 local SpawnHandle = require('colyseus.predict.spawn-handle')
 
 local PredictedSpawns = {}
 
 PredictedSpawns.kMinimumTtl = 600
-PredictedSpawns.kListenOptions = {owner = true}
 
 function PredictedSpawns.__index(self, key)
     if key == 'size' then
@@ -15,7 +13,7 @@ function PredictedSpawns.__index(self, key)
     return PredictedSpawns[key]
 end
 
--- Makes the spawns from the options of `predict:addSpawns`, with the clock of the prediction or `nil`.
+-- Makes the spawns from the options of `predict:spawns`, with the clock of the prediction or `nil`.
 function PredictedSpawns.new(options, clock)
     return setmetatable({
         clock = clock,
@@ -32,8 +30,8 @@ function PredictedSpawns.new(options, clock)
         lastTickAt = nil,
         reader = nil,
         listeners = {},
-        destroyed = false,
-        rejectSignal = signal.newSignal(),
+        dead = false,
+        onReject = options.onReject,
     }, PredictedSpawns)
 end
 
@@ -68,8 +66,8 @@ end
 
 -- Shows a spawn at once with the table `predicted` and returns its `SpawnHandle`.
 function PredictedSpawns:spawn(predicted)
-    if self.destroyed then
-        error('The spawns were destroyed, so "spawns:spawn" cannot run.', 2)
+    if self.dead then
+        error('The spawns were disposed, so "spawns:spawn" cannot run.', 2)
     end
     if type(predicted) ~= 'table' then
         error(string.format('The method "spawns:spawn" takes the predicted table of the spawn, not a %s.', type(predicted)), 2)
@@ -143,7 +141,9 @@ function PredictedSpawns:prune()
     for _, entry in ipairs(table.move(self.list, 1, #self.list, 1, {})) do
         if entry.state == 'pending' and not entry.accepted and now - entry.time > ttl then
             self:removeEntry(entry)
-            self.rejectSignal:emit(entry.predicted, entry.id)
+            if self.onReject ~= nil then
+                self.onReject(entry.predicted, entry.id)
+            end
         end
     end
 end
@@ -181,37 +181,17 @@ function PredictedSpawns:clear()
     self.byServer = {}
 end
 
--- Listens to `reject`, which calls `listener(predicted, id)` for a spawn whose time to live ran out, and returns its `Connection`.
-function PredictedSpawns:on(event, listener, options)
-    if event ~= 'reject' then
-        error(string.format('The spawns have no event "%s". Their event is "reject".', tostring(event)), 2)
-    end
-    if type(listener) ~= 'function' then
-        error(string.format('The listener of "spawns:on" is a function, not a %s.', type(listener)), 2)
-    end
-    if options ~= nil and type(options) ~= 'table' then
-        error(string.format('The options of "spawns:on" are a table, not a %s.', type(options)), 2)
-    end
-    for key in pairs(options or {}) do
-        if not PredictedSpawns.kListenOptions[key] then
-            error('Unknown option "' .. tostring(key) .. '".', 2)
-        end
-    end
-    return self.rejectSignal:connect(listener, {owner = options and options.owner})
-end
-
 -- Stops following the collection and forgets every entry.
-function PredictedSpawns:destroy()
-    if self.destroyed then
+function PredictedSpawns:dispose()
+    if self.dead then
         return
     end
-    self.destroyed = true
+    self.dead = true
     for _, listener in ipairs(self.listeners) do
         listener:disconnect()
     end
     self.listeners = {}
     self:clear()
-    self.rejectSignal:clear()
 end
 
 return PredictedSpawns

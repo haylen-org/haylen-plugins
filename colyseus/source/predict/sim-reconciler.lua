@@ -13,7 +13,7 @@ function SimReconciler.__index(self, key)
     return SimReconciler[key]
 end
 
--- Makes the simulation from the options of `predict:addSim`, whose `world` it binds in place, raising at the caller `level` levels up.
+-- Makes the simulation from the options of `predict:sim`, whose `world` it binds in place, raising at the caller `level` levels up.
 function SimReconciler.new(options, tracker, diagnostics, clock, level)
     local world = options.world
     local simulation = setmetatable({

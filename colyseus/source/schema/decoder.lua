@@ -100,7 +100,7 @@ function Decoder:decodeStructures(reader, changes)
     self.currentRef = ref
     while reader:hasMore() do
         if reader:peek() == Decoder.kSwitchToStructure then
-            reader.position = reader.position + 1
+            reader:skip(1)
             Decoder.endStructure(ref)
             local nextRefId = Decoder.readIndex(reader)
             local nextRef = self.tracker.refs[nextRefId]
@@ -140,7 +140,7 @@ function Decoder:skipStructure(reader)
                 return
             end
         end
-        reader.position = reader.position + 1
+        reader:skip(1)
     end
 end
 
@@ -155,7 +155,7 @@ end
 
 function Decoder:instanceType(reader, default)
     if reader:hasMore() and reader:peek() == Decoder.kTypeId then
-        reader.position = reader.position + 1
+        reader:skip(1)
         local typeId = Decoder.readIndex(reader)
         return self.types[typeId] or default
     end

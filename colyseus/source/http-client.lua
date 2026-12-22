@@ -1,4 +1,4 @@
--- The HTTP client of a Colyseus client, `client.http`, which reaches the routes of the server with the token of `client.auth` in the header `Authorization`. Every request resolves with a table `{status, headers, data}`, where `data` is the decoded JSON of a JSON answer and the text of any other, and fails with the code `server` and the status, the error code and the body of the answer in `data` when the server answers with an error status, or with the code `network` when no answer arrives.
+-- The HTTP client of a Colyseus client, `client.http`, with the methods of the official SDK, which reaches the routes of the server with the token of `client.auth` in the header `Authorization`. Every request resolves with a table `{raw, data, headers, status}`, where `data` is the decoded JSON of a JSON answer and the text of any other and `raw` is the response of the `http` module, and fails with the code `server` and the status, the error code and the body of the answer in `data` when the server answers with an error status, or with the code `network` when no answer arrives.
 local async = require('async')
 local http = require('http')
 local json = require('json')
@@ -7,31 +7,31 @@ local Call = require('colyseus.call')
 local HttpClient = {}
 HttpClient.__index = HttpClient
 
-HttpClient.kRequestOptions = {headers = true, body = true, owner = true, cancel = true, timeout = true}
-HttpClient.kTimeout = 60
+HttpClient.kRequestOptions = {headers = true, body = true, query = true, params = true, owner = true, cancel = true, timeout = true}
+HttpClient.kTimeout = 60000
 
 function HttpClient.new(client, headers)
     return setmetatable({client = client, headers = headers or {}, authToken = nil}, HttpClient)
 end
 
-function HttpClient:getAsync(path, options)
-    return self:requestAsync('GET', path, options, 'http:getAsync')
+function HttpClient:get(path, options)
+    return self:send('GET', path, options, 'http:get')
 end
 
-function HttpClient:postAsync(path, options)
-    return self:requestAsync('POST', path, options, 'http:postAsync')
+function HttpClient:post(path, options)
+    return self:send('POST', path, options, 'http:post')
 end
 
-function HttpClient:putAsync(path, options)
-    return self:requestAsync('PUT', path, options, 'http:putAsync')
+function HttpClient:put(path, options)
+    return self:send('PUT', path, options, 'http:put')
 end
 
-function HttpClient:patchAsync(path, options)
-    return self:requestAsync('PATCH', path, options, 'http:patchAsync')
+function HttpClient:patch(path, options)
+    return self:send('PATCH', path, options, 'http:patch')
 end
 
-function HttpClient:deleteAsync(path, options)
-    return self:requestAsync('DELETE', path, options, 'http:deleteAsync')
+function HttpClient:delete(path, options)
+    return self:send('DELETE', path, options, 'http:delete')
 end
 
 function HttpClient.checkOptions(options, known, name)
@@ -49,13 +49,14 @@ function HttpClient.checkOptions(options, known, name)
     return options
 end
 
--- Sends a request to a path of the server. The option `body` is a table that travels as JSON or a string that travels as it is, and `headers` adds headers to those of the client.
-function HttpClient:requestAsync(method, path, options, name)
+-- Sends a request to a path of the server. The option `body` is a table that travels as JSON or a string that travels as it is, `headers` adds headers to those of the client, `params` fills the parts of the path that start with `:`, by name or, as a list, in order, and `query` adds the parameters of the query.
+function HttpClient:send(method, path, options, name)
     if type(path) ~= 'string' then
         error(string.format('The path of "%s" is a string, not a %s.', name, type(path)), 3)
     end
     options = HttpClient.checkOptions(options, HttpClient.kRequestOptions, name)
     local timeout = Call.timeout(options, HttpClient.kTimeout, name, 4)
+    path = HttpClient.withQuery(HttpClient.withParams(path, options.params, name), options.query, name)
     local controller = http.client.controller()
     local call = Call.new(name, function()
         controller:cancel()
@@ -85,7 +86,7 @@ function HttpClient:requestAsync(method, path, options, name)
         return promise
     end
     async.spawn(function()
-        local response, message = http.client.request({url = url, method = method, headers = headers, body = body, timeoutSeconds = timeout, controller = controller}):await()
+        local response, message = http.client.request({url = url, method = method, headers = headers, body = body, timeoutSeconds = timeout / 1000, controller = controller}):await()
         if response == nil then
             call:reject('network', string.format('The request to "%s" got no answer: %s', url, tostring(message)))
             return
@@ -93,6 +94,60 @@ function HttpClient:requestAsync(method, path, options, name)
         HttpClient.settle(call, url, response)
     end)
     return promise
+end
+
+-- Fills the parts of `path` that start with `:` from `params`, a table by name or a list in the order of the parts.
+function HttpClient.withParams(path, params, name)
+    if params == nil then
+        return path
+    end
+    if type(params) ~= 'table' then
+        error(string.format('The option "params" of "%s" is a table, not a %s.', name, type(params)), 5)
+    end
+    local index = 0
+    return (string.gsub(path, ':([%w_]+)', function(key)
+        index = index + 1
+        local value = params[key]
+        if value == nil then
+            value = params[index]
+        end
+        if value == nil then
+            return nil
+        end
+        return HttpClient.encodeComponent(value)
+    end))
+end
+
+-- Adds the parameters of `query` to the query of `path`, with their names in order.
+function HttpClient.withQuery(path, query, name)
+    if query == nil then
+        return path
+    end
+    if type(query) ~= 'table' then
+        error(string.format('The option "query" of "%s" is a table, not a %s.', name, type(query)), 5)
+    end
+    local names = {}
+    for key in pairs(query) do
+        names[#names + 1] = key
+    end
+    table.sort(names, function(left, right)
+        return tostring(left) < tostring(right)
+    end)
+    local parts = {}
+    for _, key in ipairs(names) do
+        parts[#parts + 1] = HttpClient.encodeComponent(key) .. '=' .. HttpClient.encodeComponent(query[key])
+    end
+    if #parts == 0 then
+        return path
+    end
+    return path .. (string.find(path, '?', 1, true) and '&' or '?') .. table.concat(parts, '&')
+end
+
+-- Percent-encodes a value for a part of a path or a query.
+function HttpClient.encodeComponent(value)
+    return (string.gsub(tostring(value), '[^%w%-%._~]', function(character)
+        return string.format('%%%02X', string.byte(character))
+    end))
 end
 
 function HttpClient.settle(call, url, response)
@@ -116,7 +171,7 @@ function HttpClient.settle(call, url, response)
         call:reject('server', message, {status = response.status, code = code, body = data})
         return
     end
-    call:resolve({status = response.status, headers = response.headers, data = data})
+    call:resolve({raw = response, data = data, headers = response.headers, status = response.status})
 end
 
 return HttpClient

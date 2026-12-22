@@ -14,7 +14,7 @@ function Reconciler.__index(self, key)
     return Reconciler[key]
 end
 
--- Makes the reconciler of `instance` from the options of `predict:addReconciler`, raising at the caller `level` levels up.
+-- Makes the reconciler of `instance` from the options of `predict:reconciler`, raising at the caller `level` levels up.
 function Reconciler.new(instance, options, diagnostics, clock, level)
     local explicit = options.fields
     local fields = explicit

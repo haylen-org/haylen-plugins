@@ -1,13 +1,13 @@
--- The authentication of a client, `client.auth`, through the routes `/auth` of the server. The token of the signed-in user lives in the HTTP client, which sends it with every request and every join, and in the storage of the app, so the next start of the app signs in with it again.
+-- The authentication of a client, `client.auth`, with the methods of the official SDK, through the routes `/auth` of the server. The token of the signed-in user lives in the HTTP client, which sends it with every request and every join, and in the storage of the app, so the next start of the app signs in with it again.
 local async = require('async')
 local log = require('haylen.log')
 local signal = require('haylen.signal')
 local storage = require('haylen.storage')
+local Listener = require('colyseus.listener')
 
 local Auth = {}
 
-Auth.kListenOptions = {owner = true}
-Auth.kEvents = {change = true}
+Auth.kListenOptions = {owner = true, once = true}
 
 function Auth.__index(self, key)
     if key == 'token' then
@@ -44,79 +44,76 @@ function Auth.new(http)
     return auth
 end
 
--- Listens to `change`, which tells `{user, token}` after every sign-in, registration and sign-out, and returns its `Connection`. The first listener also hears the user of the token that the app kept, or `{}` without one.
-function Auth:on(event, listener, options)
-    if not Auth.kEvents[event] then
-        error('The authentication has no event "' .. tostring(event) .. '". Its event is "change".', 2)
-    end
+-- Calls `listener({user, token})` after every sign-in, registration and sign-out, and returns its `Listener`. The first listener also hears the user of the token that the app kept, or `{}` without one or when the server does not answer.
+function Auth:onChange(listener, options)
     if type(listener) ~= 'function' then
-        error('The listener of "auth:on" is a function, not a ' .. type(listener) .. '.', 2)
+        error('The listener of "auth:onChange" is a function, not a ' .. type(listener) .. '.', 2)
     end
     options = options or {}
     if type(options) ~= 'table' then
-        error(string.format('The options of "auth:on" are a table, not a %s.', type(options)), 2)
+        error(string.format('The options of "auth:onChange" are a table, not a %s.', type(options)), 2)
     end
     for key in pairs(options) do
         if not Auth.kListenOptions[key] then
             error('Unknown option "' .. tostring(key) .. '".', 2)
         end
     end
-    local connection = self.changeSignal:connect(listener, {owner = options.owner})
+    local listening = Listener.new(self.changeSignal:connect(listener, {owner = options.owner, once = options.once}))
     if not self.initialized then
         rawset(self, 'initialized', true)
         async.spawn(function()
-            local data = self:userDataAsync():await()
-            if data ~= nil then
+            local data = self:getUserData():await()
+            if type(data) == 'table' then
                 data.token = self.token
                 self:emitChange(data)
             else
-                self.changeSignal:emit({token = self.token})
+                self.changeSignal:emit({})
             end
         end)
     end
-    return connection
+    return listening
 end
 
 -- Resolves with the data of the signed-in user, `{user}`, or fails with the code `unauthenticated` without a token.
-function Auth:userDataAsync(options)
+function Auth:getUserData(options)
     return async.promise(function()
         self.loaded:await()
         if self.token == nil then
             error({code = 'unauthenticated', message = 'No user signed in to the Colyseus server.'}, 0)
         end
-        return Auth.answer(self.http:getAsync(self.settings.path .. '/userdata', options):await())
+        return Auth.answer(self.http:get(self.settings.path .. '/userdata', options):await())
     end)
 end
 
-function Auth:registerWithEmailAndPasswordAsync(email, password, extra, options)
-    Auth.checkText(email, 'email', 'auth:registerWithEmailAndPasswordAsync')
-    Auth.checkText(password, 'password', 'auth:registerWithEmailAndPasswordAsync')
-    return self:signInAsync('/register', {email = email, password = password, options = extra}, options)
+function Auth:registerWithEmailAndPassword(email, password, extra, options)
+    Auth.checkText(email, 'email', 'auth:registerWithEmailAndPassword')
+    Auth.checkText(password, 'password', 'auth:registerWithEmailAndPassword')
+    return self:signIn('/register', {email = email, password = password, options = extra}, options)
 end
 
-function Auth:signInWithEmailAndPasswordAsync(email, password, options)
-    Auth.checkText(email, 'email', 'auth:signInWithEmailAndPasswordAsync')
-    Auth.checkText(password, 'password', 'auth:signInWithEmailAndPasswordAsync')
-    return self:signInAsync('/login', {email = email, password = password}, options)
+function Auth:signInWithEmailAndPassword(email, password, options)
+    Auth.checkText(email, 'email', 'auth:signInWithEmailAndPassword')
+    Auth.checkText(password, 'password', 'auth:signInWithEmailAndPassword')
+    return self:signIn('/login', {email = email, password = password}, options)
 end
 
-function Auth:signInAnonymouslyAsync(extra, options)
-    return self:signInAsync('/anonymous', {options = extra}, options)
+function Auth:signInAnonymously(extra, options)
+    return self:signIn('/anonymous', {options = extra}, options)
 end
 
 -- Asks the server to send the email that resets the password, and resolves with its answer.
-function Auth:sendPasswordResetEmailAsync(email, options)
-    Auth.checkText(email, 'email', 'auth:sendPasswordResetEmailAsync')
-    local request = self.http:postAsync(self.settings.path .. '/forgot-password', Auth.withBody(options, {email = email}, 3))
+function Auth:sendPasswordResetEmail(email, options)
+    Auth.checkText(email, 'email', 'auth:sendPasswordResetEmail')
+    local request = self.http:post(self.settings.path .. '/forgot-password', Auth.withBody(options, {email = email}, 3))
     return async.promise(function()
         return Auth.answer(request:await())
     end)
 end
 
 -- Fails with the code `unsupported`, since a provider signs in through a window of the browser that sends its answer to the page that opened it, which an app of the engine is not.
-function Auth:signInWithProviderAsync(providerName)
+function Auth:signInWithProvider(providerName, settings)
     if type(providerName) ~= 'string' or providerName == '' then
-        error('The provider of "auth:signInWithProviderAsync" is a name, such as "discord".', 2)
+        error('The provider of "auth:signInWithProvider" is a name, such as "discord".', 2)
     end
     return async.promise(function()
         error({code = 'unsupported', message = string.format('Signing in with "%s" needs the window of a browser that answers the page that opened it, which an app of Haylen is not. Sign in on the server with the provider and hand the app its token through "auth.token".', providerName)}, 0)
@@ -124,14 +121,14 @@ function Auth:signInWithProviderAsync(providerName)
 end
 
 -- Signs the user out, forgets the token and tells the listeners of `change`.
-function Auth:signOutAsync()
+function Auth:signOut()
     return async.promise(function()
         self:emitChange({}, true)
     end)
 end
 
-function Auth:signInAsync(route, body, options)
-    local request = self.http:postAsync(self.settings.path .. route, Auth.withBody(options, body, 4))
+function Auth:signIn(route, body, options)
+    local request = self.http:post(self.settings.path .. route, Auth.withBody(options, body, 4))
     return async.promise(function()
         local data = Auth.answer(request:await())
         if type(data) ~= 'table' or type(data.token) ~= 'string' then

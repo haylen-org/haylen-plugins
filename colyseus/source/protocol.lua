@@ -1,4 +1,4 @@
--- The codes of the messages between a Colyseus client and its server, and the writers of the values that a message header holds: strings and numbers in the compact form of the schemas, which the server reads with the same decoder as the state.
+-- The codes of the messages between a Colyseus client and its server, and the writers of the values that the head of a message holds: strings and numbers in the compact form of the schemas, little-endian, which the server reads with the decoder of its state, written into a byte writer of `haylen.collections`.
 local Protocol = {}
 
 Protocol.kJoinRoom = 10
@@ -54,50 +54,69 @@ Protocol.kErrorCodes = {
 -- The close codes after which a room reconnects instead of leaving.
 Protocol.kDropCodes = {[1001] = true, [1005] = true, [1006] = true, [4010] = true}
 
-function Protocol.encodeString(value)
+-- Writes a string into the byte writer `writer`, with its length in the compact form of the schemas.
+function Protocol.writeString(writer, value)
     local length = #value
     if length < 0x20 then
-        return string.char(0xa0 | length) .. value
+        writer:writeU8(0xa0 | length)
     elseif length < 0x100 then
-        return string.pack('<BB', 0xd9, length) .. value
+        writer:writeU8(0xd9)
+        writer:writeU8(length)
     elseif length < 0x10000 then
-        return string.pack('<BI2', 0xda, length) .. value
+        writer:writeU8(0xda)
+        writer:writeU16(length)
+    else
+        writer:writeU8(0xdb)
+        writer:writeU32(length)
     end
-    return string.pack('<BI4', 0xdb, length) .. value
+    writer:writeBytes(value)
 end
 
-function Protocol.encodeNumber(value)
+-- Writes a number into the byte writer `writer` in the compact form of the schemas: a small integer in its first byte, an integer of the fewest bytes that hold it, or a 64-bit float.
+function Protocol.writeNumber(writer, value)
     if math.type(value) ~= 'integer' then
-        return string.pack('<Bd', 0xcb, value)
+        writer:writeU8(0xcb)
+        writer:writeF64(value)
     elseif value >= 0 then
         if value < 0x80 then
-            return string.char(value)
+            writer:writeU8(value)
         elseif value < 0x100 then
-            return string.pack('<BB', 0xcc, value)
+            writer:writeU8(0xcc)
+            writer:writeU8(value)
         elseif value < 0x10000 then
-            return string.pack('<BI2', 0xcd, value)
+            writer:writeU8(0xcd)
+            writer:writeU16(value)
         elseif value < 0x100000000 then
-            return string.pack('<BI4', 0xce, value)
+            writer:writeU8(0xce)
+            writer:writeU32(value)
+        else
+            writer:writeU8(0xcf)
+            writer:writeU64(value)
         end
-        return string.pack('<Bi8', 0xcf, value)
     elseif value >= -0x20 then
-        return string.char(0xe0 | (value + 0x20))
+        writer:writeU8(0xe0 | (value + 0x20))
     elseif value >= -0x80 then
-        return string.pack('<Bi1', 0xd0, value)
+        writer:writeU8(0xd0)
+        writer:writeI8(value)
     elseif value >= -0x8000 then
-        return string.pack('<Bi2', 0xd1, value)
+        writer:writeU8(0xd1)
+        writer:writeI16(value)
     elseif value >= -0x80000000 then
-        return string.pack('<Bi4', 0xd2, value)
+        writer:writeU8(0xd2)
+        writer:writeI32(value)
+    else
+        writer:writeU8(0xd3)
+        writer:writeI64(value)
     end
-    return string.pack('<Bi8', 0xd3, value)
 end
 
--- Writes the type of a message, a string or an integer.
-function Protocol.encodeType(messageType)
+-- Writes the type of a message, a string or an integer, into the byte writer `writer`.
+function Protocol.writeType(writer, messageType)
     if type(messageType) == 'string' then
-        return Protocol.encodeString(messageType)
+        Protocol.writeString(writer, messageType)
+    else
+        Protocol.writeNumber(writer, messageType)
     end
-    return Protocol.encodeNumber(messageType)
 end
 
 -- Tells whether the value at the position of a reader is a string, as the type of a message from the server may be a string or a number.

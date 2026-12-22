@@ -1,6 +1,8 @@
 -- The input of a room, which the app fills in `handle.data` and sends with `handle:send()` once a step. The handle numbers every input it sends, keeps the inputs that the server has not processed yet for a prediction to replay, and measures the round trip of each input from the acknowledgment of the server, which feeds the clock of the room.
+local collections = require('haylen.collections')
 local log = require('haylen.log')
 local signal = require('haylen.signal')
+local Listener = require('colyseus.listener')
 local Protocol = require('colyseus.protocol')
 local RoomClock = require('colyseus.room-clock')
 local InputEncoder = require('colyseus.input.input-encoder')
@@ -10,7 +12,7 @@ local InputHandle = {}
 InputHandle.kBufferFloor = 64
 InputHandle.kBufferRttBudget = 1000
 InputHandle.kBufferHeadroom = 1.5
-InputHandle.kListenOptions = {owner = true}
+InputHandle.kListenOptions = {owner = true, once = true}
 
 function InputHandle.__index(self, key)
     if key == 'mode' then
@@ -69,6 +71,7 @@ function InputHandle.new(room, schemaType, options, settings)
         renderDeltaRing = {},
         ringSlots = 0,
         sendSignal = signal.newSignal(),
+        writer = collections.newByteWriter(),
         warnedKeys = {},
         warnedOverflow = false,
     }, InputHandle)
@@ -99,21 +102,23 @@ function InputHandle:send()
     if wantStamp or wantRingStamp then
         code = code | Protocol.kTimed
     end
-    local parts = {string.char(code)}
+    local writer = self.writer
+    writer:clear()
+    writer:writeU8(code)
     if wantRingStamp then
-        self:writeRingStamps(parts)
+        self:writeRingStamps(writer)
     elseif wantStamp then
         local stamp, renderDelta = self:sampleStamp()
-        parts[#parts + 1] = Protocol.encodeNumber(stamp - self.lastStamp)
+        Protocol.writeNumber(writer, stamp - self.lastStamp)
         self.lastStamp = stamp
         if both then
-            parts[#parts + 1] = string.pack('<I2', renderDelta)
+            writer:writeU16(renderDelta)
         end
     else
         self.pendingReckon = 0
     end
-    parts[#parts + 1] = bytes
-    room.socket:sendBinary(table.concat(parts))
+    writer:writeBytes(bytes)
+    room.socket:sendBinary(writer:toString())
 
     local seq
     if reliable then
@@ -128,25 +133,25 @@ function InputHandle:send()
 end
 
 -- Writes the times of every input of the ring of an unreliable packet: their count, the time of the newest and the difference of each one to the one before it.
-function InputHandle:writeRingStamps(parts)
+function InputHandle:writeRingStamps(writer)
     local stamp, renderDelta = self:sampleStamp()
     local size = self.encoder.historySize
     local seq = self.encoder.seq
     self.ringSlots = math.min(self.ringSlots + 1, size)
     self.stampRing[seq % size] = stamp
-    parts[#parts + 1] = Protocol.encodeNumber(self.ringSlots)
-    parts[#parts + 1] = string.pack('<I4', stamp)
-    InputHandle.writeSeriesDeltas(parts, self.stampRing, seq, self.ringSlots, size)
+    Protocol.writeNumber(writer, self.ringSlots)
+    writer:writeU32(stamp)
+    InputHandle.writeSeriesDeltas(writer, self.stampRing, seq, self.ringSlots, size)
     if self.stampReckon and self.stampRender then
         self.renderDeltaRing[seq % size] = renderDelta
-        parts[#parts + 1] = string.pack('<I2', renderDelta)
-        InputHandle.writeSeriesDeltas(parts, self.renderDeltaRing, seq, self.ringSlots, size)
+        writer:writeU16(renderDelta)
+        InputHandle.writeSeriesDeltas(writer, self.renderDeltaRing, seq, self.ringSlots, size)
     end
 end
 
-function InputHandle.writeSeriesDeltas(parts, ring, seq, count, size)
+function InputHandle.writeSeriesDeltas(writer, ring, seq, count, size)
     for offset = 1, count - 1 do
-        parts[#parts + 1] = Protocol.encodeNumber(ring[(seq - offset + 1) % size] - ring[(seq - offset) % size])
+        Protocol.writeNumber(writer, ring[(seq - offset + 1) % size] - ring[(seq - offset) % size])
     end
 end
 
@@ -205,7 +210,7 @@ function InputHandle:warnUnknownFields()
     end
 end
 
--- Calls `listener(seq)` after every send and returns its `Connection`.
+-- Calls `listener(seq)` after every send and returns its `Listener`.
 function InputHandle:onSend(listener, options)
     if type(listener) ~= 'function' then
         error('The listener of "input:onSend" is a function, not a ' .. type(listener) .. '.', 2)
@@ -219,7 +224,7 @@ function InputHandle:onSend(listener, options)
             error('Unknown option "' .. tostring(key) .. '".', 2)
         end
     end
-    return self.sendSignal:connect(listener, {owner = options.owner})
+    return Listener.new(self.sendSignal:connect(listener, {owner = options.owner, once = options.once}))
 end
 
 -- Returns the values of the input `seq` that the server has not processed yet, or `nil`.

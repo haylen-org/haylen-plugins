@@ -6,7 +6,7 @@ ConfirmOn.kKeys = {collection = true, field = true, equals = true, event = true,
 -- Checks the settings of `confirmOn`, raising at the caller `level` levels up.
 function ConfirmOn.check(settings, room, level)
     if type(settings) ~= 'table' then
-        error(string.format('The option "confirmOn" of "predict:addEvent" is a table, not a %s.', type(settings)), level)
+        error(string.format('The option "confirmOn" of "predict:defineEvent" is a table, not a %s.', type(settings)), level)
     end
     for key in pairs(settings) do
         if not ConfirmOn.kKeys[key] then
@@ -14,7 +14,7 @@ function ConfirmOn.check(settings, room, level)
         end
     end
     if type(settings.collection) ~= 'string' then
-        error('The "confirmOn" of "predict:addEvent" names the "collection" of the root state that confirms its events.', level)
+        error('The "confirmOn" of "predict:defineEvent" names the "collection" of the root state that confirms its events.', level)
     end
     if settings.field ~= nil then
         if type(settings.field) ~= 'string' or settings.equals == nil or settings.event ~= nil or settings.mine ~= nil then
@@ -49,7 +49,7 @@ function ConfirmOn.wire(callbacks, channel, settings, room)
                 if value == settings.equals then
                     channel:confirm(key)
                 end
-            end, {immediate = false, owner = channel})
+            end, false, {owner = channel})
         end, options)
         listeners[2] = callbacks:onRemove(settings.collection, function(child)
             local listener = itemListeners[child]
@@ -76,7 +76,7 @@ function ConfirmOn.wire(callbacks, channel, settings, room)
                 return
             end
             channel:confirm()
-        end, {immediate = false, owner = channel})
+        end, false, {owner = channel})
     end
     return listeners
 end

@@ -1,5 +1,4 @@
 -- The rollback that a reconciler and a simulation share: it steps the prediction once for every input that the app sends, and when the server acknowledges an input whose result differs from the prediction, it takes the state of the server, replays every input that the server has not processed yet and fades the difference to what showed over `smoothMs`. A controller renders between its last two steps by the time of the frame, so it moves at the rate of the frames.
-local signal = require('haylen.signal')
 local Diagnostics = require('colyseus.predict.diagnostics')
 local Drift = require('colyseus.predict.drift')
 local MemoStore = require('colyseus.predict.memo-store')
@@ -7,8 +6,6 @@ local StepContext = require('colyseus.predict.step-context')
 
 local RollbackController = {}
 
-RollbackController.kEvents = {reconcile = true, destroy = true}
-RollbackController.kListenOptions = {owner = true}
 RollbackController.replayDepth = 0
 
 -- Sets up the shared part of a controller from the options of its factory, raising at the caller `level` levels up.
@@ -46,8 +43,9 @@ function RollbackController.init(controller, options, diagnostics, clock, level)
     controller.warnedStaleRead = false
     controller.memos = MemoStore.new(diagnostics)
     controller.context = StepContext.new(controller, dt, stepMs, options.subSteps or input.subSteps or 1)
-    controller.destroyed = false
-    controller.signals = {reconcile = signal.newSignal(), destroy = signal.newSignal()}
+    controller.dead = false
+    controller.onReconcile = options.onReconcile
+    controller.disposeHooks = {}
     controller.sendConnection = input:onSend(function()
         controller:catchUp()
     end, {owner = controller})
@@ -240,7 +238,9 @@ end
 function RollbackController:finishReconcile(acked)
     self.reconcileSeq = self.reconcileSeq + 1
     self.memos:prune(acked)
-    self.signals.reconcile:emit(acked)
+    if self.onReconcile ~= nil then
+        self.onReconcile(acked)
+    end
 end
 
 -- Starts again from the state of the server and forgets the inputs sent before, as after a respawn. A reset of the input, such as a reconnection, resets the controller on its own.
@@ -255,36 +255,30 @@ function RollbackController:reset()
     self:markDirty()
 end
 
--- Listens to `reconcile`, which tells the number of each input that the server acknowledged, or to `destroy`, and returns its `Connection`.
-function RollbackController:on(event, listener, options)
-    local listeners = self.signals[event]
-    if listeners == nil then
-        error(string.format('A rollback has no event "%s". Its events are "reconcile" and "destroy".', tostring(event)), 2)
+-- Calls `hook()` once the controller is disposed, as `onDisposed` of the SDK.
+function RollbackController:onDisposed(hook)
+    if type(hook) ~= 'function' then
+        error(string.format('The hook of "controller:onDisposed" is a function, not a %s.', type(hook)), 2)
     end
-    if type(listener) ~= 'function' then
-        error(string.format('The listener of "controller:on" is a function, not a %s.', type(listener)), 2)
-    end
-    if options ~= nil and type(options) ~= 'table' then
-        error(string.format('The options of "controller:on" are a table, not a %s.', type(options)), 2)
-    end
-    for key in pairs(options or {}) do
-        if not RollbackController.kListenOptions[key] then
-            error('Unknown option "' .. tostring(key) .. '".', 2)
-        end
-    end
-    return listeners:connect(listener, {owner = options and options.owner})
-end
-
--- Stops the controller, whose fields then read through the smoothing of the prediction again.
-function RollbackController:destroy()
-    if self.destroyed then
+    if self.dead then
+        hook()
         return
     end
-    self.destroyed = true
+    self.disposeHooks[#self.disposeHooks + 1] = hook
+end
+
+-- Stops the controller, whose fields then read through the smoothing of the prediction again, and runs the hooks of `onDisposed`.
+function RollbackController:dispose()
+    if self.dead then
+        return
+    end
+    self.dead = true
     self.sendConnection:disconnect()
-    self.signals.destroy:emit()
-    self.signals.destroy:clear()
-    self.signals.reconcile:clear()
+    local hooks = self.disposeHooks
+    self.disposeHooks = {}
+    for _, hook in ipairs(hooks) do
+        hook()
+    end
 end
 
 function RollbackController.truthMatchesAt()

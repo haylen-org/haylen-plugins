@@ -1,4 +1,4 @@
--- The prediction of a room: it smooths the fields of the instances of the state between the patches of the server, by interpolation, extrapolation, easing or reckoning, so what the app draws moves at the rate of its frames and not of the patches, and it drives the rollbacks of what this client predicts, whose fields then read through them. Every time is in milliseconds. The prediction owns every listener that it adds to the state, which end with `destroy()` or once nothing refers to the prediction.
+-- The prediction of a room: it smooths the fields of the instances of the state between the patches of the server, by interpolation, extrapolation, easing or reckoning, so what the app draws moves at the rate of its frames and not of the patches, and it drives the rollbacks of what this client predicts, whose fields then read through them. Every time is in milliseconds. The prediction owns every listener that it adds to the state, which end with `dispose()` or once nothing refers to the prediction. The names and the arguments are those of `Predict` of the official SDK.
 local log = require('haylen.log')
 local RoomClock = require('colyseus.room-clock')
 local SchemaType = require('colyseus.schema.schema-type')
@@ -18,20 +18,22 @@ Predict.__index = Predict
 
 Predict.kModes = {lerp = true, extrapolate = true, damped = true, reckon = true, raw = true}
 Predict.kFieldModes = {lerp = true, extrapolate = true, damped = true}
-Predict.kSmoothingOptions = {mode = true, delay = true, smoothMs = true, maxExtrapolate = true, tickInterval = true, snap = true, clock = true, renderPresent = true, diagnostics = true}
-Predict.kReckonOptions = {mode = true, step = true, smoothMs = true, substep = true, snap = true, clock = true, renderPresent = true, diagnostics = true}
-Predict.kRawOptions = {mode = true, clock = true, renderPresent = true, diagnostics = true}
-Predict.kReconcilerOptions = {input = true, step = true, fields = true, smoothMs = true, snap = true, stepMs = true, stepSeconds = true, subSteps = true, warnOnDivergence = true}
-Predict.kSimOptions = {input = true, world = true, step = true, adopt = true, pose = true, interpolate = true, smoothMs = true, snap = true, stepMs = true, stepSeconds = true, subSteps = true, warnOnDivergence = true}
+Predict.kSmoothingOptions = {mode = true, delay = true, smoothMs = true, maxExtrapolate = true, tickInterval = true, snap = true, clock = true, renderPresent = true, name = true, diagnostics = true}
+Predict.kReckonOptions = {mode = true, step = true, smoothMs = true, substep = true, snap = true, clock = true, renderPresent = true, name = true, diagnostics = true}
+Predict.kRawOptions = {mode = true, clock = true, renderPresent = true, name = true, diagnostics = true}
+Predict.kReconcilerOptions = {input = true, step = true, fields = true, smoothMs = true, snap = true, stepMs = true, stepSeconds = true, subSteps = true, warnOnDivergence = true, onReconcile = true}
+Predict.kSimOptions = {input = true, world = true, step = true, adopt = true, pose = true, interpolate = true, smoothMs = true, snap = true, stepMs = true, stepSeconds = true, subSteps = true, warnOnDivergence = true, onReconcile = true}
 Predict.kDefaultsOptions = {mode = true, delay = true, smoothMs = true, maxExtrapolate = true, tickInterval = true, snap = true, step = true, substep = true}
 Predict.kFieldOptions = {mode = true, delay = true, smoothMs = true, maxExtrapolate = true, tickInterval = true, snap = true, angle = true}
 Predict.kReckonConfig = {mode = true, fields = true, step = true, substep = true, snap = true, smoothMs = true, angle = true, snapshot = true}
-Predict.kEventOptions = {uniqueBy = true, ttlMs = true, cooldownMs = true, graceTicks = true, label = true, confirmOn = true}
-Predict.kSpawnsOptions = {owned = true, correlate = true, spawnTime = true, step = true, ttl = true, data = true, fields = true, smoothMs = true, substep = true}
+Predict.kSteppedOptions = {fields = true, step = true, forwardMs = true, elapsedMs = true, smoothMs = true, substep = true, snap = true, snapshot = true}
+Predict.kEventOptions = {uniqueBy = true, ttlMs = true, cooldownMs = true, graceTicks = true, label = true, confirmOn = true, onPredict = true, onConfirm = true, onReject = true, onUnpredicted = true}
+Predict.kSpawnsOptions = {owned = true, correlate = true, spawnTime = true, step = true, ttl = true, data = true, fields = true, smoothMs = true, substep = true, onReject = true}
 Predict.kNumberOptions = {delay = true, smoothMs = true, maxExtrapolate = true, tickInterval = true, snap = true, warnOnDivergence = true, cooldownMs = true}
 Predict.kPositiveOptions = {substep = true, stepMs = true, stepSeconds = true}
-Predict.kFunctionOptions = {step = true, snapshot = true, adopt = true, pose = true, interpolate = true, uniqueBy = true, owned = true, spawnTime = true, ttl = true, data = true}
+Predict.kFunctionOptions = {step = true, snapshot = true, adopt = true, pose = true, interpolate = true, uniqueBy = true, owned = true, spawnTime = true, ttl = true, data = true, forwardMs = true, elapsedMs = true, onReconcile = true, onPredict = true, onConfirm = true, onReject = true, onUnpredicted = true}
 Predict.kBooleanOptions = {renderPresent = true, angle = true, diagnostics = true}
+Predict.kStringOptions = {name = true, label = true}
 Predict.kMaxStepsPerFrame = 5
 Predict.kSmoothing = {delay = 100, smoothMs = 50, maxExtrapolate = 200, tickInterval = 0, snap = 0}
 Predict.kReckon = {smoothMs = 50, substep = 16, snap = 0}
@@ -39,10 +41,10 @@ Predict.noInputWarned = false
 
 -- Makes the prediction of the state that `callbacks` follow, with the room it belongs to or `nil` for a decoder, as the README describes.
 function Predict.new(callbacks, room, options)
-    options = Predict.checkOptions(options, nil, 'colyseus.newPredict', 4)
+    options = Predict.checkOptions(options, nil, 'colyseus.Predict.get', 4)
     local mode = options.mode or 'lerp'
     local known = mode == 'reckon' and Predict.kReckonOptions or mode == 'raw' and Predict.kRawOptions or Predict.kSmoothingOptions
-    Predict.checkOptions(options, known, 'colyseus.newPredict', 4)
+    Predict.checkOptions(options, known, 'colyseus.Predict.get', 4)
     local smoothing = mode ~= 'reckon' and mode ~= 'raw'
     local defaults = Predict.kSmoothing
     local reckon = Predict.kReckon
@@ -52,6 +54,7 @@ function Predict.new(callbacks, room, options)
         room = room,
         clock = options.clock or (room ~= nil and room.clock or nil),
         renderPresent = options.renderPresent ~= false,
+        name = options.name or (room ~= nil and room.name or 'predict'),
         diagnostics = options.diagnostics == true,
         mode = mode,
         defaults = nil,
@@ -72,7 +75,7 @@ function Predict.new(callbacks, room, options)
         stepAccumulator = 0,
         lastFrameTime = nil,
         renderTime = 0,
-        destroyed = false,
+        disposed = false,
     }, Predict)
     predict.defaults = predict:addProfile(
         mode,
@@ -117,8 +120,8 @@ function Predict.checkOptions(options, known, name, level)
             error(string.format('The option "ttlMs" of "%s" is a number of milliseconds from 0 or a function of the round trip, not %s.', name, tostring(value)), level)
         elseif key == 'correlate' and value ~= 'fifo' and type(value) ~= 'function' then
             error(string.format('The option "correlate" of "%s" is "fifo" or a function, not %s.', name, tostring(value)), level)
-        elseif key == 'label' and type(value) ~= 'string' then
-            error(string.format('The option "label" of "%s" is a string, not a %s.', name, type(value)), level)
+        elseif Predict.kStringOptions[key] and type(value) ~= 'string' then
+            error(string.format('The option "%s" of "%s" is a string, not a %s.', key, name, type(value)), level)
         elseif Predict.kNumberOptions[key] and (type(value) ~= 'number' or value < 0) then
             error(string.format('The option "%s" of "%s" is a number of milliseconds from 0, not %s.', key, name, tostring(value)), level)
         elseif Predict.kFunctionOptions[key] and type(value) ~= 'function' then
@@ -184,8 +187,8 @@ function Predict:setDefaults(options)
 end
 
 function Predict:checkAlive(name, level)
-    if self.destroyed then
-        error(string.format('The prediction was destroyed, so "%s" cannot run.', name), level)
+    if self.disposed then
+        error(string.format('The prediction was disposed, so "%s" cannot run.', name), level)
     end
 end
 
@@ -195,12 +198,15 @@ function Predict:checkInstance(instance, name, level)
     end
 end
 
--- Smooths the fields of `instance` that `config` names, as the README describes.
+-- Smooths the fields of `instance` that `config` names, as the README describes, and returns the function that detaches it.
 function Predict:attach(instance, config)
     self:checkAlive('predict:attach', 3)
     self:checkInstance(instance, 'predict:attach', 3)
     local group = self:newGroup('(attach)', config, 'predict:attach', 4)
     self:attachPlan(instance, self:planFor(group, instance, true, 4))
+    return function()
+        self:detach(instance)
+    end
 end
 
 -- Attaches every item that the collection `key` of `parent`, or of the root state without it, holds and adds, and detaches every item it removes, as the README describes.
@@ -321,7 +327,7 @@ function Predict:buildPlan(config, reckon, fields, label, name, level)
     local defaults = self.reckonDefaults
     local step = config.step or defaults.step
     if mode == 'reckon' and step == nil then
-        error(string.format('The mode "reckon" of "%s" needs a "step" function, in its settings or in the options of "colyseus.newPredict".', name), level)
+        error(string.format('The mode "reckon" of "%s" needs a "step" function, in its settings or in the options of "colyseus.Predict.get".', name), level)
     end
     local profile = self:groupProfile({mode = mode, snap = config.snap, smoothMs = config.smoothMs}, label)
     for _, field in ipairs(fields) do
@@ -339,8 +345,8 @@ function Predict:buildPlan(config, reckon, fields, label, name, level)
     return plan
 end
 
--- Follows the fields of a plan on `instance`, with the reckoning run ahead by `forward()` milliseconds, or by the age of the last state of the server without it.
-function Predict:attachPlan(instance, plan, forward)
+-- Follows the fields of a plan on `instance`, with the reckoning run ahead by `forward()` milliseconds, or by the age of the last state of the server without it, and at the time of the server that `elapsed()` returns, or the present time of the prediction without it.
+function Predict:attachPlan(instance, plan, forward, elapsed)
     if plan.reckon then
         local present = self:presentFunction()
         local clock = self.clock
@@ -357,13 +363,13 @@ function Predict:attachPlan(instance, plan, forward)
             forward = forward or function()
                 return 0
             end,
-            elapsed = present or RoomClock.now,
+            elapsed = elapsed or present or RoomClock.now,
             smoothMs = plan.smoothMs,
             snap = plan.snap,
         })
     end
     for _, entry in ipairs(plan.fieldProfiles) do
-        self:track(instance, entry.field, entry.profile, entry.angle == true)
+        self:trackSlot(instance, entry.field, entry.profile, entry.angle == true)
     end
 end
 
@@ -383,8 +389,48 @@ function Predict:presentFunction()
     end
 end
 
+-- Smooths one number field of `instance` with the options of a field of `attach`, and returns the function that stops it, as the low-level `track` of the SDK.
+function Predict:track(instance, field, options)
+    self:checkAlive('predict:track', 3)
+    self:checkInstance(instance, 'predict:track', 3)
+    options = Predict.checkOptions(options, Predict.kFieldOptions, 'predict:track', 3)
+    if options.mode ~= nil and not Predict.kFieldModes[options.mode] then
+        error(string.format('The option "mode" of "predict:track" is "lerp", "extrapolate" or "damped", not "%s".', tostring(options.mode)), 2)
+    end
+    local numeric, exists = SchemaFields.isNumeric(instance, field)
+    if not exists then
+        error(string.format('The instance of the state has no field "%s".', tostring(field)), 2)
+    elseif not numeric then
+        error(string.format('The field "%s" of the state holds no number, so a prediction cannot follow it.', field), 2)
+    end
+    self:trackSlot(instance, field, self:groupProfile(options, '(track)'), options.angle == true)
+    return function()
+        self:untrack(instance, field)
+    end
+end
+
+-- Reckons `instance` forward with the `step` of the app, as the low-level `trackStepped` of the SDK, and returns the function that stops it. The option `forwardMs()` gives how far ahead to reckon and `elapsedMs()` the time of the server that the step reads.
+function Predict:trackStepped(instance, options)
+    self:checkAlive('predict:trackStepped', 3)
+    self:checkInstance(instance, 'predict:trackStepped', 3)
+    if type(options) ~= 'table' then
+        error(string.format('The options of "predict:trackStepped" are a table, not a %s.', type(options)), 2)
+    end
+    Predict.checkOptions(options, Predict.kSteppedOptions, 'predict:trackStepped', 3)
+    Predict.checkFieldList(options.fields, 'predict:trackStepped', 3)
+    if type(options.step) ~= 'function' then
+        error(string.format('The option "step" of "predict:trackStepped" is a function, not a %s.', type(options.step)), 2)
+    end
+    local config = {mode = 'reckon', fields = options.fields, step = options.step, smoothMs = options.smoothMs, substep = options.substep, snap = options.snap, snapshot = options.snapshot}
+    local group = self:newGroup('(stepped)', config, 'predict:trackStepped', 4)
+    self:attachPlan(instance, self:planFor(group, instance, true, 4), options.forwardMs, options.elapsedMs)
+    return function()
+        self:detach(instance)
+    end
+end
+
 -- Follows a field with a profile. A field that a rollback drives keeps the new slot aside, which samples the server until the rollback ends.
-function Predict:track(instance, field, profile, angle)
+function Predict:trackSlot(instance, field, profile, angle)
     local existing = self.slots[instance] and self.slots[instance][field]
     local boundOver = existing and existing.bound
     if boundOver ~= nil then
@@ -502,7 +548,7 @@ function Predict:tick(now)
     local count = #driven
     for index = 1, count do
         local part = driven[index]
-        if not part.destroyed then
+        if not part.dead then
             if part.tick ~= nil then
                 part:tick(now)
             end
@@ -514,7 +560,7 @@ function Predict:tick(now)
     local live = 0
     for index = 1, #driven do
         local part = driven[index]
-        if not part.destroyed then
+        if not part.dead then
             live = live + 1
             driven[live] = part
         end
@@ -537,14 +583,14 @@ function Predict:adoptFixedStep(stepMs)
 end
 
 -- Makes the rollback of one instance of the state, such as the player of this client, as the README describes.
-function Predict:addReconciler(instance, options)
-    self:checkAlive('predict:addReconciler', 3)
+function Predict:reconciler(instance, options)
+    self:checkAlive('predict:reconciler', 3)
     if type(instance) ~= 'table' then
-        error(string.format('The method "predict:addReconciler" takes an instance of the state, not a %s.', type(instance)), 2)
+        error(string.format('The method "predict:reconciler" takes an instance of the state, not a %s.', type(instance)), 2)
     end
-    options = self:checkRollbackOptions(options, Predict.kReconcilerOptions, 'predict:addReconciler')
+    options = self:checkRollbackOptions(options, Predict.kReconcilerOptions, 'predict:reconciler')
     if options.fields ~= nil then
-        Predict.checkFieldList(options.fields, 'predict:addReconciler', 3)
+        Predict.checkFieldList(options.fields, 'predict:reconciler', 3)
     end
     local reconciler = Reconciler.new(instance, options, self.diagnostics, self.clock, 3)
     self:drive(reconciler, options.input)
@@ -552,11 +598,11 @@ function Predict:addReconciler(instance, options)
 end
 
 -- Makes the rollback of a simulation of the app, such as a physics world, as the README describes.
-function Predict:addSim(options)
-    self:checkAlive('predict:addSim', 3)
-    options = self:checkRollbackOptions(options, Predict.kSimOptions, 'predict:addSim')
+function Predict:sim(options)
+    self:checkAlive('predict:sim', 3)
+    options = self:checkRollbackOptions(options, Predict.kSimOptions, 'predict:sim')
     if type(options.world) ~= 'table' then
-        error(string.format('The option "world" of "predict:addSim" is a table, not a %s.', type(options.world)), 2)
+        error(string.format('The option "world" of "predict:sim" is a table, not a %s.', type(options.world)), 2)
     end
     local simulation = SimReconciler.new(options, self.tracker, self.diagnostics, self.clock, 3)
     self:drive(simulation, options.input)
@@ -587,9 +633,9 @@ function Predict.checkFieldList(fields, name, level)
 end
 
 -- Makes a channel of events that the client shows before the server confirms them, as the README describes.
-function Predict:addEvent(options)
-    self:checkAlive('predict:addEvent', 3)
-    options = Predict.checkOptions(options, Predict.kEventOptions, 'predict:addEvent', 3)
+function Predict:defineEvent(options)
+    self:checkAlive('predict:defineEvent', 3)
+    options = Predict.checkOptions(options, Predict.kEventOptions, 'predict:defineEvent', 3)
     if options.confirmOn ~= nil then
         ConfirmOn.check(options.confirmOn, self.room, 3)
     end
@@ -602,19 +648,19 @@ function Predict:addEvent(options)
 end
 
 -- Makes the spawns of the collection `key` of the root state, which the client shows before the server adds their items, as the README describes.
-function Predict:addSpawns(key, options)
-    self:checkAlive('predict:addSpawns', 3)
+function Predict:spawns(key, options)
+    self:checkAlive('predict:spawns', 3)
     if type(key) ~= 'string' then
-        error(string.format('The method "predict:addSpawns" takes the name of a collection of the root state, not a %s.', type(key)), 2)
+        error(string.format('The method "predict:spawns" takes the name of a collection of the root state, not a %s.', type(key)), 2)
     end
-    options = Predict.checkOptions(options, Predict.kSpawnsOptions, 'predict:addSpawns', 3)
+    options = Predict.checkOptions(options, Predict.kSpawnsOptions, 'predict:spawns', 3)
     local group = nil
     if options.fields ~= nil then
-        Predict.checkFieldList(options.fields, 'predict:addSpawns', 3)
+        Predict.checkFieldList(options.fields, 'predict:spawns', 3)
         if options.step == nil then
-            error('The "fields" of "predict:addSpawns" reckon the added items with "step", which the options lack.', 2)
+            error('The "fields" of "predict:spawns" reckon the added items with "step", which the options lack.', 2)
         end
-        group = self:newGroup(key, {mode = 'reckon', fields = options.fields, step = options.step, smoothMs = options.smoothMs or 0, substep = options.substep}, 'predict:addSpawns', 3)
+        group = self:newGroup(key, {mode = 'reckon', fields = options.fields, step = options.step, smoothMs = options.smoothMs or 0, substep = options.substep}, 'predict:spawns', 3)
     end
     local spawns = PredictedSpawns.new(options, self.clock)
     local reckoned = {}
@@ -679,11 +725,11 @@ function Predict:drive(controller, input)
         end
     end
     if #registrations > 0 then
-        controller:on('destroy', function()
+        controller:onDisposed(function()
             for _, registration in ipairs(registrations) do
                 self:unregisterBound(registration)
             end
-        end, {owner = self})
+        end)
     end
     self.driven[#self.driven + 1] = controller
 end
@@ -836,8 +882,8 @@ Predict.kComputers = {
 }
 
 -- Stops every smoothing, rollback and listener of the prediction.
-function Predict:destroy()
-    if self.destroyed then
+function Predict:dispose()
+    if self.disposed then
         return
     end
     local attachments = {}
@@ -862,9 +908,9 @@ function Predict:destroy()
     local driven = self.driven
     self.driven = {}
     for _, part in ipairs(driven) do
-        part:destroy()
+        part:dispose()
     end
-    self.destroyed = true
+    self.disposed = true
 end
 
 return Predict

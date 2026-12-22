@@ -1,4 +1,4 @@
--- An asynchronous call of the plugin whose work runs on events, such as a join that waits for its socket. Its promise settles with the value or the failure that the work hands it, or fails with the code `timeout` once its deadline passes and with the code `cancelled` when its owner ends or its cancellation cancels first, and in both cases the work stops through `abort`. Every failure has the shape `{code, message, data}`.
+-- An asynchronous call of the plugin whose work runs on events, such as a join that waits for its socket, with its deadline in milliseconds as every time of the plugin. Its promise settles with the value or the failure that the work hands it, or fails with the code `timeout` once its deadline passes and with the code `cancelled` when its owner ends or its cancellation cancels first, and in both cases the work stops through `abort`. Every failure has the shape `{code, message, data}`.
 local async = require('async')
 local timer = require('haylen.timer')
 
@@ -13,14 +13,14 @@ function Call.new(name, abort)
     return setmetatable({name = name, promise = promise, settle = resolve, settled = false, abort = abort}, Call)
 end
 
--- Reads the option `timeout` of a call, a number of seconds above 0, or its default, raising at the caller `level` levels up.
+-- Reads the option `timeout` of a call, a number of milliseconds above 0, or its default, raising at the caller `level` levels up.
 function Call.timeout(options, default, name, level)
     local timeout = options.timeout
     if timeout == nil then
         return default
     end
     if type(timeout) ~= 'number' or timeout ~= timeout or timeout <= 0 or timeout == math.huge then
-        error(string.format('The option "timeout" of "%s" is a number of seconds above 0.', name), level)
+        error(string.format('The option "timeout" of "%s" is a number of milliseconds above 0.', name), level)
     end
     return timeout
 end
@@ -41,13 +41,13 @@ function Call:reject(code, message, data)
     self.settle({failure = {code = code, message = message, data = data}})
 end
 
--- Returns the promise of the call with its deadline of `seconds` and the `owner` and `cancel` of `options`.
-function Call:start(seconds, options)
-    local watcher = timer.waitAsync(seconds, {owner = options.owner, cancel = options.cancel, processMode = 'always', unscaled = true})
+-- Returns the promise of the call with its deadline of `milliseconds` and the `owner` and `cancel` of `options`.
+function Call:start(milliseconds, options)
+    local watcher = timer.waitAsync(milliseconds / 1000, {owner = options.owner, cancel = options.cancel, processMode = 'always', unscaled = true})
     return async.promise(function()
         local outcome = async.race({self.promise, watcher}):await()
         if outcome == true then
-            self:stop('timeout', string.format('The call "%s" did not finish within %g seconds.', self.name, seconds))
+            self:stop('timeout', string.format('The call "%s" did not finish within %g milliseconds.', self.name, milliseconds))
         elseif outcome == nil then
             self:stop('cancelled', string.format('The call "%s" was cancelled.', self.name))
         end

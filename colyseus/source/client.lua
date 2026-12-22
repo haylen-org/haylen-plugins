@@ -1,4 +1,4 @@
--- A client of a Colyseus server at one endpoint: it asks the matchmaker of the server for a seat in a room over HTTP and joins the room over a WebSocket, with `client.http` for the other routes of the server.
+-- A client of a Colyseus server at one endpoint, with the names and the signatures of the official SDK: it asks the matchmaker of the server for a seat in a room over HTTP and joins the room over a WebSocket, with `client.http` for the other routes of the server.
 local async = require('async')
 local haylen = require('haylen')
 local datetime = require('datetime')
@@ -13,31 +13,45 @@ local Room = require('colyseus.room')
 local Client = {}
 Client.__index = Client
 
-Client.kDefaultEndpoint = 'ws://127.0.0.1:2567'
-Client.kOptions = {headers = true, protocol = true, owner = true}
-Client.kSettings = {hostname = true, secure = true, port = true, pathname = true, searchParams = true}
-Client.kJoinTimeout = 30
-Client.kLatencyOptions = {pingCount = true, owner = true, cancel = true, timeout = true}
-Client.kLatencyTimeout = 1.5
+-- The version of the protocol of Colyseus that the client speaks, as `Client.VERSION` of the SDK.
+Client.VERSION = '0.18'
 
--- Makes a client of the server at `endpoint`, an address such as `wss://play.example.com` or a table of settings, with the headers of its HTTP requests and its transport in `options`.
+Client.kDefaultEndpoint = 'ws://127.0.0.1:2567'
+Client.kOptions = {headers = true, urlBuilder = true, protocol = true, owner = true}
+Client.kSettings = {hostname = true, secure = true, port = true, pathname = true, searchParams = true, protocol = true}
+Client.kJoinTimeout = 30000
+Client.kLatencyOptions = {protocol = true, pingCount = true, owner = true, cancel = true, timeout = true}
+Client.kLatencyTimeout = 1500
+
+-- Makes a client of the server at `endpoint`, an address such as `wss://play.example.com` or a table of settings, with the headers of its HTTP requests, the `urlBuilder` of its addresses and its transport in `options`. The client ends once its `owner`, or the default owner of Haylen, ends.
 function Client.new(endpoint, options)
-    options = Room.checkOptions(options, Client.kOptions, 'colyseus.newClient', 4)
-    local protocol = options.protocol or 'ws'
-    if protocol == 'h3' then
-        error('The engine has no WebTransport client that carries the streams of Colyseus, so the transport "h3" is unsupported. Use the transport "ws".', 3)
-    elseif protocol ~= 'ws' then
-        error(string.format('The transport of a Colyseus client is "ws" or "h3", not "%s".', tostring(protocol)), 3)
+    if endpoint ~= nil and type(endpoint) ~= 'string' and type(endpoint) ~= 'table' then
+        error(string.format('The endpoint of "colyseus.Client.new" is an address or a table of settings, not a %s.', type(endpoint)), 2)
     end
-    local client = setmetatable({settings = Client.settingsOf(endpoint or Client.kDefaultEndpoint), ended = false, rooms = {}, calls = setmetatable({}, {__mode = 'k'})}, Client)
+    options = Room.checkOptions(options, Client.kOptions, 'colyseus.Client.new', 3)
+    if options.urlBuilder ~= nil and type(options.urlBuilder) ~= 'function' then
+        error(string.format('The option "urlBuilder" of "colyseus.Client.new" is a function, not a %s.', type(options.urlBuilder)), 2)
+    end
+    local settings = Client.settingsOf(endpoint or Client.kDefaultEndpoint)
+    Client.checkProtocol(options.protocol or settings.protocol, 'colyseus.Client.new', 3)
+    local client = setmetatable({settings = settings, urlBuilder = options.urlBuilder, ended = false, rooms = {}, calls = setmetatable({}, {__mode = 'k'})}, Client)
     client.http = HttpClient.new(client, options.headers)
     client.auth = Auth.new(client.http)
-    if options.owner ~= nil then
-        client.ownerWatch = OwnerWatch.new(options.owner, function()
-            client:finish()
-        end)
-    end
+    client.ownerWatch = OwnerWatch.new(options.owner, function()
+        client:finish()
+    end)
     return client
+end
+
+-- Checks a transport, which is "ws" while the engine has no raw WebTransport sessions for "h3", raising at the caller `level` levels up.
+function Client.checkProtocol(protocol, name, level)
+    if protocol == nil or protocol == 'ws' then
+        return
+    end
+    if protocol == 'h3' then
+        error(string.format('The transport "h3" of "%s" needs the raw WebTransport sessions of the engine, which it does not have yet. Use the transport "ws".', name), level)
+    end
+    error(string.format('The transport of "%s" is "ws" or "h3", not "%s".', name, tostring(protocol)), level)
 end
 
 -- Follows a call of the client, which fails with the code `cancelled` once the owner of the client ended.
@@ -68,32 +82,32 @@ function Client:finish()
         rooms[#rooms + 1] = room
     end
     for _, room in ipairs(rooms) do
-        room:leave()
+        room:leaveWithConsent()
     end
     self.auth.changeSignal:clear()
 end
 
--- Reads an endpoint as an address of the schemes `ws`, `wss`, `http` or `https`, or as a table with `hostname`, `secure`, `port`, `pathname` and `searchParams`.
+-- Reads an endpoint as an address of the schemes `ws`, `wss`, `http` or `https`, or as a table with `hostname`, `secure`, `port`, `pathname`, `searchParams` and `protocol`.
 function Client.settingsOf(endpoint)
     if type(endpoint) == 'table' then
         for key in pairs(endpoint) do
             if not Client.kSettings[key] then
-                error('Unknown setting "' .. tostring(key) .. '" of a Colyseus endpoint.', 4)
+                error('Unknown setting "' .. tostring(key) .. '" of a Colyseus endpoint.', 3)
             end
         end
         if type(endpoint.hostname) ~= 'string' or endpoint.hostname == '' then
-            error('The settings of a Colyseus endpoint name its "hostname".', 4)
+            error('The settings of a Colyseus endpoint name its "hostname".', 3)
         end
         local secure = endpoint.secure == true
-        return {hostname = endpoint.hostname, secure = secure, port = endpoint.port or (secure and 443 or 80), pathname = string.gsub(endpoint.pathname or '', '/$', ''), searchParams = endpoint.searchParams}
+        return {hostname = endpoint.hostname, secure = secure, port = endpoint.port or (secure and 443 or 80), pathname = (string.gsub(endpoint.pathname or '', '/$', '')), searchParams = endpoint.searchParams, protocol = endpoint.protocol}
     end
     if type(endpoint) ~= 'string' then
-        error(string.format('The endpoint of a Colyseus client is an address or a table of settings, not a %s.', type(endpoint)), 4)
+        error(string.format('The endpoint of a Colyseus client is an address or a table of settings, not a %s.', type(endpoint)), 3)
     end
     local scheme, rest = string.match(endpoint, '^(%a[%w+.-]*)://(.+)$')
     scheme = scheme and string.lower(scheme)
     if scheme ~= 'ws' and scheme ~= 'wss' and scheme ~= 'http' and scheme ~= 'https' then
-        error(string.format('The Colyseus endpoint "%s" starts with "ws://", "wss://", "http://" or "https://".', endpoint), 4)
+        error(string.format('The Colyseus endpoint "%s" starts with "ws://", "wss://", "http://" or "https://".', endpoint), 3)
     end
     local secure = scheme == 'wss' or scheme == 'https'
     local authority, path = string.match(rest, '^([^/?#]*)(.*)$')
@@ -104,15 +118,9 @@ function Client.settingsOf(endpoint)
         hostname, port = string.match(authority, '^([^:]+):?(%d*)$')
     end
     if hostname == nil then
-        error(string.format('The Colyseus endpoint "%s" names no host.', endpoint), 4)
+        error(string.format('The Colyseus endpoint "%s" names no host.', endpoint), 3)
     end
-    return {hostname = hostname, secure = secure, port = tonumber(port) or (secure and 443 or 80), pathname = string.gsub(path, '/$', ''), searchParams = query ~= '' and query or nil}
-end
-
-function Client.encodeComponent(value)
-    return (string.gsub(tostring(value), '[^%w%-%._~]', function(character)
-        return string.format('%%%02X', string.byte(character))
-    end))
+    return {hostname = hostname, secure = secure, port = tonumber(port) or (secure and 443 or 80), pathname = (string.gsub(path, '/$', '')), searchParams = query ~= '' and query or nil}
 end
 
 function Client:portSuffix()
@@ -123,7 +131,7 @@ function Client:portSuffix()
     return ':' .. tostring(port)
 end
 
--- Returns the address of a route of the server over HTTP.
+-- Returns the address of a route of the server over HTTP, through the `urlBuilder` of the client when it has one.
 function Client:httpEndpoint(path)
     local settings = self.settings
     if string.sub(path, 1, 1) ~= '/' then
@@ -133,10 +141,22 @@ function Client:httpEndpoint(path)
     if settings.searchParams ~= nil then
         url = url .. (string.find(path, '?', 1, true) and '&' or '?') .. settings.searchParams
     end
-    return url
+    return self:buildUrl(url)
 end
 
--- Returns the address of the WebSocket of a room of a seat reservation, with the query `parameters`.
+-- Hands an address to the `urlBuilder` of the client, such as one that routes every address through a proxy, and checks what it returns.
+function Client:buildUrl(url)
+    if self.urlBuilder == nil then
+        return url
+    end
+    local built = self.urlBuilder(url)
+    if type(built) ~= 'string' or built == '' then
+        error(string.format('The "urlBuilder" of the Colyseus client returned a %s for the address "%s", not an address.', type(built), url), 0)
+    end
+    return built
+end
+
+-- Returns the address of the WebSocket of a room of a seat reservation, with the query `parameters`, through the `urlBuilder` of the client when it has one.
 function Client:roomEndpoint(reservation, parameters)
     local settings = self.settings
     local query = {}
@@ -149,10 +169,10 @@ function Client:roomEndpoint(reservation, parameters)
     end
     table.sort(names)
     for _, name in ipairs(names) do
-        query[#query + 1] = Client.encodeComponent(name) .. '=' .. Client.encodeComponent(parameters[name])
+        query[#query + 1] = HttpClient.encodeComponent(name) .. '=' .. HttpClient.encodeComponent(parameters[name])
     end
     if self.http.authToken ~= nil then
-        query[#query + 1] = '_authToken=' .. Client.encodeComponent(self.http.authToken)
+        query[#query + 1] = '_authToken=' .. HttpClient.encodeComponent(self.http.authToken)
     end
     local base
     if reservation.publicAddress ~= nil then
@@ -160,40 +180,40 @@ function Client:roomEndpoint(reservation, parameters)
     else
         base = settings.hostname .. self:portSuffix() .. settings.pathname
     end
-    local path = '/' .. Client.encodeComponent(reservation.processId or '') .. '/' .. Client.encodeComponent(reservation.roomId)
-    return (settings.secure and 'wss' or 'ws') .. '://' .. base .. path .. '?' .. table.concat(query, '&')
+    local path = '/' .. HttpClient.encodeComponent(reservation.processId or '') .. '/' .. HttpClient.encodeComponent(reservation.roomId)
+    return self:buildUrl((settings.secure and 'wss' or 'ws') .. '://' .. base .. path .. '?' .. table.concat(query, '&'))
 end
 
 -- Joins a room of the name, or creates one when none takes the client, and resolves with the `Room` once the server welcomes the client.
-function Client:joinOrCreateAsync(roomName, joinOptions, options)
-    return self:matchmake('joinOrCreate', roomName, joinOptions, options, 'client:joinOrCreateAsync')
+function Client:joinOrCreate(roomName, joinOptions, options)
+    return self:matchmake('joinOrCreate', roomName, joinOptions, options, 'client:joinOrCreate')
 end
 
 -- Creates a room of the name and joins it.
-function Client:createAsync(roomName, joinOptions, options)
-    return self:matchmake('create', roomName, joinOptions, options, 'client:createAsync')
+function Client:create(roomName, joinOptions, options)
+    return self:matchmake('create', roomName, joinOptions, options, 'client:create')
 end
 
 -- Joins a room of the name that exists, which fails when none takes the client.
-function Client:joinAsync(roomName, joinOptions, options)
-    return self:matchmake('join', roomName, joinOptions, options, 'client:joinAsync')
+function Client:join(roomName, joinOptions, options)
+    return self:matchmake('join', roomName, joinOptions, options, 'client:join')
 end
 
 -- Joins the room of an ID, such as a private room whose ID another player shares.
-function Client:joinByIdAsync(roomId, joinOptions, options)
-    return self:matchmake('joinById', roomId, joinOptions, options, 'client:joinByIdAsync')
+function Client:joinById(roomId, joinOptions, options)
+    return self:matchmake('joinById', roomId, joinOptions, options, 'client:joinById')
 end
 
 -- Joins again a room that the client left without consent, with the `room.reconnectionToken` that it had, such as after the app restarted.
-function Client:reconnectAsync(reconnectionToken, options)
+function Client:reconnect(reconnectionToken, options)
     if type(reconnectionToken) ~= 'string' then
-        error(string.format('The reconnection token of "client:reconnectAsync" is a string, not a %s.', type(reconnectionToken)), 2)
+        error(string.format('The reconnection token of "client:reconnect" is a string, not a %s.', type(reconnectionToken)), 2)
     end
     local roomId, token = string.match(reconnectionToken, '^([^:]+):(.+)$')
     if roomId == nil then
-        error('The reconnection token of "client:reconnectAsync" is the "room.reconnectionToken" of a room, an ID and a token joined by ":".', 2)
+        error('The reconnection token of "client:reconnect" is the "room.reconnectionToken" of a room, an ID and a token joined by ":".', 2)
     end
-    return self:matchmake('reconnect', roomId, {reconnectionToken = token}, options, 'client:reconnectAsync')
+    return self:matchmake('reconnect', roomId, {reconnectionToken = token}, options, 'client:reconnect')
 end
 
 function Client:matchmake(method, roomName, joinOptions, options, name)
@@ -209,14 +229,14 @@ function Client:matchmake(method, roomName, joinOptions, options, name)
     local call = Call.new(name, function()
         request:cancel()
     end)
-    local path = '/matchmake/' .. method .. '/' .. Client.encodeComponent(roomName)
+    local path = '/matchmake/' .. method .. '/' .. HttpClient.encodeComponent(roomName)
     local promise = call:start(timeout, options)
     self:track(call)
     if call.settled then
         return promise
     end
     async.spawn(function()
-        local response, message, failure = self.http:postAsync(path, {body = joinOptions or {}, timeout = timeout, cancel = request}):await()
+        local response, message, failure = self.http:post(path, {body = joinOptions or {}, timeout = timeout, cancel = request}):await()
         if call.settled then
             return
         end
@@ -235,13 +255,13 @@ function Client:matchmake(method, roomName, joinOptions, options, name)
 end
 
 -- Joins the room of a seat reservation that the matchmaker of the server made, such as one that a server of the app asked for on behalf of the player.
-function Client:consumeSeatReservationAsync(reservation, options)
+function Client:consumeSeatReservation(reservation, options)
     if type(reservation) ~= 'table' then
-        error(string.format('The seat reservation of "client:consumeSeatReservationAsync" is a table, not a %s.', type(reservation)), 2)
+        error(string.format('The seat reservation of "client:consumeSeatReservation" is a table, not a %s.', type(reservation)), 2)
     end
-    options = Room.checkOptions(options, Call.kOptions, 'client:consumeSeatReservationAsync', 3)
-    local timeout = Call.timeout(options, Client.kJoinTimeout, 'client:consumeSeatReservationAsync', 3)
-    local call = Call.new('client:consumeSeatReservationAsync')
+    options = Room.checkOptions(options, Call.kOptions, 'client:consumeSeatReservation', 3)
+    local timeout = Call.timeout(options, Client.kJoinTimeout, 'client:consumeSeatReservation', 3)
+    local call = Call.new('client:consumeSeatReservation')
     local promise = call:start(timeout, options)
     self:track(call)
     if not call.settled then
@@ -269,16 +289,17 @@ function Client:seat(reservation, call, owner)
 end
 
 -- Measures the round trip to the server over a WebSocket of its own and resolves with it in milliseconds, the average of `pingCount` pings.
-function Client:latencyAsync(options)
-    options = Room.checkOptions(options, Client.kLatencyOptions, 'client:latencyAsync', 3)
-    local timeout = Call.timeout(options, Client.kLatencyTimeout, 'client:latencyAsync', 3)
+function Client:getLatency(options)
+    options = Room.checkOptions(options, Client.kLatencyOptions, 'client:getLatency', 3)
+    local timeout = Call.timeout(options, Client.kLatencyTimeout, 'client:getLatency', 3)
+    Client.checkProtocol(options.protocol, 'client:getLatency', 3)
     local pingCount = options.pingCount or 1
     if math.type(pingCount) ~= 'integer' or pingCount < 1 then
-        error('The option "pingCount" of "client:latencyAsync" is a whole number from 1.', 2)
+        error('The option "pingCount" of "client:getLatency" is a whole number from 1.', 2)
     end
-    local address = string.gsub(self:httpEndpoint(''), '^http', 'ws')
+    local address = string.gsub(self:httpEndpoint(''), '^http', 'ws', 1)
     local socket = net.connectWebSocket(address)
-    local call = Call.new('client:latencyAsync', function()
+    local call = Call.new('client:getLatency', function()
         socket:close()
     end)
     self:track(call)

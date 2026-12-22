@@ -1,6 +1,5 @@
--- A channel of events that the client shows at once, such as the sound of a shot, before the server confirms them. Each event waits under its key until the server confirms it, by a call of `confirm` or by its `confirmOn`, or rejects it. An event that the app predicts outside a step waits for a time that grows with the round trip, and an event that a step of a rollback predicts waits until the server processed its input and some steps more, so a lost event takes back what showed through the event `reject`.
+-- A channel of events that the client shows at once, such as the sound of a shot, before the server confirms them. Each event waits under its key until the server confirms it, by a call of `confirm` or by its `confirmOn`, or rejects it. An event that the app predicts outside a step waits for a time that grows with the round trip, and an event that a step of a rollback predicts waits until the server processed its input and some steps more, so a lost event takes back what showed through the option `onReject`.
 local log = require('haylen.log')
-local signal = require('haylen.signal')
 local RoomClock = require('colyseus.room-clock')
 local RollbackController = require('colyseus.predict.rollback-controller')
 
@@ -9,8 +8,6 @@ local PredictedEventChannel = {}
 PredictedEventChannel.kDefaultGraceTicks = 10
 PredictedEventChannel.kSingletonKey = 0
 PredictedEventChannel.kMinimumTtl = 600
-PredictedEventChannel.kEvents = {predict = true, confirm = true, reject = true, unpredicted = true}
-PredictedEventChannel.kListenOptions = {owner = true}
 
 function PredictedEventChannel.__index(self, key)
     if key == 'pendingCount' then
@@ -19,7 +16,7 @@ function PredictedEventChannel.__index(self, key)
     return PredictedEventChannel[key]
 end
 
--- Makes a channel from the options of `predict:addEvent`, with the clock of the prediction or `nil`.
+-- Makes a channel from the options of `predict:defineEvent`, with the clock of the prediction or `nil`.
 function PredictedEventChannel.new(options, clock)
     local channel = setmetatable({
         clock = clock,
@@ -33,12 +30,9 @@ function PredictedEventChannel.new(options, clock)
         cooldownUntil = nil,
         warnedReplay = false,
         listeners = {},
-        destroyed = false,
-        signals = {},
+        dead = false,
+        hooks = {predict = options.onPredict, confirm = options.onConfirm, reject = options.onReject, unpredicted = options.onUnpredicted},
     }, PredictedEventChannel)
-    for event in pairs(PredictedEventChannel.kEvents) do
-        channel.signals[event] = signal.newSignal()
-    end
     return channel
 end
 
@@ -92,7 +86,7 @@ function PredictedEventChannel:add(seq, payload, input)
     end
     self.entries[key] = {key = key, payload = payload, seq = seq, input = input, time = now}
     self.order[#self.order + 1] = key
-    self.signals.predict:emit(payload)
+    self:notify('predict', payload)
 end
 
 -- Returns whether an event with the key waits, or any event without a key.
@@ -130,11 +124,11 @@ function PredictedEventChannel:confirm(key)
         local entry = self:remove(settled)
         if entry ~= nil then
             count = count + 1
-            self.signals.confirm:emit(entry.payload)
+            self:notify('confirm', entry.payload)
         end
     end
     if count == 0 then
-        self.signals.unpredicted:emit(key)
+        self:notify('unpredicted', key)
     end
     return count
 end
@@ -146,7 +140,7 @@ function PredictedEventChannel:reject(key)
         local entry = self:remove(settled)
         if entry ~= nil then
             count = count + 1
-            self.signals.reject:emit(entry.payload)
+            self:notify('reject', entry.payload)
         end
     end
     return count
@@ -193,40 +187,25 @@ function PredictedEventChannel:ttl()
     return math.max(rtt * 2, PredictedEventChannel.kMinimumTtl)
 end
 
--- Listens to `predict`, `confirm` and `reject`, which call `listener(payload)`, or to `unpredicted`, which calls `listener(key)`, and returns its `Connection`.
-function PredictedEventChannel:on(event, listener, options)
-    local listeners = self.signals[event]
-    if listeners == nil then
-        error(string.format('A channel of events has no event "%s". Its events are "predict", "confirm", "reject" and "unpredicted".', tostring(event)), 2)
+-- Calls the hook of the options of the channel for `name`, such as `onPredict` for `predict`, when it has one.
+function PredictedEventChannel:notify(name, ...)
+    local hook = self.hooks[name]
+    if hook ~= nil then
+        hook(...)
     end
-    if type(listener) ~= 'function' then
-        error(string.format('The listener of "channel:on" is a function, not a %s.', type(listener)), 2)
-    end
-    if options ~= nil and type(options) ~= 'table' then
-        error(string.format('The options of "channel:on" are a table, not a %s.', type(options)), 2)
-    end
-    for key in pairs(options or {}) do
-        if not PredictedEventChannel.kListenOptions[key] then
-            error('Unknown option "' .. tostring(key) .. '".', 2)
-        end
-    end
-    return listeners:connect(listener, {owner = options and options.owner})
 end
 
--- Stops the channel, its `confirmOn` and its listeners, and forgets every waiting event.
-function PredictedEventChannel:destroy()
-    if self.destroyed then
+-- Stops the channel and its `confirmOn`, and forgets every waiting event.
+function PredictedEventChannel:dispose()
+    if self.dead then
         return
     end
-    self.destroyed = true
+    self.dead = true
     for _, listener in ipairs(self.listeners) do
         listener:disconnect()
     end
     self.listeners = {}
     self:clear()
-    for _, listeners in pairs(self.signals) do
-        listeners:clear()
-    end
 end
 
 return PredictedEventChannel

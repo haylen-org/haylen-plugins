@@ -1,12 +1,11 @@
--- The listeners of the changes of a decoded state: a field of an instance that changes, an instance that changes at all, and the items that a collection adds, removes or changes. Each registration takes the options `owner`, whose end disconnects it, and returns a `colyseus.schema.Listener`. The listeners of one message run once the whole message is decoded, so each one sees the state that the message made, and a listener that raises an error stops the other listeners of the same change, while the changes after it still reach theirs and the error reaches the caller of the decoder at the end.
+-- The listeners of the changes of a decoded state, with the methods and the arguments of `Callbacks` of the official SDK: a field of an instance that changes, an instance that changes at all, and the items that a collection adds, removes or changes. Each registration takes a table of options after the arguments of the SDK, with the `owner` whose end disconnects it, and returns a `colyseus.Listener`, which disconnects it when called, as the function that the SDK returns. The listeners of one message run once the whole message is decoded, so each one sees the state that the message made, and a listener that raises an error stops the other listeners of the same change, while the changes after it still reach theirs and the error reaches the caller of the decoder at the end.
 local SchemaType = require('colyseus.schema.schema-type')
 local Decoder = require('colyseus.schema.decoder')
-local Listener = require('colyseus.schema.listener')
+local Listener = require('colyseus.listener')
 
 local Callbacks = {}
 Callbacks.__index = Callbacks
 
-Callbacks.kImmediateOptions = {immediate = true, owner = true}
 Callbacks.kOptions = {owner = true}
 
 function Callbacks.new(decoder)
@@ -17,19 +16,32 @@ function Callbacks.new(decoder)
     return callbacks
 end
 
-function Callbacks.checkOptions(options, known, name)
+-- Checks a table of options, raising at the caller `level` levels up, the caller of the method that called it by default.
+function Callbacks.checkOptions(options, known, name, level)
+    level = level or 3
     if options == nil then
         return {}
     end
     if type(options) ~= 'table' then
-        error(string.format('The options of "%s" are a table, not a %s.', name, type(options)), 3)
+        error(string.format('The options of "%s" are a table, not a %s.', name, type(options)), level)
     end
     for key in pairs(options) do
         if not known[key] then
-            error('Unknown option "' .. tostring(key) .. '".', 3)
+            error('Unknown option "' .. tostring(key) .. '".', level)
         end
     end
     return options
+end
+
+-- Reads the optional `immediate` boolean of the SDK and the options after it, where a table in the place of `immediate` is the options.
+function Callbacks.splitImmediate(immediate, options, name)
+    if type(immediate) == 'table' and options == nil then
+        return true, Callbacks.checkOptions(immediate, Callbacks.kOptions, name, 4)
+    end
+    if immediate ~= nil and type(immediate) ~= 'boolean' then
+        error(string.format('The argument "immediate" of "%s" is a boolean, not a %s.', name, type(immediate)), 3)
+    end
+    return immediate ~= false, Callbacks.checkOptions(options, Callbacks.kOptions, name, 4)
 end
 
 function Callbacks.checkHandler(handler, name)
@@ -51,14 +63,14 @@ function Callbacks:instanceRefId(instance, property, name, level)
     return refId
 end
 
--- Calls `handler(value, previousValue)` whenever a field of an instance changes, with the instance first or the root state without it, and at once with the current value unless the option `immediate` is `false`.
+-- Calls `handler(value, previousValue)` whenever a field of an instance changes, as `listen(property, handler, immediate, options)` for a field of the root state or `listen(instance, property, handler, immediate, options)`, and at once with the current value unless `immediate` is `false`.
 function Callbacks:listen(...)
-    local instance, property, handler, options = self:splitInstance(...)
-    options = Callbacks.checkOptions(options, Callbacks.kImmediateOptions, 'listen')
+    local instance, property, handler, immediate, options = self:splitInstance(...)
+    immediate, options = Callbacks.splitImmediate(immediate, options, 'listen')
     Callbacks.checkHandler(handler, 'listen')
     local refId = self:instanceRefId(instance, property, 'listen', 3)
     local current = instance[property]
-    if options.immediate ~= false and not self.triggering and current ~= nil then
+    if immediate and not self.triggering and current ~= nil then
         handler(current, nil)
     end
     return Listener.new(self.tracker:signalFor(refId, property):connect(handler, {owner = options.owner}))
@@ -74,15 +86,15 @@ function Callbacks:onChange(first, second, third, fourth)
     local instance, property, handler, options = self:splitInstance(first, second, third, fourth)
     options = Callbacks.checkOptions(options, Callbacks.kOptions, 'onChange')
     Callbacks.checkHandler(handler, 'onChange')
-    return self:followCollection(instance, property, Decoder.kReplace, handler, options, 'onChange')
+    return self:followCollection(instance, property, Decoder.kReplace, handler, false, options, 'onChange')
 end
 
--- Calls `handler(value, key)` for every item that a collection adds, as `onAdd(property, handler, options)` for a collection of the root state or `onAdd(instance, property, handler, options)`, and at once for the items it holds unless the option `immediate` is `false`.
+-- Calls `handler(value, key)` for every item that a collection adds, as `onAdd(property, handler, immediate, options)` for a collection of the root state or `onAdd(instance, property, handler, immediate, options)`, and at once for the items it holds unless `immediate` is `false`.
 function Callbacks:onAdd(...)
-    local instance, property, handler, options = self:splitInstance(...)
-    options = Callbacks.checkOptions(options, Callbacks.kImmediateOptions, 'onAdd')
+    local instance, property, handler, immediate, options = self:splitInstance(...)
+    immediate, options = Callbacks.splitImmediate(immediate, options, 'onAdd')
     Callbacks.checkHandler(handler, 'onAdd')
-    return self:followCollection(instance, property, Decoder.kAdd, handler, options, 'onAdd')
+    return self:followCollection(instance, property, Decoder.kAdd, handler, immediate, options, 'onAdd')
 end
 
 -- Calls `handler(value, key)` for every item that a collection removes, as `onRemove(property, handler, options)` for a collection of the root state or `onRemove(instance, property, handler, options)`.
@@ -90,15 +102,18 @@ function Callbacks:onRemove(...)
     local instance, property, handler, options = self:splitInstance(...)
     options = Callbacks.checkOptions(options, Callbacks.kOptions, 'onRemove')
     Callbacks.checkHandler(handler, 'onRemove')
-    return self:followCollection(instance, property, Decoder.kDelete, handler, options, 'onRemove')
+    return self:followCollection(instance, property, Decoder.kDelete, handler, false, options, 'onRemove')
 end
 
--- Copies the fields `properties` of an instance, or all of them, into the table `target` at once unless the option `immediate` is `false`, and again whenever the instance changes.
-function Callbacks:bindTo(instance, target, properties, options)
-    options = Callbacks.checkOptions(options, Callbacks.kImmediateOptions, 'bindTo')
+-- Copies the fields `properties` of an instance, or all of them, into the table `target` at once unless `immediate` is `false`, and again whenever the instance changes, as `bindTo(instance, target, properties, immediate, options)`.
+function Callbacks:bindTo(instance, target, properties, immediate, options)
+    immediate, options = Callbacks.splitImmediate(immediate, options, 'bindTo')
     local refId = self:instanceRefId(instance, nil, 'bindTo', 3)
     if type(target) ~= 'table' then
         error(string.format('The method "bindTo" copies into a table, not a %s.', type(target)), 2)
+    end
+    if properties ~= nil and type(properties) ~= 'table' then
+        error(string.format('The properties of "bindTo" are a list of names, not a %s.', type(properties)), 2)
     end
     if properties == nil then
         properties = {}
@@ -114,22 +129,22 @@ function Callbacks:bindTo(instance, target, properties, options)
             end
         end
     end
-    if options.immediate ~= false then
+    if immediate then
         copy()
     end
     return Listener.new(self.tracker:signalFor(refId, Decoder.kReplace):connect(copy, {owner = options.owner}))
 end
 
--- Reads the arguments of a registration that names a field of the root state, `(property, handler, options)`, or of an instance, `(instance, property, handler, options)`.
-function Callbacks:splitInstance(first, second, third, fourth)
+-- Reads the arguments of a registration that names a field of the root state, `(property, handler, ...)`, or of an instance, `(instance, property, handler, ...)`.
+function Callbacks:splitInstance(first, ...)
     if type(first) == 'string' then
-        return self.decoder.state, first, second, third
+        return self.decoder.state, first, ...
     end
-    return first, second, third, fourth
+    return first, ...
 end
 
 -- Connects a listener to the operation of the collection in a field of an instance, or waits for the field to hold a collection when it holds none yet.
-function Callbacks:followCollection(instance, property, operation, handler, options, name)
+function Callbacks:followCollection(instance, property, operation, handler, immediate, options, name)
     local instanceRefId = self:instanceRefId(instance, property, name, 4)
     local collection = instance[property]
     local collectionRefId = self.tracker:refIdOf(collection)
@@ -145,7 +160,7 @@ function Callbacks:followCollection(instance, property, operation, handler, opti
         end, {owner = options.owner})
         return listener
     end
-    if operation == Decoder.kAdd and options.immediate ~= false and not self.triggering then
+    if operation == Decoder.kAdd and immediate and not self.triggering then
         for key, value in collection:entries() do
             handler(value, key)
         end

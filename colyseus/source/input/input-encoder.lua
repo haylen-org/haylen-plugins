@@ -1,4 +1,5 @@
--- The encoder of the input of a room: the changes of the fields of a flat schema of numbers, strings and booleans since the last send, in the binary form of the schemas. An unreliable input carries the last `historySize` changes in every packet, so the server rebuilds an input whose packet was lost from the packet after it.
+-- The encoder of the input of a room: the changes of the fields of a flat schema of numbers, strings and booleans since the last send, in the binary form of the schemas, written field by field into one byte writer of `haylen.collections`. An unreliable input carries the last `historySize` changes in every packet, so the server rebuilds an input whose packet was lost from the packet after it.
+local collections = require('haylen.collections')
 local Protocol = require('colyseus.protocol')
 
 local InputEncoder = {}
@@ -7,18 +8,18 @@ InputEncoder.__index = InputEncoder
 InputEncoder.kAdd = 128
 InputEncoder.kDelete = 64
 InputEncoder.kIntegers = {
-    int8 = {'<i1', 'a whole number from -128 to 127', -0x80, 0x7f},
-    uint8 = {'<I1', 'a whole number from 0 to 255', 0, 0xff},
-    int16 = {'<i2', 'a whole number from -32768 to 32767', -0x8000, 0x7fff},
-    uint16 = {'<I2', 'a whole number from 0 to 65535', 0, 0xffff},
-    int32 = {'<i4', 'a whole number from -2147483648 to 2147483647', -0x80000000, 0x7fffffff},
-    uint32 = {'<I4', 'a whole number from 0 to 4294967295', 0, 0xffffffff},
-    int64 = {'<i8', 'a whole number', math.mininteger, math.maxinteger},
-    uint64 = {'<i8', 'a whole number from 0', 0, math.maxinteger},
-    bigint64 = {'<i8', 'a whole number', math.mininteger, math.maxinteger},
-    biguint64 = {'<i8', 'a whole number from 0', 0, math.maxinteger},
+    int8 = {'writeI8', 'a whole number from -128 to 127', -0x80, 0x7f},
+    uint8 = {'writeU8', 'a whole number from 0 to 255', 0, 0xff},
+    int16 = {'writeI16', 'a whole number from -32768 to 32767', -0x8000, 0x7fff},
+    uint16 = {'writeU16', 'a whole number from 0 to 65535', 0, 0xffff},
+    int32 = {'writeI32', 'a whole number from -2147483648 to 2147483647', -0x80000000, 0x7fffffff},
+    uint32 = {'writeU32', 'a whole number from 0 to 4294967295', 0, 0xffffffff},
+    int64 = {'writeI64', 'a whole number', math.mininteger, math.maxinteger},
+    uint64 = {'writeU64', 'a whole number from 0', 0, math.maxinteger},
+    bigint64 = {'writeI64', 'a whole number', math.mininteger, math.maxinteger},
+    biguint64 = {'writeU64', 'a whole number from 0', 0, math.maxinteger},
 }
-InputEncoder.kQuantizedFormats = {[8] = '<I1', [16] = '<I2', [32] = '<I4'}
+InputEncoder.kQuantizedWriters = {[8] = 'writeU8', [16] = 'writeU16', [32] = 'writeU32'}
 
 -- Makes the encoder of the fields of `schemaType` for the input `data`, a plain table whose keys are the names of the fields.
 function InputEncoder.new(schemaType, data, mode, historySize)
@@ -37,6 +38,7 @@ function InputEncoder.new(schemaType, data, mode, historySize)
         sent = {},
         slots = {},
         seq = 0,
+        writer = collections.newByteWriter(),
     }, InputEncoder)
 end
 
@@ -52,26 +54,30 @@ function InputEncoder:encode()
     if #slots > self.historySize then
         table.remove(slots, 1)
     end
-    local parts = {Protocol.encodeNumber(self.seq - #slots + 1)}
+    local writer = self.writer
+    writer:clear()
+    Protocol.writeNumber(writer, self.seq - #slots + 1)
     for _, slot in ipairs(slots) do
-        parts[#parts + 1] = Protocol.encodeNumber(#slot)
-        parts[#parts + 1] = slot
+        Protocol.writeNumber(writer, #slot)
+        writer:writeBytes(slot)
     end
-    return table.concat(parts)
+    return writer:toString()
 end
 
 function InputEncoder:produceDelta()
-    local parts = {}
+    local writer = self.writer
+    writer:clear()
     local changed = {}
     local sent = self.sent
     for _, field in ipairs(self.fields) do
         local value = self.data[field.name]
         if value ~= sent[field.name] then
             if value == nil then
-                parts[#parts + 1] = string.char(field.index | InputEncoder.kDelete)
+                writer:writeU8(field.index | InputEncoder.kDelete)
             else
-                parts[#parts + 1] = string.char(field.index | InputEncoder.kAdd)
-                parts[#parts + 1] = InputEncoder.writeValue(field, value)
+                InputEncoder.checkValue(field, value)
+                writer:writeU8(field.index | InputEncoder.kAdd)
+                InputEncoder.writeValue(writer, field, value)
             end
             changed[#changed + 1] = field.name
         end
@@ -79,38 +85,52 @@ function InputEncoder:produceDelta()
     for _, name in ipairs(changed) do
         sent[name] = self.data[name]
     end
-    return table.concat(parts)
+    return writer:toString()
 end
 
--- Writes a value of a field, raising for a value that its type cannot hold.
-function InputEncoder.writeValue(field, value)
+-- Raises for a value that the type of its field cannot hold.
+function InputEncoder.checkValue(field, value)
     local valueType = field.type
     if valueType.kind == 'quantized' then
         InputEncoder.expect(field, type(value) == 'number', 'a number')
-        local quantized = valueType.quantized
-        return string.pack(InputEncoder.kQuantizedFormats[quantized.bits], InputEncoder.quantize(quantized, value))
+        return
     end
     local primitive = valueType.primitive
     if primitive == 'string' then
         InputEncoder.expect(field, type(value) == 'string', 'a string')
-        return Protocol.encodeString(value)
     elseif primitive == 'boolean' then
         InputEncoder.expect(field, type(value) == 'boolean', 'a boolean')
-        return value and '\1' or '\0'
-    elseif primitive == 'number' then
+    elseif primitive == 'number' or primitive == 'float32' or primitive == 'float64' then
         InputEncoder.expect(field, type(value) == 'number', 'a number')
-        return Protocol.encodeNumber(value)
-    elseif primitive == 'float32' then
-        InputEncoder.expect(field, type(value) == 'number', 'a number')
-        return string.pack('<f', value)
-    elseif primitive == 'float64' then
-        InputEncoder.expect(field, type(value) == 'number', 'a number')
-        return string.pack('<d', value)
+    else
+        local integer = InputEncoder.kIntegers[primitive]
+        local whole = math.tointeger(value)
+        InputEncoder.expect(field, whole ~= nil and whole >= integer[3] and whole <= integer[4], integer[2])
     end
-    local integer = InputEncoder.kIntegers[primitive]
-    local whole = math.tointeger(value)
-    InputEncoder.expect(field, whole ~= nil and whole >= integer[3] and whole <= integer[4], integer[2])
-    return string.pack(integer[1], whole)
+end
+
+-- Writes a value of a field that `checkValue` accepted.
+function InputEncoder.writeValue(writer, field, value)
+    local valueType = field.type
+    if valueType.kind == 'quantized' then
+        local quantized = valueType.quantized
+        writer[InputEncoder.kQuantizedWriters[quantized.bits]](writer, InputEncoder.quantize(quantized, value))
+        return
+    end
+    local primitive = valueType.primitive
+    if primitive == 'string' then
+        Protocol.writeString(writer, value)
+    elseif primitive == 'boolean' then
+        writer:writeU8(value and 1 or 0)
+    elseif primitive == 'number' then
+        Protocol.writeNumber(writer, value)
+    elseif primitive == 'float32' then
+        writer:writeF32(value)
+    elseif primitive == 'float64' then
+        writer:writeF64(value)
+    else
+        writer[InputEncoder.kIntegers[primitive][1]](writer, math.tointeger(value))
+    end
 end
 
 function InputEncoder.expect(field, valid, what)

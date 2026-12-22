@@ -1,4 +1,4 @@
--- What a registration of `colyseus.schema.callbacks` returns. Its method `disconnect()` stops the listener, and its property `connected` is `true` until then or until its owner ends. A listener of the items of a collection that the state does not hold yet waits for the collection and then follows its items, as the same listener.
+-- What every registration of a listener of the plugin returns, as the function that the official SDK returns to remove one: calling it, or its method `disconnect()`, stops the listener, and its property `connected` is `true` until then or until its owner ends. A listener of the items of a collection that the state does not hold yet waits for the collection and then follows its items, as the same listener.
 local Listener = {}
 
 function Listener.__index(self, key)
@@ -7,6 +7,10 @@ function Listener.__index(self, key)
         return connection ~= nil and connection.connected
     end
     return Listener[key]
+end
+
+function Listener.__call(self)
+    self:disconnect()
 end
 
 function Listener.new(connection)

@@ -1,6 +1,10 @@
--- What `predict:attachAll` returns: it attaches every item that a collection of the state adds and detaches every item that it removes, until `disconnect()` detaches every item it attached. Its property `connected` is `true` until then or until the prediction is destroyed.
+-- What `predict:attachAll` returns: it attaches every item that a collection of the state adds and detaches every item that it removes, until a call of it, or of its method `disconnect()`, detaches every item it attached, as the function that the SDK returns. Its property `connected` is `true` until then or until the prediction is disposed.
 local Attachment = {}
 Attachment.__index = Attachment
+
+function Attachment.__call(self)
+    self:disconnect()
+end
 
 function Attachment.new(predict)
     return setmetatable({predict = predict, children = {}, addListener = nil, removeListener = nil, connected = true}, Attachment)

@@ -1,4 +1,6 @@
--- Reads the values of the binary form of Colyseus schemas from a Lua string of bytes, from a position up to an end. Every number is little-endian, and every read checks that its bytes are there first, since the bytes come from a server and may be damaged. A read past the end raises a `colyseus.schema.Reader.Damaged` value, which the decoder turns into its failure.
+-- Reads the values of the binary form of Colyseus schemas from a Lua string of bytes, from a position up to an end, through a byte reader of `haylen.collections` in little-endian order. Every read checks that its bytes lie before the end first, since the bytes come from a server and may be damaged, so a read never reaches the errors of the byte reader. A read past the end raises a `colyseus.schema.Reader.Damaged` value, which the decoder turns into its failure.
+local collections = require('haylen.collections')
+
 local Reader = {}
 Reader.__index = Reader
 
@@ -7,7 +9,6 @@ Reader.Damaged = {}
 Reader.Damaged.__index = Reader.Damaged
 
 Reader.kTwoTo64 = 2.0 ^ 64
-Reader.kTwoTo32 = 2.0 ^ 32
 
 -- The primitive types of schema fields, with the method of the reader that reads each one.
 Reader.kPrimitives = {
@@ -28,9 +29,12 @@ Reader.kPrimitives = {
     float64 = 'readFloat64',
 }
 
--- Makes a reader of `bytes` from the position `first` up to the position `last`, both counted from 1 and included.
+-- Makes a reader of `bytes` from the position `first` up to the position `last`, both counted from 1 and included. The field `position` is the position of the next read, which only the methods of the reader move.
 function Reader.new(bytes, first, last)
-    return setmetatable({bytes = bytes, position = first or 1, last = last or #bytes}, Reader)
+    first = first or 1
+    local stream = collections.newByteReader(bytes)
+    stream:seek(first - 1)
+    return setmetatable({bytes = bytes, stream = stream, position = first, last = last or #bytes}, Reader)
 end
 
 function Reader.fail(message)
@@ -50,7 +54,11 @@ function Reader:remaining()
     return self.last - self.position + 1
 end
 
+-- Returns the next byte without reading it, or `nil` at the end.
 function Reader:peek()
+    if self.position > self.last then
+        return nil
+    end
     return string.byte(self.bytes, self.position)
 end
 
@@ -60,47 +68,80 @@ function Reader:need(count)
     end
 end
 
-function Reader:unpack(format, size)
-    self:need(size)
-    local value = string.unpack(format, self.bytes, self.position)
-    self.position = self.position + size
-    return value
+-- Moves past `count` bytes that lie before the end.
+function Reader:skip(count)
+    self:need(count)
+    self.stream:skip(count)
+    self.position = self.position + count
+end
+
+-- Moves to `position`, from the position of the reader up to one past its end.
+function Reader:seek(position)
+    if position < self.position or position > self.last + 1 then
+        Reader.fail('The bytes end in the middle of a value.')
+    end
+    self:skip(position - self.position)
+end
+
+-- Reads `count` bytes as a string.
+function Reader:readBytes(count)
+    self:need(count)
+    self.position = self.position + count
+    return self.stream:readBytes(count)
+end
+
+-- Returns the bytes from the position of the reader up to its end as a string, and moves to the end.
+function Reader:readRest()
+    return self:readBytes(self.last - self.position + 1)
 end
 
 function Reader:readUint8()
     self:need(1)
-    local value = string.byte(self.bytes, self.position)
     self.position = self.position + 1
-    return value
+    return self.stream:readU8()
 end
 
 function Reader:readInt8()
-    return self:unpack('<i1', 1)
+    self:need(1)
+    self.position = self.position + 1
+    return self.stream:readI8()
 end
 
 function Reader:readUint16()
-    return self:unpack('<I2', 2)
+    self:need(2)
+    self.position = self.position + 2
+    return self.stream:readU16()
 end
 
 function Reader:readInt16()
-    return self:unpack('<i2', 2)
+    self:need(2)
+    self.position = self.position + 2
+    return self.stream:readI16()
 end
 
 function Reader:readUint32()
-    return self:unpack('<I4', 4)
+    self:need(4)
+    self.position = self.position + 4
+    return self.stream:readU32()
 end
 
 function Reader:readInt32()
-    return self:unpack('<i4', 4)
+    self:need(4)
+    self.position = self.position + 4
+    return self.stream:readI32()
 end
 
 function Reader:readInt64()
-    return self:unpack('<i8', 8)
+    self:need(8)
+    self.position = self.position + 8
+    return self.stream:readI64()
 end
 
 -- Reads an unsigned 64-bit integer, as a Lua integer up to `math.maxinteger` and as the nearest float above it, since no Lua integer holds those.
 function Reader:readUint64()
-    local value = self:unpack('<i8', 8)
+    self:need(8)
+    self.position = self.position + 8
+    local value = self.stream:readU64()
     if value < 0 then
         return value + Reader.kTwoTo64
     end
@@ -108,11 +149,15 @@ function Reader:readUint64()
 end
 
 function Reader:readFloat32()
-    return self:unpack('<f', 4)
+    self:need(4)
+    self.position = self.position + 4
+    return self.stream:readF32()
 end
 
 function Reader:readFloat64()
-    return self:unpack('<d', 8)
+    self:need(8)
+    self.position = self.position + 8
+    return self.stream:readF64()
 end
 
 function Reader:readBoolean()
@@ -134,9 +179,7 @@ function Reader:readString()
     else
         Reader.fail(string.format('A string starts with the byte %d, which starts no string.', prefix))
     end
-    self:need(length)
-    local text = string.sub(self.bytes, self.position, self.position + length - 1)
-    self.position = self.position + length
+    local text = self:readBytes(length)
     local valid, bad = utf8.len(text)
     if valid == nil then
         return string.sub(text, 1, bad - 1)
