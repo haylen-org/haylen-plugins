@@ -19,4 +19,4 @@ The Local Network plugin owns the permission `localNetwork`, shows the picker of
 - Web: `node --check web/local-network.js`.
 - Apple: `swiftc -typecheck` in the Swift 6 language mode of `apple/*.swift` with the Swift of `permissions/apple/`, the Swift helpers and the plugin headers of the engine, for the SDKs of iOS, Mac Catalyst, tvOS, visionOS and macOS.
 - Android: a compile of the Kotlin module against the `haylen-plugins` library of the engine, which the build of the sample makes.
-- The sample: its UI tests with `haylen test --ui sample --target ios-simulator` and `--target android` on an emulator of Android 17, whose picker of the system the Android test answers.
+- The sample: its UI tests with `haylen app test sample --target ios-simulator` and `--target android` on an emulator of Android 17, whose picker of the system the Android test answers.

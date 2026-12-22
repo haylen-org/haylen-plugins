@@ -324,5 +324,5 @@ haylen app run sample --target web
 The UI tests in `sample/ui-tests/apple` press a button of a message, save a file and open it again in the document picker, and pick a photo in the photo picker. They run on the iOS simulator, on an iPhone and on an iPad:
 
 ```sh
-haylen test --ui sample --target ios-simulator
+haylen app test sample --target ios-simulator
 ```

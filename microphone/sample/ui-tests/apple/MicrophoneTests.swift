@@ -2,7 +2,7 @@ import XCTest
 
 #if os(iOS)
 // On a device the prompt of the microphone answers the sample, the microphone records at both rates, its level follows the sound of the room, and the recording plays back while it records. The simulator records through the microphone of the Mac, which the Mac guards with a prompt of its own that no test answers, so the test runs on a device.
-class MicrophoneTests: HaylenUITestCase {
+class MicrophoneTests: HaylenUiTestCase {
     func testThePromptTheRecordingAndThePlayback() throws {
 #if targetEnvironment(simulator)
         throw XCTSkip("The simulator records through the microphone of the Mac, which the Mac guards with a prompt that no test answers.")

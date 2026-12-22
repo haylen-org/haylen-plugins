@@ -3,7 +3,7 @@ import XCTest
 
 #if os(iOS)
 // The prompts of the location answer the sample, the location while in use and then always, which iOS asks for in a second prompt, and the place that the test simulates reaches one fix and the updates.
-class LocationTests: HaylenUITestCase {
+class LocationTests: HaylenUiTestCase {
     static let place = CLLocation(latitude: 48.85837, longitude: 2.29448)
 
     func testThePromptsTheFixAndTheUpdates() throws {

@@ -123,7 +123,7 @@ The app in [`sample/`](sample) listens on a port with the module `socket`, adver
 
 ```sh
 haylen app run sample --target ios-simulator
-haylen test --ui sample --target android
+haylen app test sample --target android
 ```
 
 ## Native API

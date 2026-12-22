@@ -1,7 +1,7 @@
 import XCTest
 
 // The queue of the sample plays through the mixer, its buttons move it and every change reaches the log that these tests read.
-class AudioPlayerTests: HaylenUITestCase {
+class AudioPlayerTests: HaylenUiTestCase {
     func testTheQueuePlaysItsFirstItem() throws {
         waitFor(element("Queue of 2 items."))
         waitFor(element("Item 1: \"Harbor at dawn\"."))

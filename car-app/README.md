@@ -77,12 +77,14 @@ A template is a table with its `id`, a text that names it in every event and upd
 | `pointsOfInterest` | `title`, `places` (each `{id, title, subtitle, summary, detail, latitude, longitude, image, actions}`) | `CPPointOfInterestTemplate` on the map of the system | `MapWithContentTemplate` on the map of the app |
 | `map` | `actions`, `mapButtons` (each with an `image`), `panning`, `content` (a list, grid or information) | `CPMapTemplate` over the map of the app, without content | `MapWithContentTemplate` with content, `NavigationTemplate` without |
 | `search` | `hint`, `items` | `CPSearchTemplate` | `SearchTemplate` |
-| `voiceControl` | `states` (each `{id, titles, image, repeats}`), `state` | `CPVoiceControlTemplate` | None |
+| `voiceControl` | `states` (each `{id, titles, image, background, repeats, actions}`), `state`, `actions` | `CPVoiceControlTemplate` | None |
 | `alert` | `titles` (from the longest to the shortest), `actions` | `CPAlertTemplate` | `MessageTemplate` |
 | `actionSheet` | `title`, `message`, `actions` | `CPActionSheetTemplate` | `ListTemplate` of the actions |
 | `nowPlaying` | `upNext`, `albumArtist` | `CPNowPlayingTemplate`, with what plays from the info center of MediaPlayer, such as the Audio Player plugin fills | None |
 
 An item is `{id, text, detail, image, accessory, progress, playing}`, where `accessory` is `none` or `disclosure` and `progress` a number from 0 to 1. An action is `{id, title, image, style}`, where `style` is `default`, `confirm`, `cancel` or `destructive`.
+
+The voice control template shows the state that `state` names, at most 5 states, which `updateAsync` switches. From iOS 26.4 each state shows the buttons of its `actions`, each `{id, image, title, enabled}` with an image, as many as `CPVoiceControlState.maximumActionButtonCount` allows, and the bar of the template shows its own `actions`, at most 4, the first two at its leading edge. From iOS 27 a state shows its `background` image behind it. On older systems a template with these fields answers `unsupported`. A tap on a button sends the event `action`. The function `updateAsync` changes the actions and the state in place, and a template whose states differ shows again.
 
 | Category | CarPlay | Android |
 | --- | --- | --- |
@@ -200,7 +202,7 @@ A wrong template raises a sentence at the call, such as `The field "text" of the
 | Code | When |
 | --- | --- |
 | `cancelled` | The cancellation of the call came first. |
-| `unsupported` | The platform has no car display, or the app names no category for it, or the platform has no Dashboard. |
+| `unsupported` | The platform has no car display, or the app names no category for it, the platform has no Dashboard, or the system of the phone is older than a field of the voice control template needs. |
 | `invalidParams` | The native part refused a value of the call. |
 | `depth` | The car shows the most templates that the category allows. |
 | `unknownTemplate` | `updateAsync` names a template that the car does not show. |

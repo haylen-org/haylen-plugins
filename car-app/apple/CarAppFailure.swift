@@ -6,6 +6,7 @@ enum CarAppFailure: Error {
     case unknownTemplate(String)
     case depth(Int)
     case nothingToShow(String)
+    case unsupported(String)
 
     var payload: [String: Any] {
         switch self {
@@ -17,6 +18,8 @@ enum CarAppFailure: Error {
             ["message": "The car shows \(depth) templates already, the most that the category of the app allows. Pop one first.", "code": "depth"]
         case let .nothingToShow(message):
             ["message": message, "code": "nothingToShow"]
+        case let .unsupported(message):
+            ["message": message, "code": "unsupported"]
         }
     }
 }

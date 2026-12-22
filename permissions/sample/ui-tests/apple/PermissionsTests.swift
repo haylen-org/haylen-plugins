@@ -2,7 +2,7 @@ import XCTest
 
 #if os(iOS)
 // The sample checks, asks for and uses a permission of every state of its local plugin "permission-states" through the Permissions plugin, and logs each answer. The permission "asked" is the authorization of notifications. The system answers the notifications of an app that installs again within a day the way the person answered them before, so their prompt shows only on the first run of a day, and later runs find the answer that the run before left in the Settings app.
-class PermissionsTests: HaylenUITestCase {
+class PermissionsTests: HaylenUiTestCase {
     static let refused = "The call \"states.requestPermission('asked')\" answered \"denied\"."
 
     func testEveryFixedStateAnswersTheSameToACheckARequestAndAUse() throws {

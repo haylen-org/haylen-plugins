@@ -282,8 +282,8 @@ On Windows, Linux and the desktop player the local plugin has no native part, so
 The UI tests of the sample press every button and read every answer of the log. On the iOS simulator they refuse the prompt of `asked`, see a later request answer the refusal without a prompt, and allow notifications in the Settings app. The system answers the notifications of an app that installs again within a day the way the person answered them before, so the prompt shows only on the first run of a day, and a later run turns off in the Settings app what the run before allowed. On the Android emulator they refuse the dialog once and allow it on a second request, which Android shows again after one refusal:
 
 ```sh
-haylen test --ui sample --target ios-simulator
-haylen test --ui sample --target android
+haylen app test sample --target ios-simulator
+haylen app test sample --target android
 ```
 
 On the web, `sample/ui-tests/web/permissions-check.mjs` drives the site in a headless Chrome over its debugging protocol. It presses the buttons of the mirror of the UI that the page keeps for screen readers, reads the log there, and sets the permission of notifications of the site to `prompt`, `denied` and `granted` in turn, as the settings of the site do. Build and serve the site, start Chrome with a debugging port and run the driver with that port and the address of the page:

@@ -20,4 +20,4 @@ This folder is the Haptics plugin of Haylen: the vibration of the device and the
 - Android: a compile of the Kotlin and the lint of the module against the `haylen-plugins` library of the engine.
 - Desktop: a build of `engine/` against the desktop SDK of the engine with `-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Werror` on macOS and Linux and with MSVC and `/W4 /WX` on Windows. The engine part reads and writes its JSON with nlohmann/json, which the target `haylen::native` of the SDK gives it, and never by hand.
 - The sample: `haylen app run sample` and `haylen app verify sample` on this machine, and with `--target` on the iOS simulator, the Android emulator and the web. Only a physical iPhone and an Android phone feel the haptics.
-- The UI tests of `sample/ui-tests`: `haylen test --ui sample` with `--target ios-simulator`, `android`, and `ios` or `android` with `--device` on a phone, which check the answer of every feedback.
+- The UI tests of `sample/ui-tests`: `haylen app test sample` with `--target ios-simulator`, `android`, and `ios` or `android` with `--device` on a phone, which check the answer of every feedback.

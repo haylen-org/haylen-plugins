@@ -258,9 +258,9 @@ haylen app run sample --target web
 The UI tests in `sample/ui-tests` answer the prompt or the dialog of the camera, list the cameras, start the back and the front cameras and a camera at 1280 by 720, take a photo and stop the camera. On the iOS simulator, which has no camera, they check that the list is empty and that a start fails with `noCamera`. They run on the simulators, the emulator and devices:
 
 ```sh
-haylen test --ui sample --target ios-simulator
-haylen test --ui sample --target android
-haylen test --ui sample --target ios --device <name or UDID>
+haylen app test sample --target ios-simulator
+haylen app test sample --target android
+haylen app test sample --target ios --device <name or UDID>
 ```
 
 ## License

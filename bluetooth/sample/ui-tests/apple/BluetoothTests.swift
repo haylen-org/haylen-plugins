@@ -2,7 +2,7 @@ import XCTest
 
 #if os(iOS)
 // The prompt of Bluetooth answers the sample, and a scan of eight seconds runs to its end without an error, whatever devices advertise around the device. The simulators have no Bluetooth, so the test runs on a device.
-class BluetoothTests: HaylenUITestCase {
+class BluetoothTests: HaylenUiTestCase {
     func testThePromptAndAScan() throws {
 #if targetEnvironment(simulator)
         throw XCTSkip("The simulators of Apple have no Bluetooth.")

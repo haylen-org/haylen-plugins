@@ -20,4 +20,4 @@ This folder is the Share plugin of Haylen: the share sheet of the system for a t
 - Windows: a build of `engine/` against the desktop SDK of the engine with MSVC and `/W4 /WX`, and a test host that loads the engine part through the plugin contract and calls `share.share` over a window of its own.
 - Android: a compile of the Kotlin and the lint of the module against the `haylen-plugins` library of the engine.
 - The sample: `haylen app run sample` and `haylen app verify sample` on each target of the platforms that the plugin declares, such as the player of this Mac, `--target ios-simulator`, `android`, `web` and `windows`, where each kind of share opens the sheet and answers.
-- The UI tests of `sample/ui-tests/apple`: `haylen test --ui sample --target ios-simulator` on an iPhone and an iPad simulator, which complete and close the sheet.
+- The UI tests of `sample/ui-tests/apple`: `haylen app test sample --target ios-simulator` on an iPhone and an iPad simulator, which complete and close the sheet.

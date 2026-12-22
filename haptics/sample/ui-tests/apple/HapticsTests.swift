@@ -3,7 +3,7 @@ import XCTest
 
 #if os(iOS)
 // Every feedback of the sample answers, which is all that the haptic engine tells an app: an iPhone plays each one, an iPad and the simulator answer that they have no haptic engine, and a vibration of 0 seconds raises before it reaches the platform. The runner reads whether the device has a haptic engine from Core Haptics, as the plugin does.
-class HapticsTests: HaylenUITestCase {
+class HapticsTests: HaylenUiTestCase {
     static let calls = [
         ("Vibrate for 80 ms", "haptics.vibrate(0.08)"),
         ("Vibrate for 1 second", "haptics.vibrate(1)"),

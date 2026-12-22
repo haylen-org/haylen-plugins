@@ -1,4 +1,4 @@
-package com.haylen.uitests
+package com.haylen.app.uitests
 
 import androidx.test.uiautomator.By
 import java.util.regex.Pattern

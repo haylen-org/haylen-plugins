@@ -2,7 +2,7 @@ import XCTest
 
 #if os(iOS)
 // The prompt of notifications answers the sample, and a tap on a notification reaches the app while it shows, from the Home Screen and after the system ended it. The lists follow what waits and what showed, and a cancel removes what waits. A run installs the app anew, so the first test that asks shows the prompt.
-class NotificationTests: HaylenUITestCase {
+class NotificationTests: HaylenUiTestCase {
     static let banner = "Tap to open the sample."
 
     func testATapWhileTheAppShows() throws {

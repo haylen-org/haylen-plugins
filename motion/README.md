@@ -287,9 +287,9 @@ haylen app run sample --target windows
 The UI tests in `sample/ui-tests` answer the prompt of motion where the system shows one, start every sensor at both rates, check that a device at rest reads the gravity of the Earth, calibrate the tilt and check that a rate of 500 per second raises. The iOS simulator has no motion sensors, so there they check that the sensors answer `unsupported`. They run on the simulators, the emulator and devices:
 
 ```sh
-haylen test --ui sample --target ios-simulator
-haylen test --ui sample --target android
-haylen test --ui sample --target ios --device <name or UDID>
+haylen app test sample --target ios-simulator
+haylen app test sample --target android
+haylen app test sample --target ios --device <name or UDID>
 ```
 
 ## License

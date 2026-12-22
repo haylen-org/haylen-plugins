@@ -2,7 +2,7 @@ import XCTest
 
 #if os(iOS)
 // The share sheet of the sample shows over the app, as a popover over its button on an iPad, and the answer of the person reaches the app.
-class ShareTests: HaylenUITestCase {
+class ShareTests: HaylenUiTestCase {
     func testAnActivityThatCompletesAnswersShared() throws {
         tap("Text")
         let copy = waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Copy'")).firstMatch)

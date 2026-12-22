@@ -220,9 +220,9 @@ haylen app run sample --target web
 The UI tests in `sample/ui-tests` answer the prompt or the dialog of the microphone, record at 16000 and 48000 Hz, check on a device that the level of the room rises above zero, play the recording back and stop. The iOS simulator records through the microphone of the Mac, which the Mac guards with a prompt of its own, so the iOS test runs on a device. They run on the emulator and devices:
 
 ```sh
-haylen test --ui sample --target ios-simulator
-haylen test --ui sample --target android
-haylen test --ui sample --target ios --device <name or UDID>
+haylen app test sample --target ios-simulator
+haylen app test sample --target android
+haylen app test sample --target ios --device <name or UDID>
 ```
 
 ## License

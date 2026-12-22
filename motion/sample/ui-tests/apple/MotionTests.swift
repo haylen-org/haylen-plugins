@@ -2,7 +2,7 @@ import XCTest
 
 #if os(iOS)
 // The motion sensors of an iPhone answer the prompt of the system and deliver readings, and the device at rest reads the gravity of the Earth. The simulator has no motion sensors, so its calls fail with "unsupported". A rate above the limit raises before it reaches the platform.
-class MotionTests: HaylenUITestCase {
+class MotionTests: HaylenUiTestCase {
     static let gravity = 9.81
     // How far from the gravity of the Earth a device at rest may read, for the noise of its sensor and the tilt of the surface it rests on.
     static let gravityTolerance = 1.0

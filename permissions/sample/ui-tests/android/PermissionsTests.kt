@@ -1,4 +1,4 @@
-package com.haylen.uitests
+package com.haylen.app.uitests
 
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.os.Build

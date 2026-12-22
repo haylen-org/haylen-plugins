@@ -2,7 +2,7 @@ import XCTest
 
 #if os(iOS)
 // The sample advertises its own service, the list of the picker shows it, and a tap on it hands the app its address and port, where the sample connects and its own service answers.
-class LocalNetworkTests: HaylenUITestCase {
+class LocalNetworkTests: HaylenUiTestCase {
     func testThePickerFindsTheServiceOfTheSampleAndTheSampleConnectsToIt() throws {
         tap("Advertise the sample")
         waitFor(element(matching: "Advertised \"Haylen Sample.*\" of the type \"_haylen-sample\\._tcp\" on the port \\d+\\."))

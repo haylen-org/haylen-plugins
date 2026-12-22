@@ -1,4 +1,4 @@
-package com.haylen.uitests
+package com.haylen.app.uitests
 
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

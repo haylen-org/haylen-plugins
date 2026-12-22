@@ -1,4 +1,4 @@
-package com.haylen.uitests
+package com.haylen.app.uitests
 
 import kotlin.math.abs
 import kotlin.math.sqrt

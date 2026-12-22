@@ -147,7 +147,7 @@ haylen app run sample --target windows
 The UI tests in `sample/ui-tests/apple` open the sheet, which is a popover over its button on an iPad, and check the answer of an activity that completes and of a sheet that closes. They run on the iOS simulator, on an iPhone and on an iPad:
 
 ```sh
-haylen test --ui sample --target ios-simulator
+haylen app test sample --target ios-simulator
 ```
 
 ## License

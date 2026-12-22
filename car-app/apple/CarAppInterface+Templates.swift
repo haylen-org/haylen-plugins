@@ -31,7 +31,7 @@ extension CarAppInterface: CPTabBarTemplateDelegate, CPMapTemplateDelegate, CPSe
         case .search:
             search()
         case .voiceControl:
-            voiceControl(description)
+            voiceControl(description, id: id)
         case .alert:
             alert(description, id: id)
         case .actionSheet:
@@ -71,7 +71,9 @@ extension CarAppInterface: CPTabBarTemplateDelegate, CPMapTemplateDelegate, CPSe
         case is CPSearchTemplate:
             searches.removeValue(forKey: id)?(searchItems(description, id: id))
         case let voice as CPVoiceControlTemplate:
-            voice.activateVoiceControlState(withIdentifier: description["state"] as? String ?? "")
+            if !refresh(voice, with: description, id: id) {
+                show(update)
+            }
         case let playing as CPNowPlayingTemplate:
             playing.isUpNextButtonEnabled = description["upNext"] as? Bool ?? false
             playing.isAlbumArtistButtonEnabled = description["albumArtist"] as? Bool ?? false
@@ -230,14 +232,67 @@ extension CarAppInterface: CPTabBarTemplateDelegate, CPMapTemplateDelegate, CPSe
         listItems(description["items"], template: id)
     }
 
-    private func voiceControl(_ description: [String: Any]) -> CPVoiceControlTemplate {
+    private func voiceControl(_ description: [String: Any], id: String) -> CPVoiceControlTemplate {
         let states = description["states"] as? [[String: Any]] ?? []
         let voiceStates = states.map { state in
-            CPVoiceControlState(identifier: state["id"] as? String ?? "", titleVariants: state["titles"] as? [String], image: image(state["image"]), repeats: state["repeats"] as? Bool ?? false)
+            let identifier = state["id"] as? String ?? ""
+            let titles = state["titles"] as? [String]
+            let repeats = state["repeats"] as? Bool ?? false
+            let voiceState = if #available(iOS 27.0, *), let background = image(state["background"]) {
+                CPVoiceControlState(identifier: identifier, titleVariants: titles, image: image(state["image"]), backgroundImage: background, repeats: repeats)
+            } else {
+                CPVoiceControlState(identifier: identifier, titleVariants: titles, image: image(state["image"]), repeats: repeats)
+            }
+            if #available(iOS 26.4, *) {
+                voiceState.actionButtons = buttons(state["actions"], template: id)
+            }
+            return voiceState
         }
         let template = CPVoiceControlTemplate(voiceControlStates: voiceStates)
+        if #available(iOS 26.4, *) {
+            fill(template, with: description, id: id)
+        }
         template.activateVoiceControlState(withIdentifier: description["state"] as? String ?? "")
         return template
+    }
+
+    // The voice control shows its first two actions at the leading edge of its bar and the others at the trailing edge.
+    @available(iOS 26.4, *)
+    private func fill(_ voice: CPVoiceControlTemplate, with description: [String: Any], id: String) {
+        let buttons = barButtons(description["actions"], template: id)
+        voice.leadingNavigationBarButtons = Array(buttons.prefix(2))
+        voice.trailingNavigationBarButtons = Array(buttons.dropFirst(2))
+    }
+
+    // Changes the actions and the state of a voice control template in place, which keeps the states it was made with, and answers false when the description names other states, which a template built again shows.
+    private func refresh(_ voice: CPVoiceControlTemplate, with description: [String: Any], id: String) -> Bool {
+        let states = description["states"] as? [[String: Any]] ?? []
+        guard states.map({ $0["id"] as? String ?? "" }) == voice.voiceControlStates.map(\.identifier) else {
+            return false
+        }
+
+        if #available(iOS 26.4, *) {
+            fill(voice, with: description, id: id)
+            for (state, voiceState) in zip(states, voice.voiceControlStates) {
+                voiceState.actionButtons = buttons(state["actions"], template: id)
+            }
+        }
+        voice.activateVoiceControlState(withIdentifier: description["state"] as? String ?? "")
+        return true
+    }
+
+    // The action buttons of a state of the voice control template, each an image with an optional title.
+    private func buttons(_ value: Any?, template: String) -> [CPButton] {
+        let actions = value as? [[String: Any]] ?? []
+        return actions.map { action in
+            let id = action["id"] as? String ?? ""
+            let button = CPButton(image: image(action["image"]) ?? UIImage()) { [weak self] _ in
+                self?.emit("action", ["template": template, "action": id])
+            }
+            button.title = action["title"] as? String
+            button.isEnabled = action["enabled"] as? Bool ?? true
+            return button
+        }
     }
 
     private func alert(_ description: [String: Any], id: String) -> CPAlertTemplate {

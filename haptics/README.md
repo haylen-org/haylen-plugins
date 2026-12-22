@@ -139,9 +139,9 @@ haylen app run sample --target web
 The UI tests in `sample/ui-tests` press every button of the sample and check what each call answers, all that a haptic engine tells an app: a phone plays each feedback, the simulator of the iPhone answers `unsupported`, Android has no feedback of a warning and plays the success and the error from Android 11, and a vibration of 0 seconds raises. They run on the simulators, the emulator and devices:
 
 ```sh
-haylen test --ui sample --target ios-simulator
-haylen test --ui sample --target android
-haylen test --ui sample --target ios --device <name or UDID>
+haylen app test sample --target ios-simulator
+haylen app test sample --target android
+haylen app test sample --target ios --device <name or UDID>
 ```
 
 ## License

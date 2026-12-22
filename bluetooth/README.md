@@ -293,9 +293,9 @@ The simulators of Apple have no Bluetooth, so on Apple platforms the sample need
 The UI tests in `sample/ui-tests` answer the prompt or the dialog of Bluetooth and run a scan of eight seconds to its end without an error, whatever devices advertise nearby. The simulators of Apple have no Bluetooth, so the iOS test runs on a device. They run on the emulator and devices:
 
 ```sh
-haylen test --ui sample --target ios-simulator
-haylen test --ui sample --target android
-haylen test --ui sample --target ios --device <name or UDID>
+haylen app test sample --target ios-simulator
+haylen app test sample --target android
+haylen app test sample --target ios --device <name or UDID>
 ```
 
 ## License

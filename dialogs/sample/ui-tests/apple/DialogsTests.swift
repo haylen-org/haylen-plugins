@@ -2,7 +2,7 @@ import XCTest
 
 #if os(iOS)
 // The dialogs of the sample show on the simulator, and what the person picks in them reaches the app.
-class DialogsTests: HaylenUITestCase {
+class DialogsTests: HaylenUiTestCase {
     func testAMessageAnswersTheButtonThePersonPressed() throws {
         tap("Show a message")
         waitFor(app.alerts.buttons["Discard"])

@@ -1,4 +1,4 @@
-package com.haylen.uitests
+package com.haylen.app.uitests
 
 import android.Manifest.permission.ACCESS_LOCAL_NETWORK
 import androidx.test.uiautomator.By

@@ -292,8 +292,8 @@ haylen app run sample --target windows
 The UI tests in `sample/ui-tests` allow the notifications in the prompt or the dialog of the system, schedule one, and tap it while the sample shows, from the home screen and after the sample ended or left the recent apps, so the tap reaches `onOpened` each time, and they check the lists of what waits and what showed. They run on the iOS simulator and the Android emulator, and on devices:
 
 ```sh
-haylen test --ui sample --target ios-simulator
-haylen test --ui sample --target android
+haylen app test sample --target ios-simulator
+haylen app test sample --target android
 ```
 
 ## License

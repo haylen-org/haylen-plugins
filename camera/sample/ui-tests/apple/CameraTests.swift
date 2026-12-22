@@ -2,7 +2,7 @@ import XCTest
 
 #if os(iOS)
 // The prompt of the camera answers the sample. On a device the cameras start, show their picture and take photos, while the simulator, which has no camera, lists none and answers a start with "noCamera".
-class CameraTests: HaylenUITestCase {
+class CameraTests: HaylenUiTestCase {
     func testThePromptTheCamerasAndAPhoto() throws {
         tap("Ask for the camera")
         answerAlert(.allow)

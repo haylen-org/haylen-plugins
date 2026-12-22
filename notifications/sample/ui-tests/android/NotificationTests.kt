@@ -1,4 +1,4 @@
-package com.haylen.uitests
+package com.haylen.app.uitests
 
 import java.util.regex.Pattern
 import org.junit.Test

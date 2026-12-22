@@ -274,9 +274,25 @@ function Templates.kCheck.voiceControl(template)
             Templates.string(template, 'states.titles', title, true)
         end
         Templates.image(template, 'states.image', state.image)
+        Templates.image(template, 'states.background', state.background)
         Templates.boolean(template, 'states.repeats', state.repeats)
+        local buttons = Templates.list(template, 'states.actions', state.actions, false)
+        Templates.ids(template, 'states.actions', buttons)
+        for _, button in ipairs(buttons) do
+            if button.image == nil then
+                Templates.fail(string.format('The action "%s" of the state "%s" of the template "%s" needs an "image", which CarPlay shows with its title.', button.id, state.id, template.id))
+            end
+            Templates.image(template, 'states.actions.image', button.image)
+            Templates.string(template, 'states.actions.title', button.title, false)
+            Templates.boolean(template, 'states.actions.enabled', button.enabled)
+        end
     end
     Templates.string(template, 'state', template.state, true)
+    local actions = Templates.list(template, 'actions', template.actions, false)
+    if #actions > 4 then
+        Templates.fail(string.format('The voice control template "%s" has %d actions, while its bar shows at most 4.', template.id, #actions))
+    end
+    Templates.actions(template, 'actions', actions, false)
 end
 
 function Templates.kCheck.alert(template)
