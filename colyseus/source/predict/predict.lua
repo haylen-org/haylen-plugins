@@ -4,6 +4,9 @@ local RoomClock = require('colyseus.room-clock')
 local SchemaType = require('colyseus.schema.schema-type')
 local InputHandle = require('colyseus.input.input-handle')
 local Attachment = require('colyseus.predict.attachment')
+local ConfirmOn = require('colyseus.predict.confirm-on')
+local PredictedEventChannel = require('colyseus.predict.predicted-event-channel')
+local PredictedSpawns = require('colyseus.predict.predicted-spawns')
 local Reckoning = require('colyseus.predict.reckoning')
 local Reconciler = require('colyseus.predict.reconciler')
 local SchemaFields = require('colyseus.predict.schema-fields')
@@ -23,9 +26,11 @@ Predict.kSimOptions = {input = true, world = true, step = true, adopt = true, po
 Predict.kDefaultsOptions = {mode = true, delay = true, smoothMs = true, maxExtrapolate = true, tickInterval = true, snap = true, step = true, substep = true}
 Predict.kFieldOptions = {mode = true, delay = true, smoothMs = true, maxExtrapolate = true, tickInterval = true, snap = true, angle = true}
 Predict.kReckonConfig = {mode = true, fields = true, step = true, substep = true, snap = true, smoothMs = true, angle = true, snapshot = true}
-Predict.kNumberOptions = {delay = true, smoothMs = true, maxExtrapolate = true, tickInterval = true, snap = true, warnOnDivergence = true}
+Predict.kEventOptions = {uniqueBy = true, ttlMs = true, cooldownMs = true, graceTicks = true, label = true, confirmOn = true}
+Predict.kSpawnsOptions = {owned = true, correlate = true, spawnTime = true, step = true, ttl = true, data = true, fields = true, smoothMs = true, substep = true}
+Predict.kNumberOptions = {delay = true, smoothMs = true, maxExtrapolate = true, tickInterval = true, snap = true, warnOnDivergence = true, cooldownMs = true}
 Predict.kPositiveOptions = {substep = true, stepMs = true, stepSeconds = true}
-Predict.kFunctionOptions = {step = true, snapshot = true, adopt = true, pose = true, interpolate = true}
+Predict.kFunctionOptions = {step = true, snapshot = true, adopt = true, pose = true, interpolate = true, uniqueBy = true, owned = true, spawnTime = true, ttl = true, data = true}
 Predict.kBooleanOptions = {renderPresent = true, angle = true, diagnostics = true}
 Predict.kMaxStepsPerFrame = 5
 Predict.kSmoothing = {delay = 100, smoothMs = 50, maxExtrapolate = 200, tickInterval = 0, snap = 0}
@@ -106,6 +111,14 @@ function Predict.checkOptions(options, known, name, level)
             error(string.format('The option "%s" of "%s" is a number above 0, not %s.', key, name, tostring(value)), level)
         elseif key == 'subSteps' and (math.type(value) ~= 'integer' or value < 1) then
             error(string.format('The option "subSteps" of "%s" is a whole number from 1, not %s.', name, tostring(value)), level)
+        elseif key == 'graceTicks' and (math.type(value) ~= 'integer' or value < 0) then
+            error(string.format('The option "graceTicks" of "%s" is a whole number from 0, not %s.', name, tostring(value)), level)
+        elseif key == 'ttlMs' and type(value) ~= 'function' and (type(value) ~= 'number' or value < 0) then
+            error(string.format('The option "ttlMs" of "%s" is a number of milliseconds from 0 or a function of the round trip, not %s.', name, tostring(value)), level)
+        elseif key == 'correlate' and value ~= 'fifo' and type(value) ~= 'function' then
+            error(string.format('The option "correlate" of "%s" is "fifo" or a function, not %s.', name, tostring(value)), level)
+        elseif key == 'label' and type(value) ~= 'string' then
+            error(string.format('The option "label" of "%s" is a string, not a %s.', name, type(value)), level)
         elseif Predict.kNumberOptions[key] and (type(value) ~= 'number' or value < 0) then
             error(string.format('The option "%s" of "%s" is a number of milliseconds from 0, not %s.', key, name, tostring(value)), level)
         elseif Predict.kFunctionOptions[key] and type(value) ~= 'function' then
@@ -490,7 +503,9 @@ function Predict:tick(now)
     for index = 1, count do
         local part = driven[index]
         if not part.destroyed then
-            part:tick(now)
+            if part.tick ~= nil then
+                part:tick(now)
+            end
             if part.prune ~= nil then
                 part:prune()
             end
@@ -568,6 +583,85 @@ function Predict.checkFieldList(fields, name, level)
         if type(field) ~= 'string' then
             error(string.format('The item %d of "fields" of "%s" is the name of a field, not a %s.', index, name, type(field)), level)
         end
+    end
+end
+
+-- Makes a channel of events that the client shows before the server confirms them, as the README describes.
+function Predict:addEvent(options)
+    self:checkAlive('predict:addEvent', 3)
+    options = Predict.checkOptions(options, Predict.kEventOptions, 'predict:addEvent', 3)
+    if options.confirmOn ~= nil then
+        ConfirmOn.check(options.confirmOn, self.room, 3)
+    end
+    local channel = PredictedEventChannel.new(options, self.clock)
+    if options.confirmOn ~= nil then
+        channel.listeners = ConfirmOn.wire(self.callbacks, channel, options.confirmOn, self.room)
+    end
+    self.driven[#self.driven + 1] = channel
+    return channel
+end
+
+-- Makes the spawns of the collection `key` of the root state, which the client shows before the server adds their items, as the README describes.
+function Predict:addSpawns(key, options)
+    self:checkAlive('predict:addSpawns', 3)
+    if type(key) ~= 'string' then
+        error(string.format('The method "predict:addSpawns" takes the name of a collection of the root state, not a %s.', type(key)), 2)
+    end
+    options = Predict.checkOptions(options, Predict.kSpawnsOptions, 'predict:addSpawns', 3)
+    local group = nil
+    if options.fields ~= nil then
+        Predict.checkFieldList(options.fields, 'predict:addSpawns', 3)
+        if options.step == nil then
+            error('The "fields" of "predict:addSpawns" reckon the added items with "step", which the options lack.', 2)
+        end
+        group = self:newGroup(key, {mode = 'reckon', fields = options.fields, step = options.step, smoothMs = options.smoothMs or 0, substep = options.substep}, 'predict:addSpawns', 3)
+    end
+    local spawns = PredictedSpawns.new(options, self.clock)
+    local reckoned = {}
+    local addListener = self.callbacks:onAdd(key, function(server)
+        spawns:handleAdd(server)
+        if group == nil or reckoned[server] then
+            return
+        end
+        reckoned[server] = true
+        self:attachPlan(server, self:planFor(group, server, false, 0), self:spawnForward(spawns:entryFor(server).leadMs))
+    end, {owner = spawns})
+    local removeListener = self.callbacks:onRemove(key, function(server)
+        if reckoned[server] then
+            reckoned[server] = nil
+            self:detach(server)
+        end
+        spawns:handleRemove(server)
+    end, {owner = spawns})
+    spawns.listeners = {addListener, removeListener, {
+        disconnect = function()
+            for server in pairs(reckoned) do
+                self:detach(server)
+            end
+            reckoned = {}
+        end,
+    }}
+    if group ~= nil then
+        spawns.reader = function(server, field)
+            return self:value(server, field)
+        end
+    end
+    self.driven[#self.driven + 1] = spawns
+    return spawns
+end
+
+-- Returns the function of how far to reckon an added item: the age of the last state of the server plus how far its spawn led the server.
+function Predict:spawnForward(lead)
+    local clock = self.clock
+    if clock == nil then
+        return function()
+            return math.max(0, lead)
+        end
+    end
+    return function()
+        local stamp = clock:lastServerTime()
+        local age = stamp > 0 and math.max(0, clock:serverNow() - stamp) or 0
+        return math.max(0, age + lead)
     end
 end
 

@@ -50,6 +50,7 @@ The command lists the plugin in the `plugins` section of the `haylen.json` of th
 - **One delay.** The input of a rollback stamps the delay of the prediction, the option `delay`, so the server rewinds a shot to exactly what the player saw, unless `room:input` got its own `renderDelay`.
 - **Overlay.** The fields that a rollback drives read through it in `predict:value`, so the app reads every instance the same way. The smoothing that `attach` or `attachAll` gave the field stays aside and takes over again once the rollback is destroyed.
 - **Determinism.** A replay runs the same `step` again, so the step depends only on its state, its input and `ctx`. A value that only the live step knows, such as a random number, goes through `ctx:memo`, which a replay reads back. The step of the client and of the server share their constants and their step, and the option `warnOnDivergence` warns when the corrections keep exceeding a tolerance, a sign that the two simulations differ.
+- **Events and spawns.** The sound of a shot or a bullet that leaves the gun cannot wait for the server either. A channel of events, `predict:addEvent`, shows an event at once and keeps it under a key until the server confirms it or the event runs out of time, which tells the app to take back what it showed. The spawns of a collection, `predict:addSpawns`, show a predicted item at once and match it with the item that the server adds later, so the bullet keeps flying without a second copy.
 - **Teleports, angles and quiet gaps.** A field with `snap` starts again from a value that jumps further than it, instead of gliding there. A field with `angle` takes the short way around the circle. A value that arrives after a quiet gap, such as an object that stops and starts again, starts its motion from the value it held, instead of gliding over the whole gap.
 
 ## Usage
@@ -233,6 +234,10 @@ Makes a [`Predict`](#predict) of the state of a room or of a decoder of `colyseu
 ### colyseus.classifyDrift(drift, tolerance)
 
 Returns `diverging` while the rolling drift of a rollback, `controller.drift`, reaches `tolerance`, `jitter` while only its peak does, and `matched` otherwise. A tolerance below `0.001`, or none, takes `0.001`, the noise of floats.
+
+### colyseus.defaultGraceTicks
+
+The inputs after the input of its step that a predicted event of a step waits by default, `10`.
 
 ### colyseus.CloseCode
 
@@ -434,12 +439,14 @@ The prediction of the state of a room, which `colyseus.newPredict` makes. It own
 | `predict:tick([now])` | Takes the time of the frame, the local time in milliseconds of `clock:now()` without `now`, which every value of the frame reads, advances every rollback and returns how many fixed steps are due, at most 5, which the app sends as that many inputs. The app calls it once a frame before it sends inputs and reads values. The first rollback sets the step, and a rollback with another step writes a warning. |
 | `predict:addReconciler(instance, options)` | Makes and returns the [`Reconciler`](#reconciler) of one instance, such as the player of this client. |
 | `predict:addSim(options)` | Makes and returns the [`SimReconciler`](#simreconciler) of a simulation of the app, such as a physics world. |
+| `predict:addEvent(options)` | Makes and returns a [`PredictedEventChannel`](#predictedeventchannel). |
+| `predict:addSpawns(key, options)` | Makes and returns the [`PredictedSpawns`](#predictedspawns) of the collection `key` of the root state. |
 | `predict:value(instance, field)` | Returns the smoothed value of a field, or the value of the server for a field that the prediction does not follow. |
 | `predict:valueAt(instance, field, time)` | Returns the value of a reckoned field run to the time `time` of the server, such as the time of a hit, and the value that `predict:value` returns for every other field. |
 | `predict:read(instance, fields, [out])` | Writes the values of the list `fields` into the table `out`, or a new table, by their names and returns it. |
 | `predict:readAt(instance, fields, time, [out])` | Writes the values of `fields` at the time `time` of the server into `out`, or a new table, and returns it, running the instance once for every reckoned field. |
 | `predict:setDefaults(options)` | Changes the defaults, which take the keys `mode`, `delay`, `smoothMs`, `maxExtrapolate`, `tickInterval`, `snap`, `step` and `substep`. Every field that follows the defaults takes them at once, while a group with settings of its own keeps the defaults it was attached with. |
-| `predict:destroy()` | Stops every smoothing, rollback and listener of the prediction. |
+| `predict:destroy()` | Stops every smoothing, rollback, channel, spawn and listener of the prediction. |
 | `predict.mode` | The mode of the defaults. |
 | `predict.destroyed` | Whether `destroy` ran. |
 
@@ -531,6 +538,79 @@ What every step of a rollback receives as `ctx`.
 | `ctx.reckonTime` | The time of the server that the input stamped for the rewind of the server, or the estimate of the time of the server now. |
 | `ctx.lagCompActive` | Whether the server rewinds for this input. |
 | `ctx:memo([key,] compute)` | Returns what `compute()` returns in the live step and the same value in every replay of the step, with one value for each key. |
+| `ctx:predict(channel, payload)` | Predicts an event of a channel in the live step, which a replay never predicts again. The event waits until the server processed the input of the step and the `graceTicks` of the channel after it. |
+
+### PredictedEventChannel
+
+A channel of events that the client shows before the server confirms them, which `predict:addEvent(options)` makes. Each event waits under its key: what `uniqueBy(payload)` returns, the payload itself when it is a string or a number, or one key for every other payload, so one event of a key waits at a time and a second one is ignored.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `uniqueBy` | function | none | `uniqueBy(payload)`, which returns the key of an event. |
+| `ttlMs` | number or function | twice the round trip, at least `600` | The milliseconds that an event predicted outside a step waits before it is rejected, or `ttlMs(rtt)`, which returns them from the smoothed round trip. |
+| `cooldownMs` | number | none | The milliseconds after an event during which the channel ignores new events. |
+| `graceTicks` | integer | `10` | The inputs after the input of its step that an event of a step waits for once the server processed that input. |
+| `label` | string | none | The name of the channel in its warnings. |
+| `confirmOn` | table | none | Confirms events from the changes of a collection of the root state, as the next table describes. |
+
+| `confirmOn` | Confirms |
+| --- | --- |
+| `{collection = 'players', field = 'hp', equals = 0}` | The event whose key is the key of an item in the collection when its field takes the value `equals`. |
+| `{collection = 'bullets', event = 'remove'}` | The event whose key is the key of an item that the collection removes. |
+| `{collection = 'bullets', event = 'add', mine = 'ownerId'}` | Every waiting event when the collection adds an item, only one whose field `mine` holds `room.sessionId` with the key `mine`, which needs a prediction of a room. |
+
+The keys of the items are the keys that `callbacks:onAdd` gives, so an item of an array has its position from 1.
+
+| Member | Description |
+| --- | --- |
+| `channel:predict(payload)` | Shows an event at once and tells the listeners of `predict`, unless an event of its key waits or the cooldown runs. A rollback that replays ignores it and writes a warning once, so a step predicts with `ctx:predict`. |
+| `channel:has([key])` | Whether an event of the key waits, or any event without a key. |
+| `channel:confirm([key])` | Confirms the event of the key, or every waiting event without one, tells the listeners of `confirm` and returns how many it confirmed. A confirmation of nothing tells the listeners of `unpredicted`, such as for the event of another player. |
+| `channel:reject([key])` | Rejects the event of the key, or every waiting event, tells the listeners of `reject` and returns how many it rejected. |
+| `channel:clear()` | Forgets every waiting event without telling anyone. |
+| `channel:on(event, listener, options)` | Listens to `predict`, `confirm` and `reject`, which call `listener(payload)`, or to `unpredicted`, which calls `listener(key)`, and returns its `Connection`. The options hold an `owner`. |
+| `channel:destroy()` | Stops the channel, its `confirmOn` and its listeners. |
+| `channel.pendingCount` | How many events wait. |
+| `channel.destroyed` | Whether the channel was destroyed. |
+
+```lua
+local shots = predict:addEvent({cooldownMs = 150, confirmOn = {collection = 'bullets', event = 'add', mine = 'ownerId'}})
+shots:on('predict', function() self.gun:playShot() end, {owner = self})
+shots:on('reject', function() self.gun:showMisfire() end, {owner = self})
+```
+
+### PredictedSpawns
+
+The spawns of a collection of the root state, which `predict:addSpawns(key, options)` makes. Every item of the collection is an entry, `{id, server, predicted, state, leadMs, data}`, whose `state` is `pending` while its spawn waits for the server and `confirmed` once the server added its item.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `owned` | function | every item | `owned(item)`, which tells whether an added item may match a spawn of this client. |
+| `correlate` | string or function | `fifo` | `fifo` matches the oldest waiting spawn, and `correlate(predicted, item)` matches the first spawn for which it returns `true`. |
+| `spawnTime` | function | none | `spawnTime(item)`, which returns the time of the server when the item was born, so `entry.leadMs` tells how far the spawn led the server. |
+| `step` | function | none | `step(predicted, dt)`, which moves a waiting spawn by `dt` seconds every frame. With `fields`, it also reckons the added items as `step(state, dt, elapsedMs)`. |
+| `ttl` | function | twice the round trip, at least `600` | `ttl(rtt)`, which returns the milliseconds that a spawn waits for its item. |
+| `data` | function | none | `data()`, which returns the `data` of each entry, such as a sprite. |
+| `fields` | list | none | The fields of the added items that the prediction reckons with `step` from their birth, so a bullet of the server continues where its spawn showed it. |
+| `smoothMs` | number | `0` | The milliseconds over which a correction of a reckoned item fades. |
+| `substep` | number | `16` | The longest step of the reckoning. |
+
+| Member | Description |
+| --- | --- |
+| `spawns:spawn(predicted)` | Shows a spawn with the table `predicted` at once and returns its [`SpawnHandle`](#spawnhandle). |
+| `spawns:entries()` | An iterator of the entries in the order of their ids, as `for _, entry in spawns:entries() do`. |
+| `spawns:entryFor(item)` | The entry of an item of the collection, or `nil`. |
+| `spawns:value(entry, field)` | A number of an entry: the field of its item, reckoned with `fields`, or the field of its predicted table while it waits. |
+| `spawns:alive(id)` | Whether the entry of the id still exists. |
+| `spawns:clear()` | Forgets every entry without telling anyone. |
+| `spawns:on(event, listener, options)` | Listens to `reject`, which calls `listener(predicted, id)` for a spawn whose time ran out, and returns its `Connection`. The options hold an `owner`. |
+| `spawns:destroy()` | Stops following the collection and forgets every entry. |
+| `spawns.size` | How many entries exist. |
+| `spawns.destroyed` | Whether the spawns were destroyed. |
+
+### SpawnHandle
+
+What `spawns:spawn` returns: the `id` of the spawn, its `predicted` table and its `data`. Its method `cancel()` forgets a spawn that still waits, and `accept()` keeps it past its time, for a spawn that the server accepted but adds later.
 
 ### Attachment
 
@@ -645,6 +725,18 @@ A `SetSchema`, a `CollectionSchema` or a `StreamSchema` of the state, whose item
 | `A rollback has no event "<event>". Its events are "reconcile" and "destroy".` | The event of `controller:on` is another name. |
 | `The method "ctx:memo" takes an optional key and a function that computes the value.` | The arguments of `ctx:memo` are other values. |
 | `The function "colyseus.classifyDrift" takes the "drift" of a rollback.` | The argument of `colyseus.classifyDrift` is another value. |
+| `The method "ctx:predict" takes a channel of "predict:addEvent".` | The channel of `ctx:predict` is another value. |
+| `A channel of events has no event "<event>". Its events are "predict", "confirm", "reject" and "unpredicted".` | The event of `channel:on` is another name. |
+| `The function "uniqueBy" of a channel of events returned no key for an event.` | The `uniqueBy` of a channel returned `nil`. |
+| `The "confirmOn" of "predict:addEvent" names the "collection" of the root state that confirms its events.` | The `confirmOn` of a channel has no collection. |
+| `A "confirmOn" with a "field" confirms when the field takes the value "equals", and takes no "event" or "mine".` | The `confirmOn` of a channel mixes its forms. |
+| `A "confirmOn" confirms on a "field" that takes a value, or on the "event" "add" or "remove" of the collection.` | The `confirmOn` of a channel has neither a field nor an event. |
+| `The key "mine" of a "confirmOn" names the field of an added item that holds the session of its client, and takes the "event" "add".` | The key `mine` of a `confirmOn` goes with another event. |
+| `The key "mine" of a "confirmOn" compares with the session of a room, so it needs a prediction of a room. Confirm the events of a decoder with "channel:confirm".` | A prediction of a decoder has a `confirmOn` with `mine`. |
+| `The "fields" of "predict:addSpawns" reckon the added items with "step", which the options lack.` | The spawns have `fields` and no `step`. |
+| `The spawns have no event "<event>". Their event is "reject".` | The event of `spawns:on` is another name. |
+| `The method "spawns:spawn" takes the predicted table of the spawn, not a <type>.` | The argument of `spawns:spawn` is another value. |
+| `The spawns were destroyed, so "spawns:spawn" cannot run.` | A destroyed `PredictedSpawns` spawned. |
 | `The prediction was destroyed, so "<method>" cannot run.` | A method of a destroyed prediction ran. |
 | `The authentication has no event "<event>". Its event is "change".` | The event of `auth:on` is another name. |
 | `The method "<method>" takes an instance of the state of the room, not a <type>.` | A method of the callbacks got another value where it takes an instance. |

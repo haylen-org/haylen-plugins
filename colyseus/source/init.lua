@@ -8,6 +8,7 @@ local Decoder = require('colyseus.schema.decoder')
 local Callbacks = require('colyseus.schema.callbacks')
 local Predict = require('colyseus.predict.predict')
 local Drift = require('colyseus.predict.drift')
+local PredictedEventChannel = require('colyseus.predict.predicted-event-channel')
 
 local colyseus = {}
 local Sources = {}
@@ -17,6 +18,9 @@ colyseus.CloseCode = Protocol.kCloseCodes
 
 -- The codes of the errors of the server, by name, such as `colyseus.ErrorCode.matchmakeNoHandler`.
 colyseus.ErrorCode = Protocol.kErrorCodes
+
+-- The steps after the input of a step that a predicted event of a rollback waits for its confirmation by default.
+colyseus.defaultGraceTicks = PredictedEventChannel.kDefaultGraceTicks
 
 -- Makes a client of the server at `endpoint`, as the README describes.
 function colyseus.newClient(endpoint, options)
