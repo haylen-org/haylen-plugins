@@ -9,8 +9,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import dev.haylen.plugin.HaylenDisplay
 
-// The surface that the Car App Library hands the app for the map of the navigation template and of the map template, which the plugin adds as the display `car-app.android` of the engine, so the app draws its map there. The pans of the car reach the engine as the scroll of the display, its zoom as the event "zoom", and the part of the map that the car leaves free becomes the work area of the display. Everything runs on the main thread.
-class CarAppSurface(private val session: Lifecycle) : SurfaceCallback {
+// The surface that the Car App Library hands a session for the map of the navigation template and of the map template, which the plugin adds as a display of the engine, `car-app.android` for the car display and `car-app.cluster` for the instrument cluster, so the app draws its map there. The pans of the car reach the engine as the scroll of the display, its zoom as the event "zoom", and the part of the map that the car leaves free becomes the work area of the display. Everything runs on the main thread.
+class CarAppSurface(private val session: Lifecycle, private val name: String, private val title: String) : SurfaceCallback {
     private var carContext: CarContext? = null
     private var display: HaylenDisplay? = null
     private var freeArea: Rect? = null
@@ -37,7 +37,7 @@ class CarAppSurface(private val session: Lifecycle) : SurfaceCallback {
         val context = CarAppPlugin.plugin ?: throw IllegalStateException("The plugin \"car-app\" did not load, so the car display has no app to show.")
         removeDisplay()
         val density = surfaceContainer.dpi / DENSITY_DPI
-        val added = context.addDisplay(DISPLAY, TITLE, surface, surfaceContainer.width, surfaceContainer.height, density)
+        val added = context.addDisplay(name, title, surface, surfaceContainer.width, surfaceContainer.height, density)
         display = added
         freeArea?.let { added.setWorkArea(it) }
         added.setAppearance(appearance())
@@ -65,7 +65,7 @@ class CarAppSurface(private val session: Lifecycle) : SurfaceCallback {
     }
 
     override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) {
-        CarAppInterface.emit("zoom", mapOf("display" to "car-app.$DISPLAY", "direction" to if (scaleFactor >= 1F) "in" else "out", "scale" to scaleFactor.toDouble(), "x" to focusX.toDouble(), "y" to focusY.toDouble()))
+        CarAppInterface.emit("zoom", mapOf("display" to "car-app.$name", "direction" to if (scaleFactor >= 1F) "in" else "out", "scale" to scaleFactor.toDouble(), "x" to focusX.toDouble(), "y" to focusY.toDouble()))
     }
 
     fun updateAppearance() {
@@ -86,9 +86,11 @@ class CarAppSurface(private val session: Lifecycle) : SurfaceCallback {
     }
 
     companion object {
-        // The display that the app lists as `car-app.android`, with the title that `display.list()` shows.
-        const val DISPLAY = "android"
-        const val TITLE = "Car display"
+        // The displays that the app lists as `car-app.android` and `car-app.cluster`, with the titles that `display.list()` shows.
+        const val MAIN = "android"
+        const val MAIN_TITLE = "Car display"
+        const val CLUSTER = "cluster"
+        const val CLUSTER_TITLE = "Instrument cluster"
 
         // The density of a container whose dots per inch are those of a display of density 1.
         const val DENSITY_DPI = 160F

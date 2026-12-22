@@ -38,7 +38,12 @@ carApp.available = handle.native
 -- The category of the app on the platform that runs, such as `navigation`, which the parameter `carPlayEntitlement` names on iOS and `androidCategory` on Android, or nil.
 carApp.category = Templates.category(haylen.platform, handle.parameters)
 
--- The ids of the displays of the engine that show the map of a navigation app while a car shows them: the base view of the map template of CarPlay, the Dashboard and the instrument cluster of CarPlay, and the surface of the map templates of Android Auto and Android Automotive OS.
+-- The instrument cluster of Android shows the map of a navigation app alone, so an app of another category that asks for it names a mistake in `haylen.json`.
+if haylen.platform == 'android' and handle.parameters.androidCluster and carApp.category ~= 'navigation' then
+    error('The parameter "androidCluster" of the plugin "car-app" shows the map of a navigation app in the instrument cluster, while "androidCategory" names another category. Set "androidCluster" to false, or "androidCategory" to "androidx.car.app.category.NAVIGATION".', 2)
+end
+
+-- The ids of the displays of the engine that show the map of a navigation app while a car shows them: the base view of the map template of CarPlay, the Dashboard of CarPlay, the instrument cluster of CarPlay and of Android, and the surface of the map templates of Android Auto and Android Automotive OS.
 carApp.displays = {carplay = 'car-app.carplay', dashboard = 'car-app.dashboard', cluster = 'car-app.cluster', android = 'car-app.android'}
 
 function State.options(options)
@@ -208,7 +213,7 @@ function carApp.setDashboardAsync(dashboard, options)
     options = State.options(options)
     if haylen.platform ~= 'ios' then
         return async.promise(function()
-            error({code = 'unsupported', message = 'Only CarPlay has a Dashboard and an instrument cluster that show the map of an app.'}, 0)
+            error({code = 'unsupported', message = 'Only CarPlay has a Dashboard, whose shortcuts and texts this call sets.'}, 0)
         end)
     end
     return State.call('setDashboard', State.payload({buttons = dashboard.buttons or {}, clusterText = dashboard.clusterText or {}}), options)

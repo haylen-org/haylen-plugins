@@ -13,7 +13,7 @@ import dev.haylen.plugin.HaylenEngineHold
 // A session of the car display, which holds the engine while it lasts, so the app runs and shows its templates in the car also while the phone shows another app, its screen is off or no activity of the app runs. The surface of the car display, which the map templates show, becomes a display of the engine.
 class CarAppSession : Session() {
     private var hold: HaylenEngineHold? = null
-    private val surface = CarAppSurface(lifecycle)
+    private val surface = CarAppSurface(lifecycle, CarAppSurface.MAIN, CarAppSurface.MAIN_TITLE)
 
     init {
         lifecycle.addObserver(object : DefaultLifecycleObserver {

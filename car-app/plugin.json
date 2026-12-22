@@ -27,6 +27,12 @@
             "platforms": ["android"],
             "description": "The category of the app for Android Auto and Android Automotive OS, such as \"androidx.car.app.category.NAVIGATION\". Without it the app declares no car app service."
         },
+        "androidCluster": {
+            "type": "boolean",
+            "platforms": ["android"],
+            "default": false,
+            "description": "Whether a navigation app shows its map in the instrument cluster of the cars of Android Auto and Android Automotive OS that show maps there."
+        },
         "minCarApiLevel": {
             "type": "integer",
             "platforms": ["android"],
@@ -55,11 +61,48 @@
             "when": {"parameter": "androidCategory"},
             "application": {
                 "children": [
-                    "<!-- The car app service that Android Auto and Android Automotive OS bind to. The Car App Library requires it exported without a permission, since the car host binds to it, and the service checks its caller with the host validator of the library in code, as the page https://developer.android.com/training/cars/apps/library/set-up-project sets, so the lint finding \"ExportedService\" is ignored on this element alone. -->\n<service android:name=\"com.haylen.plugins.carapp.CarAppService\" android:exported=\"true\" tools:ignore=\"ExportedService\">\n    <intent-filter>\n        <action android:name=\"androidx.car.app.CarAppService\" />\n        <category android:name=\"${androidCategory}\" />\n    </intent-filter>\n</service>",
                     "<!-- The oldest Car App API level that the car app runs with. -->\n<meta-data android:name=\"androidx.car.app.minCarApiLevel\" android:value=\"${minCarApiLevel}\" />",
                     "<!-- The activity of the Car App Library that shows the templates of the car app on Android Automotive OS, without a launcher entry, since the same package runs on phones. -->\n<activity android:name=\"androidx.car.app.activity.CarAppActivity\" android:exported=\"true\" android:launchMode=\"singleTask\" android:theme=\"@android:style/Theme.DeviceDefault.NoActionBar\">\n    <meta-data android:name=\"distractionOptimized\" android:value=\"true\" />\n</activity>"
                 ]
             }
+        },
+        {
+            "type": "android.manifest",
+            "platforms": ["android"],
+            "when": {"all": [{"parameter": "androidCategory"}, {"parameter": "androidCluster", "equals": false}]},
+            "application": {
+                "children": [
+                    "<!-- The car app service that Android Auto and Android Automotive OS bind to. The Car App Library requires it exported without a permission, since the car host binds to it, and the service checks its caller with the host validator of the library in code, as the page https://developer.android.com/training/cars/apps/library/set-up-project sets, so the lint finding \"ExportedService\" is ignored on this element alone. -->\n<service android:name=\"com.haylen.plugins.carapp.CarAppService\" android:exported=\"true\" tools:ignore=\"ExportedService\">\n    <intent-filter>\n        <action android:name=\"androidx.car.app.CarAppService\" />\n        <category android:name=\"${androidCategory}\" />\n    </intent-filter>\n</service>"
+                ]
+            }
+        },
+        {
+            "type": "android.manifest",
+            "platforms": ["android"],
+            "when": {"all": [{"parameter": "androidCategory"}, {"parameter": "androidCluster", "equals": true}]},
+            "application": {
+                "children": [
+                    "<!-- The car app service that Android Auto and Android Automotive OS bind to, for the car display and the instrument cluster. The Car App Library requires it exported without a permission, since the car host binds to it, and the service checks its caller with the host validator of the library in code, as the page https://developer.android.com/training/cars/apps/library/set-up-project sets, so the lint finding \"ExportedService\" is ignored on this element alone. -->\n<service android:name=\"com.haylen.plugins.carapp.CarAppService\" android:exported=\"true\" tools:ignore=\"ExportedService\">\n    <intent-filter>\n        <action android:name=\"androidx.car.app.CarAppService\" />\n        <category android:name=\"${androidCategory}\" />\n        <category android:name=\"androidx.car.app.category.FEATURE_CLUSTER\" />\n    </intent-filter>\n</service>"
+                ]
+            }
+        },
+        {
+            "type": "android.permissions",
+            "platforms": ["android"],
+            "permissions": ["androidx.car.app.ACCESS_SURFACE"],
+            "when": {"parameter": "androidCategory", "in": ["androidx.car.app.category.NAVIGATION", "androidx.car.app.category.POI", "androidx.car.app.category.WEATHER"]}
+        },
+        {
+            "type": "android.permissions",
+            "platforms": ["android"],
+            "permissions": ["androidx.car.app.NAVIGATION_TEMPLATES"],
+            "when": {"parameter": "androidCategory", "equals": "androidx.car.app.category.NAVIGATION"}
+        },
+        {
+            "type": "android.permissions",
+            "platforms": ["android"],
+            "permissions": ["androidx.car.app.MAP_TEMPLATES"],
+            "when": {"parameter": "androidCategory", "in": ["androidx.car.app.category.POI", "androidx.car.app.category.WEATHER"]}
         }
     ]
 }

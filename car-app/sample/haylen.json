@@ -27,7 +27,8 @@
             "parameters": {
                 "carPlayEntitlement": "com.apple.developer.carplay-maps",
                 "navigationScenes": true,
-                "androidCategory": "androidx.car.app.category.NAVIGATION"
+                "androidCategory": "androidx.car.app.category.NAVIGATION",
+                "androidCluster": true
             }
         }
     }
