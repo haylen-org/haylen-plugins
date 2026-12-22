@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch_companion_label">Companion</string>
+    <string name="watch_companion_summary">Summary</string>
+    <string name="watch_companion_empty">Open the app on the phone to fill this watch app.</string>
+    <string name="watch_companion_waiting">Waiting for the phone.</string>
+    <string name="watch_companion_queued">The phone gets this once it is in reach.</string>
+</resources>

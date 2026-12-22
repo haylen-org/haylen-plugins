@@ -1,0 +1,35 @@
+{
+    "contract": 200,
+    "id": "watch-companion",
+    "name": "Watch Companion",
+    "version": "1.0.0",
+    "description": "Brings a watch app to the app of the phone, a SwiftUI app of watchOS and a Compose app of Wear OS, which shows the screens that Lua describes, keeps them for when the phone is away, shows a summary in the complications and the tile, and sends the actions of the person back to Lua, waking the app of the phone without a window.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {
+        "lua": {},
+        "apple": {"platforms": ["ios"], "class": "WatchCompanionPlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.watchcompanion.WatchCompanionPlugin"}
+    },
+    "parameters": {
+        "appGroup": {
+            "type": "string",
+            "platforms": ["ios"],
+            "description": "The app group that the watch app and its complications share, such as \"group.com.example.run\", which the Apple Watch needs in the app groups of its signing profile. The watch app keeps the summary there for the complications."
+        }
+    },
+    "contributions": [
+        {"type": "apple.framework", "platforms": ["ios"], "name": "WatchConnectivity.framework"},
+        {
+            "type": "companionApp",
+            "platforms": ["ios"],
+            "name": "Watch",
+            "sources": "watch/app",
+            "widgets": "watch/widgets",
+            "minimumSystemVersion": "10.0",
+            "frameworks": ["WatchConnectivity.framework", "WidgetKit.framework"],
+            "infoPlist": {"WatchCompanionAppGroup": "${appGroup}"},
+            "entitlements": {"com.apple.security.application-groups": ["${appGroup}"]}
+        },
+        {"type": "companionApp", "platforms": ["android"], "name": "Watch", "module": "wear"}
+    ]
+}

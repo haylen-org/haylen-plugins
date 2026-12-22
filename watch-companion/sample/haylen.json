@@ -1,0 +1,32 @@
+{
+    "name": "Haylen Watch",
+    "identifier": "com.haylen.app.watch",
+    "version": "1.0.0",
+    "category": "utility",
+    "description": "The sample of the Watch Companion plugin, a run tracker whose watch app shows the pace, a toggle of the music, a lap button and the list of laps, whose complications and tile show the distance, and whose phone logs every action of the watch.",
+    "orientation": "any",
+    "window": {
+        "title": "Haylen Watch",
+        "width": 1280,
+        "height": 720,
+        "resizable": true
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "clearColor": "#FF101418",
+    "splash": {
+        "logo": "logo.png",
+        "background": "#FF101418"
+    },
+    "plugins": {
+        "watch-companion": {
+            "path": "..",
+            "parameters": {
+                "appGroup": "group.com.haylen.app.watch"
+            }
+        }
+    }
+}

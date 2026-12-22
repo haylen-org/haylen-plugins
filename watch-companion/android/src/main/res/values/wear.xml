@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The capability through which the Wear OS app of the plugin finds the phone that runs the app. -->
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>watch_companion_phone</item>
+    </string-array>
+</resources>

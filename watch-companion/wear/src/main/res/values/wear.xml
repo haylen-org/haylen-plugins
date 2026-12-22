@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The capability through which the app of the phone finds the watches that hold this app. -->
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>watch_companion_watch</item>
+    </string-array>
+</resources>

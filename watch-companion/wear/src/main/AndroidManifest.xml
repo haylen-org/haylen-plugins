@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-feature android:name="android.hardware.type.watch" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@drawable/watch_companion_icon"
+        android:label="@string/watch_companion_label">
+        <!-- The app needs the app of the phone, which sends it its screens. -->
+        <meta-data
+            android:name="com.google.android.wearable.standalone"
+            android:value="false" />
+
+        <activity
+            android:name="com.haylen.plugins.watchcompanion.wear.WatchCompanionActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.DeviceDefault">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- The listener of the Data Layer, which Google Play services binds to when the phone sends a new summary, so the tile and the complications draw it. The Data Layer requires it exported without a permission, since Google Play services binds to it and the service checks in code that its caller is Google Play services, as the page https://developer.android.com/training/wearables/data/events sets, so the lint finding "ExportedService" is ignored on this element alone. -->
+        <service
+            android:name="com.haylen.plugins.watchcompanion.wear.WatchCompanionListenerService"
+            android:exported="true"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data
+                    android:host="*"
+                    android:path="/watch-companion/summary"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name="com.haylen.plugins.watchcompanion.wear.WatchCompanionTileService"
+            android:exported="true"
+            android:label="@string/watch_companion_summary"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name="com.haylen.plugins.watchcompanion.wear.WatchCompanionComplicationService"
+            android:exported="true"
+            android:label="@string/watch_companion_summary"
+            android:permission="com.google.android.wearable.permission.BIND_COMPLICATION_PROVIDER">
+            <intent-filter>
+                <action android:name="android.support.wearable.complications.ACTION_COMPLICATION_UPDATE_REQUEST" />
+            </intent-filter>
+            <meta-data
+                android:name="android.support.wearable.complications.SUPPORTED_TYPES"
+                android:value="SHORT_TEXT,LONG_TEXT,RANGED_VALUE" />
+            <!-- The complications change only when the phone sends a new summary, which asks for their update. -->
+            <meta-data
+                android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
+                android:value="0" />
+        </service>
+    </application>
+</manifest>
