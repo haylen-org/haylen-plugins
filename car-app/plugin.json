@@ -48,15 +48,16 @@
             }
         },
         {"type": "apple.entitlements", "platforms": ["ios"], "values": {"${carPlayEntitlement}": true}},
+        {"type": "android.automotiveUses", "platforms": ["android"], "uses": ["template"], "when": {"parameter": "androidCategory"}},
         {
             "type": "android.manifest",
             "platforms": ["android"],
+            "when": {"parameter": "androidCategory"},
             "application": {
                 "children": [
-                    "<!-- The car app service of the category ${androidCategory}, which Android Auto and Android Automotive OS bind to. The Car App Library requires it exported without a permission, since the car host binds to it, and the service checks its caller with the host validator of the library in code, as the page https://developer.android.com/training/cars/apps/library/set-up-project sets, so the lint finding \"ExportedService\" is ignored on this element alone. -->\n<service android:name=\"com.haylen.plugins.carapp.CarAppService\" android:exported=\"true\" tools:ignore=\"ExportedService\">\n    <intent-filter>\n        <action android:name=\"androidx.car.app.CarAppService\" />\n        <category android:name=\"${androidCategory}\" />\n    </intent-filter>\n</service>",
-                    "<!-- The oldest Car App API level that the car app of the category ${androidCategory} runs with. -->\n<meta-data android:name=\"androidx.car.app.minCarApiLevel\" android:value=\"${minCarApiLevel}\" />",
-                    "<!-- Tells Android Auto that the car app of the category ${androidCategory} shows its car display through the templates of the Car App Library. -->\n<meta-data android:name=\"com.google.android.gms.car.application\" android:resource=\"@xml/car_app_automotive_desc\" />",
-                    "<!-- The activity of the Car App Library that shows the templates of the car app of the category ${androidCategory} on Android Automotive OS, without a launcher entry, since the same package runs on phones. -->\n<activity android:name=\"androidx.car.app.activity.CarAppActivity\" android:exported=\"true\" android:launchMode=\"singleTask\" android:theme=\"@android:style/Theme.DeviceDefault.NoActionBar\">\n    <meta-data android:name=\"distractionOptimized\" android:value=\"true\" />\n</activity>"
+                    "<!-- The car app service that Android Auto and Android Automotive OS bind to. The Car App Library requires it exported without a permission, since the car host binds to it, and the service checks its caller with the host validator of the library in code, as the page https://developer.android.com/training/cars/apps/library/set-up-project sets, so the lint finding \"ExportedService\" is ignored on this element alone. -->\n<service android:name=\"com.haylen.plugins.carapp.CarAppService\" android:exported=\"true\" tools:ignore=\"ExportedService\">\n    <intent-filter>\n        <action android:name=\"androidx.car.app.CarAppService\" />\n        <category android:name=\"${androidCategory}\" />\n    </intent-filter>\n</service>",
+                    "<!-- The oldest Car App API level that the car app runs with. -->\n<meta-data android:name=\"androidx.car.app.minCarApiLevel\" android:value=\"${minCarApiLevel}\" />",
+                    "<!-- The activity of the Car App Library that shows the templates of the car app on Android Automotive OS, without a launcher entry, since the same package runs on phones. -->\n<activity android:name=\"androidx.car.app.activity.CarAppActivity\" android:exported=\"true\" android:launchMode=\"singleTask\" android:theme=\"@android:style/Theme.DeviceDefault.NoActionBar\">\n    <meta-data android:name=\"distractionOptimized\" android:value=\"true\" />\n</activity>"
                 ]
             }
         }

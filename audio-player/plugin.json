@@ -35,6 +35,7 @@
     "contributions": [
         {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "AVFoundation.framework"},
         {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "MediaPlayer.framework"},
-        {"type": "apple.infoPlist", "platforms": ["ios", "tvos", "visionos"], "values": {"UIBackgroundModes": ["audio"]}}
+        {"type": "apple.infoPlist", "platforms": ["ios", "tvos", "visionos"], "values": {"UIBackgroundModes": ["audio"]}},
+        {"type": "android.automotiveUses", "platforms": ["android"], "uses": ["media"]}
     ]
 }

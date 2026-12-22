@@ -20,10 +20,5 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
-
-        <!-- Declares the app as a media app of Android Auto (https://developer.android.com/training/cars/media#manifest-car-app). -->
-        <meta-data
-            android:name="com.google.android.gms.car.application"
-            android:resource="@xml/automotive_app_desc" />
     </application>
 </manifest>
