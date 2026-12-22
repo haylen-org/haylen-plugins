@@ -1,0 +1,19 @@
+{
+    "contract": 200,
+    "id": "webview",
+    "name": "Web View",
+    "version": "1.0.0",
+    "description": "Shows web pages inside the app, from an address or from HTML files of the package, in a node of a GUI or in a rectangle of the screen, with the events of loading, a list of the addresses that the page may open, scripts that the app runs in the page and messages between the JavaScript of the page and the Lua of the app.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {
+        "lua": {},
+        "apple": {"platforms": ["ios", "catalyst", "visionos", "macos"], "class": "WebViewPlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.webview.WebViewPlugin"},
+        "web": {"module": "web/webview.js"},
+        "engine": {"platforms": ["windows", "linux"], "cmake": "engine", "entry": "haylen_plugin_webview"}
+    },
+    "contributions": [
+        {"type": "apple.framework", "platforms": ["ios", "catalyst", "visionos", "macos"], "name": "WebKit.framework"},
+        {"type": "web.serviceWorker", "platforms": ["web"], "file": "web/webview-worker.js"}
+    ]
+}

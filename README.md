@@ -53,6 +53,7 @@ The README of each plugin documents its installation, its parameters, its setup 
 | [`share`](share) | The share sheet of the system for a text, a url and files. | iOS, Mac Catalyst, visionOS, macOS, Android, Web, Windows |
 | [`sofa`](sofa) | The responses of the ears of a head from SOFA files, as the asset type `sofa.hrtfSet`, for the binaural voices of the mixer. | iOS, Mac Catalyst, tvOS, visionOS, macOS, Android, Web, Windows, Linux |
 | [`watch-companion`](watch-companion) | A watch app on the Apple Watch and Wear OS with the screens that the app describes as Lua tables, the complications and the tile of its summary, and the actions of the watch, which wake the app of the phone. | iOS, Android |
+| [`webview`](webview) | A web page inside the app with the web view of each system, from the web or from the package, in a node of a GUI or over the screen, with the sites that it opens, its loading, scripts of the app and JSON messages between the page and Lua both ways. | iOS, Mac Catalyst, visionOS, macOS, Android, Web, Windows, Linux |
 
 The table lists the platforms where each plugin has a native part. On every other platform none of the `parts` of its `plugin.json` applies: the Lua API runs without a native part, its calls fail with a typed code, and the README of the plugin says why the plugin does not serve that platform.
 

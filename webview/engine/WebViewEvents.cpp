@@ -1,0 +1,44 @@
+#include "WebViewEvents.hpp"
+
+#include <string>
+
+#include "haylen/contract/c/HaylenPlatform.h"
+
+namespace webview {
+
+WebViewEvents::WebViewEvents(HaylenCallback value) : callback(value) {}
+
+WebViewEvents::~WebViewEvents() {
+    if (callback.release != nullptr) {
+        callback.release(callback.user);
+    }
+}
+
+void WebViewEvents::send(std::string_view name, const nlohmann::json& data) const {
+    const std::string text = data.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+    report(HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_PLUGIN, name, text, {});
+}
+
+void WebViewEvents::ready() const {
+    report(HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_READY, {}, {}, {});
+}
+
+void WebViewEvents::fail(std::string_view message) const {
+    report(HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FAILED, {}, {}, message);
+}
+
+void WebViewEvents::focusLeft(bool forward) const {
+    report(forward ? HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FOCUS_NEXT : HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FOCUS_PREVIOUS, {}, {}, {});
+}
+
+void WebViewEvents::report(std::uint32_t kind, std::string_view name, std::string_view data, std::string_view text) const {
+    HaylenPlatformNativeViewsEvent event{};
+    event.header.type = HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_TYPE;
+    event.kind = kind;
+    event.name = {name.data(), name.size()};
+    event.data = {data.data(), data.size()};
+    event.text = {text.data(), text.size()};
+    callback.invoke(callback.user, &event.header);
+}
+
+} // namespace webview

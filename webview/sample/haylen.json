@@ -1,0 +1,38 @@
+{
+    "name": "Haylen Web",
+    "identifier": "com.haylen.app.web",
+    "version": "1.0.0",
+    "category": "utility",
+    "description": "The sample of the Web View plugin, which shows a page of the package that talks with the app both ways and a page of the web whose links outside the allowed addresses open in the browser.",
+    "orientation": "any",
+    "window": {
+        "title": "Haylen Web",
+        "width": 1280,
+        "height": 720,
+        "resizable": true
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "clearColor": "#FF101418",
+    "splash": {
+        "logo": "logo.png",
+        "background": "#FF101418"
+    },
+    "plugins": {
+        "webview": {
+            "path": ".."
+        }
+    },
+    "platforms": {
+        "web": {
+            "policy": {
+                "contentSecurityPolicy": {
+                    "frame-src": ["https://example.com"]
+                }
+            }
+        }
+    }
+}
