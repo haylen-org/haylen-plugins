@@ -35,5 +35,5 @@ This file is binding for every change. It describes the repository as it is and 
 
 ## Publishing
 
-- The repository keeps exactly one commit on `main`, which every change amends and force-pushes, with no tag and no release. Apps that want to stay on one version name that commit in the `ref` of their entry.
+- Every change is a commit pushed to `main`, whose message may be the same generic sentence each time, such as `feature: add haylen plugins`, with no tag and no release. Apps that want to stay on one version name that commit in the `ref` of their entry.
 - Before every commit, review what is staged and make sure nothing private or generated goes in: build outputs, caches of Gradle and Kotlin, keys and keystores, and files of Finder and the editors.
