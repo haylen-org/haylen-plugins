@@ -6,7 +6,13 @@
 
 namespace eos {
 
-bool EosSystem::startsWithProcess() {
+// The Android part of the plugin names the cache of the SDK in the environment last, once it handed the SDK the first activity of the app.
+bool EosSystem::isReady(std::string& failure) {
+    if (!EosModule::getEnvironment("HAYLEN_EOS_CACHE_DIRECTORY").empty()) {
+        return true;
+    }
+
+    failure = "The Android part of the plugin \"eos\" did not hand Epic Online Services an activity of the app yet, since no activity of the app was created or the library of Epic Online Services did not load. The log of the app says why.";
     return false;
 }
 

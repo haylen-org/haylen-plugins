@@ -46,17 +46,20 @@ class EosClient final {
     EosClient(const EosClient&) = delete;
     EosClient& operator=(const EosClient&) = delete;
 
-    // Starts the SDK and its platform, and answers false with the reason in `failure` when the app runs without them.
-    [[nodiscard]] bool start(std::string& failure, EOS_LogMessageFunc logger, Writer warning);
+    // Starts the SDK and its platform with the settings of the product, and answers false with the reason in `failure` when the app runs without them.
+    [[nodiscard]] bool start(const EosSettings& value, std::string& failure, EOS_LogMessageFunc logger, Writer warning);
+
+    // Keeps the reason that the app runs without the SDK, such as a parameter of the plugin without a value, which every call answers, and makes it final.
+    void refuse(std::string failure);
     void shutdown();
 
     [[nodiscard]] bool isRunning() const {
         return platform != nullptr;
     }
 
-    // Answers whether a start read the settings of the product, after which its outcome is final and no later start runs.
-    [[nodiscard]] bool hasSettings() const {
-        return settingsRead;
+    // Answers whether a start found the platform ready for the SDK or the settings were refused, after which its outcome is final and no later start runs.
+    [[nodiscard]] bool hasStarted() const {
+        return started;
     }
 
     [[nodiscard]] const std::string& getReason() const {
@@ -151,7 +154,7 @@ class EosClient final {
     Writer writer;
     std::string reason;
     EOS_HPlatform platform = nullptr;
-    bool settingsRead = false;
+    bool started = false;
     Interfaces interfaces;
     User user;
     std::uint64_t nextGroup = 1;

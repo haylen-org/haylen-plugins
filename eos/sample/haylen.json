@@ -24,8 +24,7 @@
                 "productId": "your-product-id",
                 "sandboxId": "your-sandbox-id",
                 "deploymentId": "your-deployment-id",
-                "clientId": "your-client-id",
-                "clientSecret": "your-client-secret"
+                "clientId": "your-client-id"
             }
         }
     }

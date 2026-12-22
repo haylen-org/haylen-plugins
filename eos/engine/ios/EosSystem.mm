@@ -8,7 +8,7 @@
 
 namespace eos {
 
-bool EosSystem::startsWithProcess() {
+bool EosSystem::isReady(std::string&) {
     return true;
 }
 

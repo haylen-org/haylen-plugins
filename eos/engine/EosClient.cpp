@@ -2,22 +2,20 @@
 
 #include <array>
 #include <filesystem>
-#include <optional>
 #include <system_error>
 #include <utility>
 
 namespace eos {
 
-bool EosClient::start(std::string& failure, EOS_LogMessageFunc logger, Writer warning) {
+bool EosClient::start(const EosSettings& value, std::string& failure, EOS_LogMessageFunc logger, Writer warning) {
     writer = std::move(warning);
-    std::optional<EosSettings> read = EosSettings::read(failure);
-    if (!read) {
+    if (!EosSystem::isReady(failure)) {
         reason = failure;
         return false;
     }
 
-    settings = std::move(*read);
-    settingsRead = true;
+    started = true;
+    settings = value;
     module = EosModule::load(failure);
     if (module == nullptr) {
         reason = failure;
@@ -79,6 +77,11 @@ bool EosClient::start(std::string& failure, EOS_LogMessageFunc logger, Writer wa
         api.platformSetNetworkStatus(platform, EOS_ENetworkStatus::EOS_NS_Online);
     }
     return true;
+}
+
+void EosClient::refuse(std::string failure) {
+    reason = std::move(failure);
+    started = true;
 }
 
 // The SDK cancels every call that still waits as its platform is released, and it never starts again in the same process.

@@ -6,8 +6,7 @@
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-// The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
-extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_eos(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
+extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_eos_process(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
     static_cast<void>(kernel);
     return eos::EosEngine::define(definition);
 }
@@ -20,6 +19,7 @@ HaylenResult EosEngine::define(HaylenPluginDefinition* definition) {
     instance.requirements = {{
         {.service = Contract::text(HAYLEN_CORE_LIFETIMES_SERVICE), .flags = 0, .resolved = &instance.lifetimes},
         {.service = Contract::text(HAYLEN_CORE_LOG_SERVICE), .flags = 0, .resolved = &instance.logs},
+        {.service = Contract::text(HAYLEN_CORE_PLUGIN_PARAMETERS_SERVICE), .flags = 0, .resolved = &instance.parameters},
         {.service = Contract::text(HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE), .flags = 0, .resolved = &instance.services.replies},
     }};
 
@@ -42,9 +42,22 @@ HaylenResult EosEngine::define(HaylenPluginDefinition* definition) {
 HaylenResult EosEngine::startProcess(void* self, const HaylenKernel*, HaylenError* error) {
     auto* part = static_cast<EosEngine*>(self);
     return Contract::guard(error, [&]() -> HaylenResult {
-        if (EosSystem::startsWithProcess()) {
-            part->startClient();
+        HaylenVariant values{};
+        const auto* table = static_cast<const HaylenCorePluginParametersTable*>(part->parameters.table);
+        const HaylenResult read = table->get(part->parameters.self, Contract::text(kId), &values, error);
+        if (read != HAYLEN_RESULT_OK) {
+            return read;
         }
+
+        std::string failure;
+        part->settings = EosSettings::read(values, failure);
+        if (!part->settings) {
+            part->client.refuse(failure);
+            part->log(HAYLEN_CORE_LOG_LEVEL_WARNING, failure);
+            return HAYLEN_RESULT_OK;
+        }
+
+        part->startClient();
         return HAYLEN_RESULT_OK;
     });
 }
@@ -56,7 +69,7 @@ void EosEngine::stopProcess(void* self) {
 HaylenResult EosEngine::start(void* self, const HaylenKernel* kernel, HaylenError* error) {
     auto* part = static_cast<EosEngine*>(self);
     return Contract::guard(error, [&]() -> HaylenResult {
-        if (!part->client.hasSettings()) {
+        if (!part->client.hasStarted()) {
             part->startClient();
         }
         part->session = std::make_unique<EosSession>(part->client, EosBridge(part->services));
@@ -68,11 +81,11 @@ void EosEngine::stop(void* self) {
     static_cast<EosEngine*>(self)->session.reset();
 }
 
-// An app that runs without the SDK, such as a build for a store that needs none of it, keeps running, and the Lua API answers why the service is not there. A start that found no settings, such as one on Android before an activity of the app was created, runs again with the next engine.
+// An app that runs without the SDK, such as a build for a store that needs none of it, keeps running, and the Lua API answers why the service is not there. A start that found the platform not ready, such as one on Android before an activity of the app was created, logs nothing and runs again with the next engine.
 void EosEngine::startClient() {
     std::string reason;
     const auto warn = [this](std::string_view message) { log(HAYLEN_CORE_LOG_LEVEL_WARNING, message); };
-    if (!client.start(reason, &EosEngine::writeLog, warn)) {
+    if (!client.start(*settings, reason, &EosEngine::writeLog, warn) && client.hasStarted()) {
         log(HAYLEN_CORE_LOG_LEVEL_WARNING, reason);
     }
 }

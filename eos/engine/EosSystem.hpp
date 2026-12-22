@@ -8,8 +8,8 @@ namespace eos {
 // What the platform hands the SDK besides the settings of the product: the options of the system that the start of the SDK and the sign-in through the account portal take, the folder of its cache and whether the app tells the SDK when it goes to the background and loses the network, which the SDK asks of the apps of phones and tablets.
 class EosSystem final {
   public:
-    // Answers whether the SDK starts as the process starts, before the window of the app opens. On Android it starts with the first engine instead, since the Android part hands the SDK the first activity of the app before the SDK may start.
-    [[nodiscard]] static bool startsWithProcess();
+    // Answers whether the SDK may start now, or answers false with the reason in `failure`. The desktops and iOS start it as the process starts, before the window of the app opens, and Android once the Android part handed the SDK the first activity of the app.
+    [[nodiscard]] static bool isReady(std::string& failure);
 
     // Prepares the options of the platform once, before the SDK starts.
     void prepare();

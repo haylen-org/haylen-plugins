@@ -7,14 +7,13 @@ import sys
 
 
 class Extension:
-    """The tool extensions of the plugin of Epic Online Services: the build step `eosFiles` of Windows and Linux, which puts the library of the SDK next to the executable of the app and writes the settings of the product that the engine part reads as the app starts, and the preparation step `eosLoginScheme` of Android, which gives the Android project the scheme of the links that bring the sign-in through the account portal back to the app."""
+    """The tool extensions of the plugin of Epic Online Services: the build step `eosFiles` of Windows and Linux, which puts the library of the SDK next to the executable of the app, and the preparation step `eosLoginScheme` of Android, which gives the Android project the scheme of the links that bring the sign-in through the account portal back to the app."""
 
     LIBRARIES = (
         ("windows", "EOSSDK-Win64-Shipping.dll"),
         ("linux-arm64", "libEOSSDK-LinuxArm64-Shipping.so"),
         ("linux", "libEOSSDK-Linux-Shipping.so"),
     )
-    SETTINGS = ("productName", "productId", "sandboxId", "deploymentId", "clientId", "clientSecret")
     DOWNLOAD = "https://dev.epicgames.com/portal"
     # The Android library of the SDK declares the activity that receives the end of the sign-in through the account portal, whose link scheme is this string resource of the app.
     LOGIN_SCHEME = """<?xml version="1.0" encoding="utf-8"?>
@@ -47,14 +46,8 @@ class Extension:
             raise ValueError(
                 f'The plugin of Epic Online Services needs the SDK of Epic Online Services. Download it from the Developer Portal of Epic at {Extension.DOWNLOAD}, unpack it and set the environment variable "EOS_SDK_DIR" to its folder "SDK".'
             )
-        parameters = start["parameters"]
-        settings = {key: parameters.get(key, "") for key in Extension.SETTINGS}
-        for key, value in settings.items():
-            if not value:
-                raise ValueError(f'The parameter "{key}" of the plugin "eos" is empty. Give it the value that the Developer Portal of Epic shows in "haylen.json".')
         shutil.copy2(source, product / name)
-        (product / "haylen-eos.json").write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
-        Extension.write({"message": "log", "level": "info", "text": f"Placed the library {name} of Epic Online Services and the settings of the product next to the app."})
+        Extension.write({"message": "log", "level": "info", "text": f"Placed the library {name} of Epic Online Services next to the app."})
 
     @staticmethod
     def write_login_scheme(start: dict) -> None:

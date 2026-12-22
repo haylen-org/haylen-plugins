@@ -1,5 +1,5 @@
 {
-    "contract": 200,
+    "contract": 236,
     "id": "eos",
     "name": "Epic Online Services",
     "version": "1.0.0",
@@ -8,41 +8,19 @@
     "parts": {
         "lua": {},
         "android": {"module": "android", "class": "com.haylen.plugins.eos.EosPlugin"},
-        "engine": {"platforms": ["ios", "macos", "android", "windows", "linux"], "cmake": "engine", "entry": "haylen_plugin_eos", "scope": "process"}
+        "engine": {"platforms": ["ios", "macos", "android", "windows", "linux"], "cmake": "engine", "processEntry": "haylen_plugin_eos_process"}
     },
     "parameters": {
-        "productName": {"type": "string", "required": true, "description": "The name of the app that Epic Online Services shows in its logs and reports, such as \"Haylen Arena\"."},
-        "productId": {"type": "string", "required": true, "description": "The product ID of the app, which the Developer Portal of Epic shows under the product settings."},
-        "sandboxId": {"type": "string", "required": true, "description": "The ID of the sandbox that the build runs in, such as the Dev sandbox while the app is made and the Live sandbox once it ships."},
-        "deploymentId": {"type": "string", "required": true, "description": "The ID of the deployment of the sandbox that the build runs in."},
-        "clientId": {"type": "string", "required": true, "description": "The ID of a client of the product whose policy is for game clients, which every copy of the app carries."},
-        "clientSecret": {"type": "string", "required": true, "description": "The secret of that client, which every copy of the app carries too, so it never belongs to a client of a trusted server."}
+        "productName": {"type": "string", "platforms": ["ios", "macos", "android", "windows", "linux"], "required": true, "description": "The name of the app that Epic Online Services shows in its logs and reports, such as \"Haylen Arena\"."},
+        "productId": {"type": "string", "platforms": ["ios", "macos", "android", "windows", "linux"], "required": true, "description": "The product ID of the app, which the Developer Portal of Epic shows under the product settings."},
+        "sandboxId": {"type": "string", "platforms": ["ios", "macos", "android", "windows", "linux"], "required": true, "description": "The ID of the sandbox that the build runs in, such as the Dev sandbox while the app is made and the Live sandbox once it ships."},
+        "deploymentId": {"type": "string", "platforms": ["ios", "macos", "android", "windows", "linux"], "required": true, "description": "The ID of the deployment of the sandbox that the build runs in."},
+        "clientId": {"type": "string", "platforms": ["ios", "macos", "android", "windows", "linux"], "required": true, "description": "The ID of a client of the product whose policy is for game clients, which every copy of the app carries."},
+        "clientSecret": {"type": "string", "platforms": ["ios", "macos", "android", "windows", "linux"], "required": true, "secret": true, "environment": "EOS_CLIENT_SECRET", "engine": true, "description": "The secret of that client, from the environment variable EOS_CLIENT_SECRET of the build, which the program of every copy of the app carries too, so it never belongs to a client of a trusted server."}
     },
     "contributions": [
-        {
-            "type": "developmentEnvironment",
-            "platforms": ["macos", "windows", "linux"],
-            "HAYLEN_EOS_PRODUCT_NAME": "${productName}",
-            "HAYLEN_EOS_PRODUCT_ID": "${productId}",
-            "HAYLEN_EOS_SANDBOX_ID": "${sandboxId}",
-            "HAYLEN_EOS_DEPLOYMENT_ID": "${deploymentId}",
-            "HAYLEN_EOS_CLIENT_ID": "${clientId}",
-            "HAYLEN_EOS_CLIENT_SECRET": "${clientSecret}"
-        },
         {"type": "toolExtension", "platforms": ["windows", "linux"], "name": "eosFiles", "kinds": ["buildStep"], "python": {"module": "eos_tools.extension"}},
         {"type": "toolExtension", "platforms": ["android"], "name": "eosLoginScheme", "kinds": ["preparationStep"], "python": {"module": "eos_tools.extension"}},
-        {
-            "type": "apple.infoPlist",
-            "platforms": ["ios", "macos"],
-            "values": {
-                "HaylenEosProductName": "${productName}",
-                "HaylenEosProductId": "${productId}",
-                "HaylenEosSandboxId": "${sandboxId}",
-                "HaylenEosDeploymentId": "${deploymentId}",
-                "HaylenEosClientId": "${clientId}",
-                "HaylenEosClientSecret": "${clientSecret}"
-            }
-        },
         {
             "type": "apple.buildScript",
             "platforms": ["macos"],

@@ -1,32 +1,44 @@
 #include "EosSettings.hpp"
 
-#include "EosModule.hpp"
+#include <array>
+#include <string_view>
+#include <utility>
+
+#include "Contract.hpp"
 
 namespace eos {
 
-// The variables of the environment come first, since a Debug run names the settings there while the app it runs may carry older ones.
-std::optional<EosSettings> EosSettings::read(std::string& failure) {
-    std::optional<EosSettings> settings;
-    if (!EosModule::getEnvironment("HAYLEN_EOS_PRODUCT_ID").empty()) {
-        settings = EosSettings{
-            .productName = EosModule::getEnvironment("HAYLEN_EOS_PRODUCT_NAME"),
-            .productId = EosModule::getEnvironment("HAYLEN_EOS_PRODUCT_ID"),
-            .sandboxId = EosModule::getEnvironment("HAYLEN_EOS_SANDBOX_ID"),
-            .deploymentId = EosModule::getEnvironment("HAYLEN_EOS_DEPLOYMENT_ID"),
-            .clientId = EosModule::getEnvironment("HAYLEN_EOS_CLIENT_ID"),
-            .clientSecret = EosModule::getEnvironment("HAYLEN_EOS_CLIENT_SECRET"),
-        };
-    } else {
-        settings = readStored(failure);
+// The tooling hands every parameter that applies to the platform, so a setting without a value is an empty text of `haylen.json` or a secret whose variable the build lacked.
+std::optional<EosSettings> EosSettings::read(const HaylenVariant& parameters, std::string& failure) {
+    EosSettings settings;
+    const std::array<std::pair<std::string_view, std::string*>, 6> fields{{
+        {"productName", &settings.productName},
+        {"productId", &settings.productId},
+        {"sandboxId", &settings.sandboxId},
+        {"deploymentId", &settings.deploymentId},
+        {"clientId", &settings.clientId},
+        {"clientSecret", &settings.clientSecret},
+    }};
+    if (parameters.kind == HAYLEN_VARIANT_MAP) {
+        const HaylenVariantMap& map = parameters.value.map;
+        for (std::size_t index = 0; index < map.count; ++index) {
+            const HaylenVariant& value = map.values[index];
+            const std::string_view key = Contract::view(map.keys[index]);
+            for (const auto& [name, field] : fields) {
+                if (key == name && value.kind == HAYLEN_VARIANT_STRING) {
+                    field->assign(Contract::view(value.value.string));
+                }
+            }
+        }
     }
 
-    if (!settings) {
+    const std::optional<std::string> missing = settings.findMissing();
+    if (missing == "clientSecret") {
+        failure = "The secret parameter \"clientSecret\" of the plugin \"eos\" has no value. Set the environment variable \"EOS_CLIENT_SECRET\" to the secret of the client that the Developer Portal of Epic shows, then build the app again.";
         return std::nullopt;
     }
-
-    const std::optional<std::string> missing = settings->findMissing();
     if (missing) {
-        failure = "The parameter \"" + *missing + "\" of the plugin \"eos\" is empty. Give it the value that the Developer Portal of Epic shows in \"haylen.json\".";
+        failure = "The parameter \"" + *missing + "\" of the plugin \"eos\" has no value. Give it the value that the Developer Portal of Epic shows in \"haylen.json\".";
         return std::nullopt;
     }
 

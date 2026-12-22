@@ -30,13 +30,14 @@ The command lists the plugin in the `plugins` section of the `haylen.json` of th
                 "productId": "8e0a1b...",
                 "sandboxId": "p-4fd2...",
                 "deploymentId": "a6b0c3...",
-                "clientId": "xyza7891...",
-                "clientSecret": "Fr0mTh3P0rtal..."
+                "clientId": "xyza7891..."
             }
         }
     }
 }
 ```
+
+The parameters apply to Windows, macOS, Linux, iOS and Android, where the engine part runs, so a build for the web, tvOS or visionOS needs none of them.
 
 | Parameter | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -45,15 +46,22 @@ The command lists the plugin in the `plugins` section of the `haylen.json` of th
 | `sandboxId` | string | Required | The id of the sandbox that the build runs in, such as the sandbox of development or the live one. |
 | `deploymentId` | string | Required | The id of the deployment of that sandbox. |
 | `clientId` | string | Required | The id of the client of the product that the app signs in as. |
-| `clientSecret` | string | Required | The secret of that client. |
+| `clientSecret` | secret string | Required | The secret of that client, from the environment variable `EOS_CLIENT_SECRET` of the build. |
 
-The client of a game ships inside the game, so its id and secret are no secret of the developer: Epic gives them to every player, and the policy of the client in the Developer Portal decides what they allow. Give the app a client with the policy `GameClient`, never one of a trusted server.
+The secret of the client is a secret parameter, so `haylen.json` never holds it and it never reaches the repository of the app: set the environment variable `EOS_CLIENT_SECRET` on the machine that builds the app, the machine of each developer and the machines of continuous integration alike, and a build without it stops with a sentence that names the variable.
+
+```sh
+export EOS_CLIENT_SECRET=Fr0mTh3P0rtal...
+haylen app run my-app --target macos
+```
+
+The client of a game ships inside the game, so the build compiles its id and secret into the program of the app, and they never reach the package of the app, its Lua or `haylen project inspect`. They are no secret from the players: whoever holds the app can read them, and the policy of the client in the Developer Portal decides what they allow. Give the app a client with the policy `GameClient`, never one of a trusted server.
 
 ## Setup
 
 - **The SDK of Epic Online Services.** Epic hands the SDK only to the developers that sign in to its Developer Portal, so no repository holds it. Download the SDK of each platform from [the Developer Portal of Epic](https://dev.epicgames.com/portal), unpack it and set the environment variable `EOS_SDK_DIR` to its folder `SDK`, which holds `Include` and `Bin`. Every build of the app reads the SDK from that variable, the machine of each developer and the machines of continuous integration alike, and a build without it stops with a sentence that names the variable and the Developer Portal. The path never goes into `haylen.json`, since it belongs to the machine.
 - **The library of the SDK.** The engine part compiles against the headers of the SDK and loads the library of the SDK when the app starts. On Windows and Linux the build step `eosFiles` of the plugin copies the library next to the executable of every build, on macOS and iOS a build phase of the Xcode project copies it into the folder `Frameworks` of the app and signs it with the identity of the app, and on Android the module of the plugin brings the Android library of the SDK. The desktop player takes the library next to the engine part that it loads. An app whose folder lacks the library still runs, and `eos.statusAsync` answers why the service is not there.
-- **The settings of the product.** The engine part starts the SDK before any Lua runs, as the process starts on the desktops and iOS and with the first engine on Android, so the parameters reach it where it reads them: in a Debug run of a desktop as variables of the environment that `haylen app run` hands the app, next to the executable in `haylen-eos.json` on Windows and Linux, in the `Info.plist` of the app on macOS and iOS, and from the Android module once the first activity of the app is created on Android. The engine does not hand the engine part of a plugin of the process its parameters yet, which is why the settings take these paths. Once it does, the engine part reads the parameters directly on every platform and these paths go away.
+- **The settings of the product.** The engine part reads the parameters through the service `haylen.core.PluginParameters` of the engine as the process starts, before any package opens, on every platform, and hands them to `EOS_Initialize` and `EOS_Platform_Create` of the SDK, as the SDK takes them. It starts the SDK then on the desktops and iOS, and with the first engine after the Android module handed the SDK the first activity of the app on Android. A parameter without a value, such as an empty text in `haylen.json`, leaves the app without the service, and the log and `eos.statusAsync` name the parameter and where its value comes from.
 - **The sign-in on Android.** The Android library of the SDK declares the activity that receives the end of the sign-in through the account portal, whose link scheme is `eos.` followed by the client ID in lowercase letters. The preparation step `eosLoginScheme` of the plugin writes that scheme into the Android project from the parameter `clientId` in every preparation, so each app with its own client opens its own sign-in. The SDK of Epic for Android calls Java APIs that older Android versions lack, so the plugin turns on the desugaring of the core library of Java in the app module through the contribution `android.coreLibraryDesugaring`.
 - **The overlay.** The engine part starts the SDK before the window of the app opens, so the overlay hooks the graphics of the app. The overlay of Epic draws into the frames that the app presents, so while it shows, the plugin asks for every frame, also in an app whose `window.redraw` is `onChange`.
 - **Phones and tablets.** The plugin tells the SDK when the app goes to the background and comes back, and when the network comes and goes, as the SDK asks of the apps of phones and tablets.
@@ -162,7 +170,7 @@ end, {owner = scene})
 
 | Code | When |
 | --- | --- |
-| `unsupported` | The SDK did not start, with the reason in the message: the library of the SDK is not with the app, a parameter of the plugin is empty or names no product of Epic, or on Android no activity of the app was created yet. |
+| `unsupported` | The SDK did not start, with the reason in the message: the library of the SDK is not with the app, a parameter of the plugin has no value or names no product of Epic, or on Android no activity of the app was created yet. |
 | `denied` | The call needs a user that signed in, an Epic account or the owner of the lobby. |
 | `invalid` | A value of the call is of the wrong kind, a method or a token type of the sign-in is unknown, or an option that the sign-in needs is missing. |
 | `failed` | The service did not do what the call asked, with the result of the SDK in the message, such as an achievement that the Developer Portal does not define or a service that is offline. |
@@ -193,6 +201,14 @@ end, {owner = scene})
 | `eos.leaderboard` | `{id}` | As the Lua function. |
 
 The engine part sends the events of the table above as `eos.<event>`.
+
+## Tests
+
+The CMake project of `tests/` holds the tests of the engine part, which run it through its process entry `haylen_plugin_eos_process` with the fakes of the services of the plugin contract from the test kit `haylen::test` of the SDK, so they need no product of Epic. They check that an app whose parameters lack a setting runs without the service and that the log names the parameter, and the environment variable for the secret of the client. The command `plugin test` builds them against the desktop SDK of this machine and the SDK of Epic Online Services of `EOS_SDK_DIR` and runs them:
+
+```sh
+haylen plugin test path/to/eos
+```
 
 ## License
 

@@ -14,9 +14,6 @@ class EosModule final {
     // Loads the library and answers nothing when no folder holds it, with the reason in `failure`.
     [[nodiscard]] static std::unique_ptr<EosModule> load(std::string& failure);
 
-    // The folders where the library and the settings of a built app lie, the folder of the binary that holds the engine part first.
-    [[nodiscard]] static std::vector<std::filesystem::path> getFolders();
-
     // Reads a variable of the environment of the process, or answers an empty text without it.
     [[nodiscard]] static std::string getEnvironment(const std::string& name);
 
@@ -29,6 +26,8 @@ class EosModule final {
   private:
     explicit EosModule(void* value) : handle(value) {}
 
+    // The folders where the library lies, the folder of the binary that holds the engine part first.
+    [[nodiscard]] static std::vector<std::filesystem::path> getFolders();
     [[nodiscard]] static std::filesystem::path getBinaryFolder();
     [[nodiscard]] static void* open(const std::filesystem::path& path);
 
