@@ -57,6 +57,7 @@
             "script": "if [ -z \"$EOS_SDK_DIR\" ] || [ ! -d \"$EOS_SDK_DIR/Bin/IOS/EOSSDK.framework\" ]; then echo \"error: The plugin eos needs the SDK of Epic Online Services. Download the iOS SDK from https://dev.epicgames.com/portal, unpack it and set the environment variable EOS_SDK_DIR to its folder SDK.\"; exit 1; fi\nmkdir -p \"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH\"\nrm -rf \"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/EOSSDK.framework\"\ncp -R \"$EOS_SDK_DIR/Bin/IOS/EOSSDK.framework\" \"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/EOSSDK.framework\"\ncodesign --force --timestamp=none --sign \"${EXPANDED_CODE_SIGN_IDENTITY:--}\" \"$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/EOSSDK.framework\"\n",
             "basedOnDependencyAnalysis": false
         },
-        {"type": "apple.framework", "platforms": ["ios"], "name": "AuthenticationServices.framework"}
+        {"type": "apple.framework", "platforms": ["ios"], "name": "AuthenticationServices.framework"},
+        {"type": "android.coreLibraryDesugaring", "platforms": ["android"]}
     ]
 }
