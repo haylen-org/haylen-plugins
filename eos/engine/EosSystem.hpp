@@ -8,6 +8,9 @@ namespace eos {
 // What the platform hands the SDK besides the settings of the product: the options of the system that the start of the SDK and the sign-in through the account portal take, the folder of its cache and whether the app tells the SDK when it goes to the background and loses the network, which the SDK asks of the apps of phones and tablets.
 class EosSystem final {
   public:
+    // Answers whether the SDK starts as the process starts, before the window of the app opens. On Android it starts with the first engine instead, since the Android part hands the SDK the first activity of the app before the SDK may start.
+    [[nodiscard]] static bool startsWithProcess();
+
     // Prepares the options of the platform once, before the SDK starts.
     void prepare();
 
@@ -27,11 +30,6 @@ class EosSystem final {
         return mobile;
     }
 
-    // Answers whether the sign-in of an Epic account through a web page of the system works, which on Android needs a scheme of the app that the plugin does not register yet.
-    [[nodiscard]] bool hasAccountPortal() const {
-        return portal;
-    }
-
   private:
     std::string cacheDirectory;
     std::string internalDirectory;
@@ -39,7 +37,6 @@ class EosSystem final {
     std::shared_ptr<void> initializeOptions;
     std::shared_ptr<void> authOptions;
     bool mobile = false;
-    bool portal = true;
 };
 
 } // namespace eos

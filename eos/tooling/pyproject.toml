@@ -1,7 +1,7 @@
 [project]
 name = "eos-tools"
 version = "1.0.0"
-description = "The build step of the plugin of Epic Online Services of Haylen, which places the library of the SDK and the settings of the product next to the app."
+description = "The tool extensions of the plugin of Epic Online Services of Haylen, which place the library of the SDK and the settings of the product next to the app and give the Android project the link scheme of the sign-in."
 requires-python = ">=3.12"
 dependencies = []
 

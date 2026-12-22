@@ -30,6 +30,7 @@
             "HAYLEN_EOS_CLIENT_SECRET": "${clientSecret}"
         },
         {"type": "toolExtension", "platforms": ["windows", "linux"], "name": "eosFiles", "kinds": ["buildStep"], "python": {"module": "eos_tools.extension"}},
+        {"type": "toolExtension", "platforms": ["android"], "name": "eosLoginScheme", "kinds": ["preparationStep"], "python": {"module": "eos_tools.extension"}},
         {
             "type": "apple.infoPlist",
             "platforms": ["ios", "macos"],

@@ -39,14 +39,11 @@ HaylenResult EosEngine::define(HaylenPluginDefinition* definition) {
     return HAYLEN_RESULT_OK;
 }
 
-// An app that runs without the SDK, such as a build for a store that needs none of it, keeps running, and the Lua API answers why the service is not there.
 HaylenResult EosEngine::startProcess(void* self, const HaylenKernel*, HaylenError* error) {
     auto* part = static_cast<EosEngine*>(self);
     return Contract::guard(error, [&]() -> HaylenResult {
-        std::string reason;
-        const auto warn = [part](std::string_view message) { part->log(HAYLEN_CORE_LOG_LEVEL_WARNING, message); };
-        if (!part->client.start(reason, &EosEngine::writeLog, warn)) {
-            part->log(HAYLEN_CORE_LOG_LEVEL_WARNING, reason);
+        if (EosSystem::startsWithProcess()) {
+            part->startClient();
         }
         return HAYLEN_RESULT_OK;
     });
@@ -59,6 +56,9 @@ void EosEngine::stopProcess(void* self) {
 HaylenResult EosEngine::start(void* self, const HaylenKernel* kernel, HaylenError* error) {
     auto* part = static_cast<EosEngine*>(self);
     return Contract::guard(error, [&]() -> HaylenResult {
+        if (!part->client.hasSettings()) {
+            part->startClient();
+        }
         part->session = std::make_unique<EosSession>(part->client, EosBridge(part->services));
         return part->session->start(kernel, part->lifetimes, error);
     });
@@ -66,6 +66,15 @@ HaylenResult EosEngine::start(void* self, const HaylenKernel* kernel, HaylenErro
 
 void EosEngine::stop(void* self) {
     static_cast<EosEngine*>(self)->session.reset();
+}
+
+// An app that runs without the SDK, such as a build for a store that needs none of it, keeps running, and the Lua API answers why the service is not there. A start that found no settings, such as one on Android before an activity of the app was created, runs again with the next engine.
+void EosEngine::startClient() {
+    std::string reason;
+    const auto warn = [this](std::string_view message) { log(HAYLEN_CORE_LOG_LEVEL_WARNING, message); };
+    if (!client.start(reason, &EosEngine::writeLog, warn)) {
+        log(HAYLEN_CORE_LOG_LEVEL_WARNING, reason);
+    }
 }
 
 // The SDK writes its warnings and errors from its own threads too, and the log of the engine takes records from any thread.

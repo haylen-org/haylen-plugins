@@ -54,6 +54,11 @@ class EosClient final {
         return platform != nullptr;
     }
 
+    // Answers whether a start read the settings of the product, after which its outcome is final and no later start runs.
+    [[nodiscard]] bool hasSettings() const {
+        return settingsRead;
+    }
+
     [[nodiscard]] const std::string& getReason() const {
         return reason;
     }
@@ -146,6 +151,7 @@ class EosClient final {
     Writer writer;
     std::string reason;
     EOS_HPlatform platform = nullptr;
+    bool settingsRead = false;
     Interfaces interfaces;
     User user;
     std::uint64_t nextGroup = 1;

@@ -6,7 +6,11 @@
 
 namespace eos {
 
-// The Android part of the plugin names the internal and external folders of the app in the environment before the engine part starts, and the cache of the SDK lives in the internal one.
+bool EosSystem::startsWithProcess() {
+    return false;
+}
+
+// The Android part of the plugin names the internal and external folders of the app in the environment before the SDK starts, and the cache of the SDK lives in the internal one.
 void EosSystem::prepare() {
     internalDirectory = EosModule::getEnvironment("HAYLEN_EOS_INTERNAL_DIRECTORY");
     externalDirectory = EosModule::getEnvironment("HAYLEN_EOS_EXTERNAL_DIRECTORY");
@@ -18,7 +22,6 @@ void EosSystem::prepare() {
     options->OptionalExternalDirectory = externalDirectory.empty() ? nullptr : externalDirectory.c_str();
     initializeOptions = options;
     mobile = true;
-    portal = false;
 }
 
 } // namespace eos

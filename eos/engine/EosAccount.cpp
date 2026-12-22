@@ -338,10 +338,6 @@ HaylenResult EosAccount::signIn(void* self, HaylenVariant options, HaylenCallbac
         }
 
         const Request& wanted = *read;
-        const bool portal = wanted.method == Method::AccountPortal || wanted.method == Method::Persistent;
-        if (portal && !account->client.getSystem().hasAccountPortal()) {
-            return Contract::fail(error, HAYLEN_RESULT_UNSUPPORTED, "The sign-in of an Epic account through its web page does not run on Android yet. Use \"exchangeCode\", \"deviceId\" or \"external\".");
-        }
         if ((wanted.method == Method::ExchangeCode || wanted.method == Method::External) && wanted.token.empty()) {
             return Contract::fail(error, HAYLEN_RESULT_INVALID, "This sign-in of Epic Online Services takes the option \"token\".");
         }

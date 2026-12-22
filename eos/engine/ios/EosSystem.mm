@@ -8,6 +8,10 @@
 
 namespace eos {
 
+bool EosSystem::startsWithProcess() {
+    return true;
+}
+
 // The sign-in through the account portal shows its page in a web session of the system over the window of the app, which the provider of its presentation names.
 void EosSystem::prepare() {
     NSString* caches = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;

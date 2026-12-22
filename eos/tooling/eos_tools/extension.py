@@ -1,3 +1,4 @@
+import html
 import json
 import os
 import pathlib
@@ -6,7 +7,7 @@ import sys
 
 
 class Extension:
-    """The build step of the plugin of Epic Online Services on Windows and Linux, which puts the library of the SDK next to the executable of the app and writes the settings of the product that the engine part reads as the app starts."""
+    """The tool extensions of the plugin of Epic Online Services: the build step `eosFiles` of Windows and Linux, which puts the library of the SDK next to the executable of the app and writes the settings of the product that the engine part reads as the app starts, and the preparation step `eosLoginScheme` of Android, which gives the Android project the scheme of the links that bring the sign-in through the account portal back to the app."""
 
     LIBRARIES = (
         ("windows", "EOSSDK-Win64-Shipping.dll"),
@@ -15,12 +16,22 @@ class Extension:
     )
     SETTINGS = ("productName", "productId", "sandboxId", "deploymentId", "clientId", "clientSecret")
     DOWNLOAD = "https://dev.epicgames.com/portal"
+    # The Android library of the SDK declares the activity that receives the end of the sign-in through the account portal, whose link scheme is this string resource of the app.
+    LOGIN_SCHEME = """<?xml version="1.0" encoding="utf-8"?>
+<!-- The plugin "eos" of Haylen writes this file from the parameter "clientId" in every preparation of the project. -->
+<resources>
+    <string name="eos_login_protocol_scheme" translatable="false">{scheme}</string>
+</resources>
+"""
 
     @staticmethod
     def main() -> None:
         start = json.loads(sys.stdin.readline())
         try:
-            Extension.place(start)
+            if start["kind"] == "preparationStep":
+                Extension.write_login_scheme(start)
+            else:
+                Extension.place(start)
         except (OSError, ValueError) as failure:
             Extension.write({"message": "failure", "text": str(failure)})
             return
@@ -44,6 +55,18 @@ class Extension:
         shutil.copy2(source, product / name)
         (product / "haylen-eos.json").write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
         Extension.write({"message": "log", "level": "info", "text": f"Placed the library {name} of Epic Online Services and the settings of the product next to the app."})
+
+    @staticmethod
+    def write_login_scheme(start: dict) -> None:
+        """Writes the scheme `eos.<client id>` into the module of the plugin in the Android project, in lowercase letters, since Android matches the schemes of links by their case and the SDK opens the app with the lowercase one."""
+        client = start["parameters"].get("clientId", "")
+        if not client:
+            raise ValueError('The parameter "clientId" of the plugin "eos" is empty. Give it the value that the Developer Portal of Epic shows in "haylen.json".')
+        scheme = f"eos.{client.lower()}"
+        values = pathlib.Path(start["request"]["project"]) / "plugins" / "eos" / "src" / "main" / "res" / "values"
+        values.mkdir(parents=True, exist_ok=True)
+        (values / "eos_login.xml").write_text(Extension.LOGIN_SCHEME.format(scheme=html.escape(scheme)), encoding="utf-8")
+        Extension.write({"message": "log", "level": "info", "text": f'Gave the Android project the link scheme "{scheme}" of the sign-in through the account portal of Epic.'})
 
     @staticmethod
     def library(target: str) -> str:

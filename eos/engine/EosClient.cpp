@@ -17,6 +17,7 @@ bool EosClient::start(std::string& failure, EOS_LogMessageFunc logger, Writer wa
     }
 
     settings = std::move(*read);
+    settingsRead = true;
     module = EosModule::load(failure);
     if (module == nullptr) {
         reason = failure;

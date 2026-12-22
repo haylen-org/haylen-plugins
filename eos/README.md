@@ -53,7 +53,8 @@ The client of a game ships inside the game, so its id and secret are no secret o
 
 - **The SDK of Epic Online Services.** Epic hands the SDK only to the developers that sign in to its Developer Portal, so no repository holds it. Download the SDK of each platform from [the Developer Portal of Epic](https://dev.epicgames.com/portal), unpack it and set the environment variable `EOS_SDK_DIR` to its folder `SDK`, which holds `Include` and `Bin`. Every build of the app reads the SDK from that variable, the machine of each developer and the machines of continuous integration alike, and a build without it stops with a sentence that names the variable and the Developer Portal. The path never goes into `haylen.json`, since it belongs to the machine.
 - **The library of the SDK.** The engine part compiles against the headers of the SDK and loads the library of the SDK when the app starts. On Windows and Linux the build step `eosFiles` of the plugin copies the library next to the executable of every build, on macOS and iOS a build phase of the Xcode project copies it into the folder `Frameworks` of the app and signs it with the identity of the app, and on Android the module of the plugin brings the Android library of the SDK. The desktop player takes the library next to the engine part that it loads. An app whose folder lacks the library still runs, and `eos.statusAsync` answers why the service is not there.
-- **The settings of the product.** The engine part starts the SDK as the process starts, before any Lua runs, so the parameters reach it where it reads them: in a Debug run of a desktop as variables of the environment that `haylen app run` hands the app, next to the executable in `haylen-eos.json` on Windows and Linux, in the `Info.plist` of the app on macOS and iOS, and from the Android module as the app starts on Android.
+- **The settings of the product.** The engine part starts the SDK before any Lua runs, as the process starts on the desktops and iOS and with the first engine on Android, so the parameters reach it where it reads them: in a Debug run of a desktop as variables of the environment that `haylen app run` hands the app, next to the executable in `haylen-eos.json` on Windows and Linux, in the `Info.plist` of the app on macOS and iOS, and from the Android module once the first activity of the app is created on Android. The engine does not hand the engine part of a plugin of the process its parameters yet, which is why the settings take these paths. Once it does, the engine part reads the parameters directly on every platform and these paths go away.
+- **The sign-in on Android.** The Android library of the SDK declares the activity that receives the end of the sign-in through the account portal, whose link scheme is `eos.` followed by the client ID in lowercase letters. The preparation step `eosLoginScheme` of the plugin writes that scheme into the Android project from the parameter `clientId` in every preparation, so each app with its own client opens its own sign-in. The setup of the SDK of Epic for Android also asks the app module to turn on core library desugaring, which the Android project of Haylen does not offer to plugins yet.
 - **The overlay.** The engine part starts the SDK before the window of the app opens, so the overlay hooks the graphics of the app. The overlay of Epic draws into the frames that the app presents, so while it shows, the plugin asks for every frame, also in an app whose `window.redraw` is `onChange`.
 - **Phones and tablets.** The plugin tells the SDK when the app goes to the background and comes back, and when the network comes and goes, as the SDK asks of the apps of phones and tablets.
 
@@ -92,8 +93,8 @@ The function `eos.signInAsync(options)` signs the user in through `net.signInAsy
 
 | Method | Options | What it does |
 | --- | --- | --- |
-| `accountPortal` | None | The default. Shows the page of Epic where the person signs in with an Epic account, in a browser on the desktops and in a web session over the app on iOS. Not on Android yet. |
-| `persistent` | None | Signs in again with the login that the SDK kept from an earlier sign-in through the account portal, without showing anything, and fails when there is none. Not on Android yet. |
+| `accountPortal` | None | The default. Shows the page of Epic where the person signs in with an Epic account, in a browser on the desktops, in a web session over the app on iOS and in a custom tab of the browser over the app on Android. |
+| `persistent` | None | Signs in again with the login that the SDK kept from an earlier sign-in through the account portal, without showing anything, and fails when there is none. |
 | `exchangeCode` | `token` | Signs in with the exchange code that the Epic Games launcher hands the app in the argument `-AUTH_PASSWORD`, which `haylen.launchArguments` holds. |
 | `developer` | `host`, `credential` | Signs in through the Developer Authentication Tool of the SDK, such as `host = 'localhost:6547'`, with the name of a credential of the tool. |
 | `deviceId` | `displayName` | Signs in with an account of the device that needs no login and that the device keeps, with the name that the services show. |
@@ -161,7 +162,7 @@ end, {owner = scene})
 
 | Code | When |
 | --- | --- |
-| `unsupported` | The SDK did not start, with the reason in the message: the library of the SDK is not with the app, a parameter of the plugin is empty or names no product of Epic, or the platform lacks the sign-in that the call asks for. |
+| `unsupported` | The SDK did not start, with the reason in the message: the library of the SDK is not with the app, a parameter of the plugin is empty or names no product of Epic, or on Android no activity of the app was created yet. |
 | `denied` | The call needs a user that signed in, an Epic account or the owner of the lobby. |
 | `invalid` | A value of the call is of the wrong kind, a method or a token type of the sign-in is unknown, or an option that the sign-in needs is missing. |
 | `failed` | The service did not do what the call asked, with the result of the SDK in the message, such as an achievement that the Developer Portal does not define or a service that is offline. |
@@ -172,7 +173,7 @@ end, {owner = scene})
 | --- | --- |
 | Windows, Linux and macOS | Everything above. A Linux build for ARM computers takes the library of the SDK for them. |
 | iOS | Everything above. The account portal shows its page in a web session of the system over the app. |
-| Android | Everything above but the sign-in of an Epic account through the account portal and `persistent`, which need a scheme of the app that opens the app again after the page of Epic. |
+| Android | Everything above. The account portal shows its page in a custom tab of the browser over the app, whose link `eos.<client id>` opens the app again. The SDK starts with the first app of the process that an activity shows, since it takes that activity first, so an app that a car or a background task starts without an activity answers `unsupported` until an activity of it was created. |
 | Web, tvOS and visionOS | Nothing, since Epic ships no SDK for them. `eos.supported` is `false`. |
 
 ## Limits
