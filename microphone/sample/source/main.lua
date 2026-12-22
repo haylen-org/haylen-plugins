@@ -126,7 +126,6 @@ function Sample:exit()
     if self.voice then
         audio.stop(self.voice)
     end
-    self.gui:unmount()
 end
 
 scene.push(Sample.new())

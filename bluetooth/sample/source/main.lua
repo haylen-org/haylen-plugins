@@ -213,8 +213,4 @@ function Sample:enter()
     self:log('Scan for devices, then press one to connect to it.')
 end
 
-function Sample:exit()
-    self.gui:unmount()
-end
-
 scene.push(Sample.new())

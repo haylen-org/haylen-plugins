@@ -88,7 +88,6 @@ end
 function Sample:exit()
     self.voice:stop()
     audio.setHrtfSet(nil)
-    self.gui:unmount()
 end
 
 scene.push(Sample.new())

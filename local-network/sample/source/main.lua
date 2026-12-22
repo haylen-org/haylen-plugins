@@ -141,7 +141,6 @@ function Sample:exit()
         self.listener:close()
         self.listener = nil
     end
-    self.gui:unmount()
 end
 
 scene.push(Sample.new())

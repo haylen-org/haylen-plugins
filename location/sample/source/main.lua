@@ -143,8 +143,4 @@ function Sample:enter()
     self:log('Press a button to run its call. The updates of a watch end with this scene, their owner.')
 end
 
-function Sample:exit()
-    self.gui:unmount()
-end
-
 scene.push(Sample.new())

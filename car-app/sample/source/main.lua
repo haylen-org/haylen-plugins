@@ -176,7 +176,6 @@ function Sample:exit()
     for _, output in pairs(self.outputs) do
         output:close()
     end
-    self.gui:unmount()
 end
 
 scene.push(Sample.new())

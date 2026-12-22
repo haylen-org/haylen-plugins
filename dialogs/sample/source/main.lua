@@ -44,10 +44,6 @@ function Sample:enter()
     self.gui:command('message', 'focus')
 end
 
-function Sample:exit()
-    self.gui:unmount()
-end
-
 -- Shows the answer of a dialog, or its error, on its card and in the log. A dialog that the platform lacks or that the app gave up fails, as the plugin documents.
 function Sample:run(id, promise, describe)
     self.gui:set(id .. 'Answer', {text = 'Waiting for the answer.', color = 'textMuted'})

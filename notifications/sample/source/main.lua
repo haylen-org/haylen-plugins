@@ -86,8 +86,4 @@ function Sample:enter()
     self:log('Schedule a notification, then leave the app or stay, and tap it when it shows.')
 end
 
-function Sample:exit()
-    self.gui:unmount()
-end
-
 scene.push(Sample.new())

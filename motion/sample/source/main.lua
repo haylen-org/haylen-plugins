@@ -121,8 +121,4 @@ function Sample:update()
     self.gui:set('tilt', {text = string.format('Tilt %.2f, %.2f, and the action "roll" reads %.2f, %.2f', tiltX, tiltY, rollX, rollY)})
 end
 
-function Sample:exit()
-    self.gui:unmount()
-end
-
 scene.push(Sample.new())

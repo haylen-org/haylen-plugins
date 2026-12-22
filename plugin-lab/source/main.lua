@@ -189,8 +189,4 @@ function Lab:runChecks(units)
     end)
 end
 
-function Lab:exit()
-    self.gui:unmount()
-end
-
 scene.push(Lab.new())

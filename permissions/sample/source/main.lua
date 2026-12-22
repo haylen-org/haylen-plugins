@@ -92,8 +92,4 @@ function Sample:enter()
     self:log('Press a button to run its call.')
 end
 
-function Sample:exit()
-    self.gui:unmount()
-end
-
 scene.push(Sample.new())

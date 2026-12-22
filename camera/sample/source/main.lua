@@ -114,8 +114,4 @@ function Sample:enter()
     self:log('Press a button to run its call. The camera of a start ends with this scene, its owner.')
 end
 
-function Sample:exit()
-    self.gui:unmount()
-end
-
 scene.push(Sample.new())

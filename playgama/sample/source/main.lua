@@ -81,8 +81,4 @@ function Sample:enter()
     self:log('Press "Game ready" first, since the platforms show ads only to a game that is ready.')
 end
 
-function Sample:exit()
-    self.gui:unmount()
-end
-
 scene.push(Sample.new())

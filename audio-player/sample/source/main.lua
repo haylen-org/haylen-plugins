@@ -159,7 +159,6 @@ end
 -- Empties the queue, which also leaves the controls of the system, with a call that outlives the scene.
 function Sample:exit()
     audioPlayer.setQueueAsync({})
-    self.gui:unmount()
 end
 
 scene.push(Sample.new())

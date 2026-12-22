@@ -146,8 +146,4 @@ function Sample:enter()
     self:checkState(true)
 end
 
-function Sample:exit()
-    self.gui:unmount()
-end
-
 scene.push(Sample.new())

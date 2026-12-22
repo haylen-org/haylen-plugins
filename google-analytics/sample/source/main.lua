@@ -78,8 +78,4 @@ function Sample:enter()
     self:log('Press a button to send it to the measurement ID of "haylen.json", whose requests the network panel of the browser shows.')
 end
 
-function Sample:exit()
-    self.gui:unmount()
-end
-
 scene.push(Sample.new())

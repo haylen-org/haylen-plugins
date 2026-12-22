@@ -73,8 +73,4 @@ function Sample:enter()
     self:log('Press a button to open the share sheet of the system.')
 end
 
-function Sample:exit()
-    self.gui:unmount()
-end
-
 scene.push(Sample.new())
