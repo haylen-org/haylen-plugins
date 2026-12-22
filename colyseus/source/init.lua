@@ -6,8 +6,10 @@ local Room = require('colyseus.room')
 local Reflection = require('colyseus.schema.reflection')
 local Decoder = require('colyseus.schema.decoder')
 local Callbacks = require('colyseus.schema.callbacks')
+local Predict = require('colyseus.predict.predict')
 
 local colyseus = {}
+local Sources = {}
 
 -- The codes with which a room closes, by name, such as `colyseus.CloseCode.consented`.
 colyseus.CloseCode = Protocol.kCloseCodes
@@ -65,15 +67,26 @@ end
 
 -- Returns the listeners of the changes of the state of a room or a decoder, the same object every time.
 function colyseus.callbacks(source)
+    return Sources.callbacks(source, 'colyseus.callbacks', 3)
+end
+
+-- Makes the prediction of the state of a room or a decoder, which smooths the fields of its instances between the patches of the server, as the README describes.
+function colyseus.newPredict(source, options)
+    local callbacks = Sources.callbacks(source, 'colyseus.newPredict', 3)
+    return Predict.new(callbacks, getmetatable(source) == Room and source or nil, options)
+end
+
+-- Returns the callbacks of the decoder of a room or of a decoder, raising a sentence that names the function `name` at the caller `level` levels up.
+function Sources.callbacks(source, name, level)
     local decoder = source
     if getmetatable(source) == Room then
         decoder = source.decoder
         if decoder == nil then
-            error('The room has no state yet. Call "colyseus.callbacks" once the join resolved.', 2)
+            error(string.format('The room has no state yet. Call "%s" once the join resolved.', name), level)
         end
     end
     if getmetatable(decoder) ~= Decoder then
-        error(string.format('The function "colyseus.callbacks" takes a room or a decoder of "colyseus.newDecoder", not a %s.', type(source)), 2)
+        error(string.format('The function "%s" takes a room or a decoder of "colyseus.newDecoder", not a %s.', name, type(source)), level)
     end
     if decoder.callbacks == nil then
         decoder.callbacks = Callbacks.new(decoder)

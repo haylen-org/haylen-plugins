@@ -1,6 +1,6 @@
 # 🛰️ Colyseus
 
-The Colyseus plugin for [Haylen](https://github.com/haylen-org/haylen) apps is the client of [Colyseus](https://colyseus.io), the multiplayer framework of Node.js, written in Lua alone. It asks the matchmaker of the server for a seat, joins the room over a WebSocket, decodes the state of the room from the binary form of its schemas into plain Lua tables, with no copy of the schemas of the server, calls the listeners of its changes, sends and receives messages and requests, and reconnects on its own when the connection drops. The plugin always follows the latest release of Colyseus, which is 0.18 with version 5 of its schemas, and a new release of Colyseus reaches the plugin as soon as it ships.
+The Colyseus plugin for [Haylen](https://github.com/haylen-org/haylen) apps is the client of [Colyseus](https://colyseus.io), the multiplayer framework of Node.js, written in Lua alone. It asks the matchmaker of the server for a seat, joins the room over a WebSocket, decodes the state of the room from the binary form of its schemas into plain Lua tables, with no copy of the schemas of the server, calls the listeners of its changes, smooths the fields of the state between the patches of the server, sends and receives messages and requests, and reconnects on its own when the connection drops. The plugin always follows the latest release of Colyseus, which is 0.18 with version 5 of its schemas, and a new release of Colyseus reaches the plugin as soon as it ships.
 
 | Platform | Native part | What runs |
 | --- | --- | --- |
@@ -37,6 +37,15 @@ The command lists the plugin in the `plugins` section of the `haylen.json` of th
 - **Patches and listeners.** After the full state, the server sends patches with what changed. The plugin applies a whole patch first and then calls the listeners of its changes in order, so each listener sees the state that the patch made.
 - **Reconnection.** A full state that the server sends to a client that already holds one, such as after a reconnection, replaces it through `decoder:decodeResync`, which removes every item that the new state lacks and calls the listeners of each removal, while the items that stay keep their tables and their listeners.
 - **Damaged bytes.** The bytes come from a server, so the decoder checks every size and index before it uses them. A message that ends early or names a value that it cannot hold stops with a sentence that says what is wrong, and the state keeps what the message changed before the damage. A message that names a field or a structure that the client does not know skips to the next structure that it knows and writes a warning to the log once, since the schemas of the client and the server then differ.
+
+## How the prediction smooths
+
+- **Why.** The server sends its state some 20 to 60 times a second, while the app draws at the rate of the display, so a field drawn as it arrives moves in steps. A prediction, `colyseus.newPredict`, follows the numbers that the app picks and returns for every frame a value that moves smoothly between the patches.
+- **Modes.** `lerp` draws the past: it keeps the last 16 values with the times they arrived and interpolates the value at `delay` milliseconds behind the present, so remote players move smoothly and exactly through the positions of the server. `extrapolate` carries the newest value forward along its recent slope for up to `maxExtrapolate` milliseconds, `damped` eases toward the newest value over `smoothMs`, `raw` reads the value as it arrived, and `reckon` runs a `step` function of the app on a copy of the instance from the last state of the server to the present, so a fast object shows where it is now.
+- **The time of the server.** While `room.clock` hears the time of the server, which needs an input that the room on the server declares with `defineInput`, every value is stamped with the time of the server of its patch and the interpolation follows `clock:serverNow()`, so the jitter of the network never reaches the motion. Without it, the values are stamped with the local time when they arrive.
+- **Frames.** The app calls `predict:tick()` once a frame, before it reads the values with `predict:value`, so every value of a frame reads the same time.
+- **Profiles.** The defaults of the prediction are one profile that every field without settings of its own follows, so `predict:setDefaults` retunes them all at once. The fields of `attach` and `attachAll` with settings of their own share a profile for each group of settings.
+- **Teleports, angles and quiet gaps.** A field with `snap` starts again from a value that jumps further than it, instead of gliding there. A field with `angle` takes the short way around the circle. A value that arrives after a quiet gap, such as an object that stops and starts again, starts its motion from the value it held, instead of gliding over the whole gap.
 
 ## Usage
 
@@ -97,6 +106,33 @@ assert(decoder:decode(stateBytes))
 assert(decoder:decode(patchBytes))
 ```
 
+A prediction smooths the players of a room between the patches of the server.
+
+```lua
+local colyseus = require('colyseus')
+
+local Arena = {}
+
+function Arena:enter()
+    self.predict = colyseus.newPredict(self.room, {delay = 100})
+    self.players = self.predict:attachAll('players', {x = 'lerp', y = 'lerp', heading = {angle = true}})
+end
+
+function Arena:update()
+    local predict = self.predict
+    predict:tick()
+    for _, player in self.room.state.players:entries() do
+        self.sprites[player.name]:setPosition(predict:value(player, 'x'), predict:value(player, 'y'))
+    end
+end
+
+function Arena:exit()
+    self.predict:destroy()
+end
+
+return Arena
+```
+
 ## Lua API
 
 ```lua
@@ -135,6 +171,23 @@ Makes the decoder of a state from the string of bytes of the description of its 
 ### colyseus.callbacks(source)
 
 Returns the [`Callbacks`](#callbacks) of the state of a [`Room`](#room) that joined or of a [`Decoder`](#decoder), the same object for every call with the same state.
+
+### colyseus.newPredict(source, options)
+
+Makes a [`Predict`](#predict) of the state of a room or of a decoder of `colyseus.newDecoder`, which smooths the fields of its instances between the patches of the server, as [How the prediction smooths](#how-the-prediction-smooths) explains. A prediction of a room follows `room.clock`, and a prediction of a decoder follows the local time unless the option `clock` gives one. A room whose server declares no input writes a warning once, since its clock never hears the time of the server. The options set the defaults of the prediction, which take the keys of its mode.
+
+| Option | Type | Default | Description |
+| --- | --- | --- | --- |
+| `mode` | string | `lerp` | The mode of the fields without one: `lerp`, `extrapolate`, `damped`, `reckon` or `raw`. |
+| `delay` | number | `100` | The milliseconds by which `lerp` draws behind the present. The modes `lerp`, `extrapolate` and `damped` take it, as the next four options. |
+| `smoothMs` | number | `50`, and `0` for `lerp` | The milliseconds over which `extrapolate` and `damped` ease, and over which the output of `lerp` settles a jump, where `0` follows at once. With the mode `reckon`, the milliseconds over which a correction of the server fades. |
+| `maxExtrapolate` | number | `200` | The longest that `extrapolate` carries a value forward. |
+| `tickInterval` | number | `0` | The milliseconds between the steps of the server, which line the times of the values up on its grid of steps, where `0` keeps the time each value arrived. |
+| `snap` | number | `0` | The jump past which a field starts again from the new value, where `0` never snaps. The modes `lerp`, `extrapolate`, `damped` and `reckon` take it. |
+| `step` | function | none | With the mode `reckon`, `step(state, dt, elapsedMs)`, which moves a copy of an instance by `dt` seconds, ending at the time `elapsedMs` of the server. |
+| `substep` | number | `16` | With the mode `reckon`, the longest step that `step` takes, in milliseconds. |
+| `clock` | table | `room.clock` | A clock with the methods of [`RoomClock`](#roomclock), for a decoder or a replay. |
+| `renderPresent` | boolean | `true` | Whether `reckon` runs to `clock:renderNow()`, the smooth time of the server, instead of `clock:serverNow()`. |
 
 ### colyseus.CloseCode
 
@@ -321,6 +374,50 @@ Disconnects every listener of the room, of its messages and of its state.
 | `reconnect` | none | The room reconnected. |
 | `leave` | `code`, `reason` | The room closed for good. |
 
+### Predict
+
+The prediction of the state of a room, which `colyseus.newPredict` makes. It owns every listener it adds to the state, which end with `predict:destroy()` or once nothing refers to the prediction.
+
+| Member | Description |
+| --- | --- |
+| `predict:attach(instance, settings)` | Smooths the fields of an instance that the decoder delivered, as the [settings of an attachment](#settings-of-an-attachment) say. A field that the instance lacks or that holds no number raises an error. Attaching a field again replaces its smoothing. |
+| `predict:attachAll([parent,] key, settings)` | Attaches every item that the collection `key` of `parent`, or of the root state without it, holds and adds, and detaches every item that it removes, and returns an [`Attachment`](#attachment). An item whose type lacks a field of the settings leaves that field out, so a collection of several types shares one attachment. |
+| `predict:detach(instance)` | Stops smoothing every field of an instance. |
+| `predict:tick([now])` | Takes the time of the frame, the local time in milliseconds of `clock:now()` without `now`, which every value of the frame reads. The app calls it once a frame before it reads values. |
+| `predict:value(instance, field)` | Returns the smoothed value of a field, or the value of the server for a field that the prediction does not follow. |
+| `predict:valueAt(instance, field, time)` | Returns the value of a reckoned field run to the time `time` of the server, such as the time of a hit, and the value that `predict:value` returns for every other field. |
+| `predict:read(instance, fields, [out])` | Writes the values of the list `fields` into the table `out`, or a new table, by their names and returns it. |
+| `predict:readAt(instance, fields, time, [out])` | Writes the values of `fields` at the time `time` of the server into `out`, or a new table, and returns it, running the instance once for every reckoned field. |
+| `predict:setDefaults(options)` | Changes the defaults, which take the keys `mode`, `delay`, `smoothMs`, `maxExtrapolate`, `tickInterval`, `snap`, `step` and `substep`. Every field that follows the defaults takes them at once, while a group with settings of its own keeps the defaults it was attached with. |
+| `predict:destroy()` | Stops every smoothing and every listener of the prediction. |
+| `predict.mode` | The mode of the defaults. |
+| `predict.destroyed` | Whether `destroy` ran. |
+
+#### Settings of an attachment
+
+The settings of `attach` and `attachAll` take one of two forms. The first maps each field to its mode, `lerp`, `extrapolate` or `damped`, or to a table with the keys `mode`, `delay`, `smoothMs`, `maxExtrapolate`, `tickInterval`, `snap` and `angle`, whose missing keys take the defaults of the prediction.
+
+```lua
+predict:attach(ship, {x = 'lerp', y = 'lerp', heading = {mode = 'damped', smoothMs = 80, angle = true}})
+```
+
+The second lists the fields in `fields`, which share the keys `mode`, `step`, `substep`, `smoothMs`, `snap`, `angle` and `snapshot`. With the mode `reckon`, the mode of the defaults or the key `mode`, the prediction runs `step(state, dt, elapsedMs)` on a copy of the fields of the instance, whose structures and collections are the tables of the state, so `step` changes only numbers of the copy. The function `snapshot(instance)`, when given, returns the table that `step` changes instead.
+
+```lua
+local Rocket = {}
+
+function Rocket.fly(state, dt)
+    state.x = state.x + state.vx * dt
+    state.y = state.y + state.vy * dt
+end
+
+predict:attach(rocket, {mode = 'reckon', fields = {'x', 'y'}, step = Rocket.fly})
+```
+
+### Attachment
+
+What `predict:attachAll` returns. Its method `disconnect()` stops following the collection and detaches every item that it attached, and its property `connected` is `true` until then or until the prediction is destroyed.
+
 ### Decoder
 
 #### decoder.state
@@ -405,8 +502,8 @@ A `SetSchema`, a `CollectionSchema` or a `StreamSchema` of the state, whose item
 | --- | --- |
 | `The description of a state is a string of bytes, not a <type>.` | The argument of `colyseus.newDecoder` is another type. |
 | `The description of the state is damaged. <problem>` | The bytes of `colyseus.newDecoder` hold no description of types, or a description that names a type it lacks, a field type that this version of the plugin does not read or a type that extends itself. |
-| `The function "colyseus.callbacks" takes a room or a decoder of "colyseus.newDecoder", not a <type>.` | The argument of `colyseus.callbacks` is something else. |
-| `The room has no state yet. Call "colyseus.callbacks" once the join resolved.` | The room of `colyseus.callbacks` has not joined yet. |
+| `The function "<function>" takes a room or a decoder of "colyseus.newDecoder", not a <type>.` | The source of `colyseus.callbacks` or `colyseus.newPredict` is something else. |
+| `The room has no state yet. Call "<function>" once the join resolved.` | The room of `colyseus.callbacks` or `colyseus.newPredict` has not joined yet. |
 | `The endpoint of "colyseus.newClient" is an address or a table of settings, not a <type>.` | The endpoint of `colyseus.newClient` is another type. |
 | `The engine has no WebTransport client that carries the streams of Colyseus, so the transport "h3" is unsupported. Use the transport "ws".` | The option `protocol` of `colyseus.newClient` is `h3`. |
 | `The Colyseus room has no event "<event>". Its events are "stateChange", "error", "leave", "drop" and "reconnect".` | The event of `room:on` is another name. |
@@ -415,6 +512,13 @@ A `SetSchema`, a `CollectionSchema` or a `StreamSchema` of the state, whose item
 | `The Colyseus room "<room>" declares no input. Its room on the server declares one with "defineInput".` | The room of `room:input` has no input. |
 | `The input of the Colyseus room "<room>" has the field "<field>", which is no number, string or boolean, and an input holds only those.` | The input schema of the server holds a structure or a collection. |
 | `The field "<field>" of the input is <what it takes>.` | A field of `input.data` holds a value that its type cannot hold when `input:send` runs. |
+| `The method "<method>" takes an instance of the state that the decoder delivered, not a <type>. Attach an item of a collection inside "onAdd".` | The instance of `predict:attach` is no instance of the state. |
+| `The settings of "<method>" are a table, not a <type>.` | The settings of `attach` or `attachAll` are another type. |
+| `The field "<field>" of the state holds no number, so a prediction cannot follow it.` | The settings of an attachment name a string, a boolean or a structure. |
+| `The mode of the field "<field>" is "lerp", "extrapolate" or "damped", not "<mode>".` | A field of the settings of an attachment names another mode. |
+| `The mode "reckon" of "<method>" needs a "step" function, in its settings or in the options of "colyseus.newPredict".` | An attachment reckons without a step. |
+| `The option "<option>" of "<function>" is <what it takes>.` | An option of the prediction holds another value. |
+| `The prediction was destroyed, so "<method>" cannot run.` | A method of a destroyed prediction ran. |
 | `The authentication has no event "<event>". Its event is "change".` | The event of `auth:on` is another name. |
 | `The method "<method>" takes an instance of the state of the room, not a <type>.` | A method of the callbacks got another value where it takes an instance. |
 | `The instance of the state has no field "<field>".` | A method of the callbacks names a field that the type of the instance lacks. |

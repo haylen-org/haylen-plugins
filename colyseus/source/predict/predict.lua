@@ -1,0 +1,557 @@
+-- The prediction of a room: it smooths the fields of the instances of the state between the patches of the server, by interpolation, extrapolation, easing or reckoning, so what the app draws moves at the rate of its frames and not of the patches. Every time is in milliseconds. The prediction owns every listener that it adds to the state, which end with `destroy()` or once nothing refers to the prediction.
+local log = require('haylen.log')
+local RoomClock = require('colyseus.room-clock')
+local SchemaType = require('colyseus.schema.schema-type')
+local Attachment = require('colyseus.predict.attachment')
+local Reckoning = require('colyseus.predict.reckoning')
+local SchemaFields = require('colyseus.predict.schema-fields')
+local Slot = require('colyseus.predict.slot')
+
+local Predict = {}
+Predict.__index = Predict
+
+Predict.kModes = {lerp = true, extrapolate = true, damped = true, reckon = true, raw = true}
+Predict.kFieldModes = {lerp = true, extrapolate = true, damped = true}
+Predict.kSmoothingOptions = {mode = true, delay = true, smoothMs = true, maxExtrapolate = true, tickInterval = true, snap = true, clock = true, renderPresent = true}
+Predict.kReckonOptions = {mode = true, step = true, smoothMs = true, substep = true, snap = true, clock = true, renderPresent = true}
+Predict.kRawOptions = {mode = true, clock = true, renderPresent = true}
+Predict.kDefaultsOptions = {mode = true, delay = true, smoothMs = true, maxExtrapolate = true, tickInterval = true, snap = true, step = true, substep = true}
+Predict.kFieldOptions = {mode = true, delay = true, smoothMs = true, maxExtrapolate = true, tickInterval = true, snap = true, angle = true}
+Predict.kReckonConfig = {mode = true, fields = true, step = true, substep = true, snap = true, smoothMs = true, angle = true, snapshot = true}
+Predict.kNumberOptions = {delay = true, smoothMs = true, maxExtrapolate = true, tickInterval = true, snap = true}
+Predict.kFunctionOptions = {step = true, snapshot = true}
+Predict.kBooleanOptions = {renderPresent = true, angle = true}
+Predict.kSmoothing = {delay = 100, smoothMs = 50, maxExtrapolate = 200, tickInterval = 0, snap = 0}
+Predict.kReckon = {smoothMs = 50, substep = 16, snap = 0}
+Predict.noInputWarned = false
+
+-- Makes the prediction of the state that `callbacks` follow, with the room it belongs to or `nil` for a decoder, as the README describes.
+function Predict.new(callbacks, room, options)
+    options = Predict.checkOptions(options, nil, 'colyseus.newPredict', 4)
+    local mode = options.mode or 'lerp'
+    local known = mode == 'reckon' and Predict.kReckonOptions or mode == 'raw' and Predict.kRawOptions or Predict.kSmoothingOptions
+    Predict.checkOptions(options, known, 'colyseus.newPredict', 4)
+    local smoothing = mode ~= 'reckon' and mode ~= 'raw'
+    local defaults = Predict.kSmoothing
+    local reckon = Predict.kReckon
+    local predict = setmetatable({
+        callbacks = callbacks,
+        tracker = callbacks.tracker,
+        room = room,
+        clock = options.clock or (room ~= nil and room.clock or nil),
+        renderPresent = options.renderPresent ~= false,
+        mode = mode,
+        defaults = nil,
+        profiles = {},
+        profileKeys = {},
+        reckonDefaults = {
+            step = mode == 'reckon' and options.step or nil,
+            smoothMs = mode == 'reckon' and options.smoothMs or reckon.smoothMs,
+            substep = mode == 'reckon' and options.substep or reckon.substep,
+            snap = mode == 'reckon' and options.snap or reckon.snap,
+        },
+        slots = {},
+        reckonings = {},
+        attachments = {},
+        renderTime = 0,
+        destroyed = false,
+    }, Predict)
+    predict.defaults = predict:addProfile(
+        mode,
+        smoothing and options.delay or defaults.delay,
+        smoothing and options.smoothMs or defaults.smoothMs,
+        smoothing and options.smoothMs or 0,
+        smoothing and options.maxExtrapolate or defaults.maxExtrapolate,
+        smoothing and options.tickInterval or defaults.tickInterval,
+        smoothing and options.snap or defaults.snap,
+        nil)
+    if room ~= nil and room.inputState == nil and options.clock == nil and not Predict.noInputWarned then
+        Predict.noInputWarned = true
+        log.warning(string.format('The Colyseus room "%s" declares no input, so its clock never hears the time of the server and the prediction smooths on the local time. A room on the server declares an input with "defineInput".', room.name))
+    end
+    return predict
+end
+
+-- Checks a table of options against the keys it may hold, or only its type when `known` is `nil`, and the type of each value, raising at the caller `level` levels up.
+function Predict.checkOptions(options, known, name, level)
+    if options == nil then
+        return {}
+    end
+    if type(options) ~= 'table' then
+        error(string.format('The options of "%s" are a table, not a %s.', name, type(options)), level)
+    end
+    if known == nil then
+        return options
+    end
+    for key, value in pairs(options) do
+        if not known[key] then
+            error('Unknown option "' .. tostring(key) .. '".', level)
+        end
+        if key == 'mode' and not Predict.kModes[value] then
+            error(string.format('The option "mode" of "%s" is "lerp", "extrapolate", "damped", "reckon" or "raw", not "%s".', name, tostring(value)), level)
+        elseif key == 'substep' and (type(value) ~= 'number' or value <= 0) then
+            error(string.format('The option "substep" of "%s" is a number of milliseconds above 0, not %s.', name, tostring(value)), level)
+        elseif Predict.kNumberOptions[key] and (type(value) ~= 'number' or value < 0) then
+            error(string.format('The option "%s" of "%s" is a number of milliseconds from 0, not %s.', key, name, tostring(value)), level)
+        elseif Predict.kFunctionOptions[key] and type(value) ~= 'function' then
+            error(string.format('The option "%s" of "%s" is a function, not a %s.', key, name, type(value)), level)
+        elseif Predict.kBooleanOptions[key] and type(value) ~= 'boolean' then
+            error(string.format('The option "%s" of "%s" is a boolean, not a %s.', key, name, type(value)), level)
+        end
+    end
+    return options
+end
+
+-- Adds a profile of smoothing, or returns the profile with the same settings and label, so the fields of one group share it.
+function Predict:addProfile(mode, delay, smoothMs, lerpSmoothMs, maxExtrapolate, tickInterval, snap, label)
+    local key = string.format('%s|%s|%s|%s|%s|%s|%s|%s', label or '', mode, delay, smoothMs, lerpSmoothMs, maxExtrapolate, tickInterval, snap)
+    if label ~= nil and self.profileKeys[key] ~= nil then
+        return self.profileKeys[key]
+    end
+    local profile = {mode = mode, delay = delay, smoothMs = smoothMs, lerpSmoothMs = lerpSmoothMs, maxExtrapolate = maxExtrapolate, tickInterval = tickInterval, snap = snap, label = label}
+    self.profiles[#self.profiles + 1] = profile
+    if label ~= nil then
+        self.profileKeys[key] = profile
+    end
+    return profile
+end
+
+-- Returns the profile of a group of fields, whose settings fall back on the defaults of the prediction as they are now.
+function Predict:groupProfile(options, label)
+    local defaults = self.defaults
+    return self:addProfile(
+        options.mode or self.mode,
+        options.delay or defaults.delay,
+        options.smoothMs or defaults.smoothMs,
+        options.smoothMs or defaults.lerpSmoothMs,
+        options.maxExtrapolate or defaults.maxExtrapolate,
+        options.tickInterval or defaults.tickInterval,
+        options.snap or defaults.snap,
+        label)
+end
+
+-- Changes the defaults of the prediction, which the fields that follow the defaults take at once, as the README describes.
+function Predict:setDefaults(options)
+    options = Predict.checkOptions(options, Predict.kDefaultsOptions, 'predict:setDefaults', 3)
+    local defaults = self.defaults
+    local reckon = self.reckonDefaults
+    if options.mode ~= nil then
+        self.mode = options.mode
+        defaults.mode = options.mode
+    end
+    defaults.delay = options.delay or defaults.delay
+    if options.smoothMs ~= nil then
+        defaults.smoothMs = options.smoothMs
+        defaults.lerpSmoothMs = options.smoothMs
+        reckon.smoothMs = options.smoothMs
+    end
+    defaults.maxExtrapolate = options.maxExtrapolate or defaults.maxExtrapolate
+    defaults.tickInterval = options.tickInterval or defaults.tickInterval
+    if options.snap ~= nil then
+        defaults.snap = options.snap
+        reckon.snap = options.snap
+    end
+    reckon.step = options.step or reckon.step
+    reckon.substep = options.substep or reckon.substep
+end
+
+function Predict:checkAlive(name, level)
+    if self.destroyed then
+        error(string.format('The prediction was destroyed, so "%s" cannot run.', name), level)
+    end
+end
+
+function Predict:checkInstance(instance, name, level)
+    if SchemaType.of(instance) == nil or self.tracker:refIdOf(instance) == nil then
+        error(string.format('The method "%s" takes an instance of the state that the decoder delivered, not a %s. Attach an item of a collection inside "onAdd".', name, type(instance)), level)
+    end
+end
+
+-- Smooths the fields of `instance` that `config` names, as the README describes.
+function Predict:attach(instance, config)
+    self:checkAlive('predict:attach', 3)
+    self:checkInstance(instance, 'predict:attach', 3)
+    local group = self:newGroup('(attach)', config, 'predict:attach', 4)
+    self:attachPlan(instance, self:planFor(group, instance, true, 4))
+end
+
+-- Attaches every item that the collection `key` of `parent`, or of the root state without it, holds and adds, and detaches every item it removes, as the README describes.
+function Predict:attachAll(first, second, third)
+    self:checkAlive('predict:attachAll', 3)
+    local parent, key, config = first, second, third
+    if type(first) == 'string' then
+        parent, key, config = self.callbacks.decoder.state, first, second
+    end
+    if type(key) ~= 'string' then
+        error(string.format('The method "predict:attachAll" takes the name of a collection of the state, not a %s.', type(key)), 2)
+    end
+    local group = self:newGroup(key, config, 'predict:attachAll', 4)
+    local attachment = Attachment.new(self)
+    self.attachments[attachment] = true
+    -- The prediction owns the listeners, which end with it.
+    attachment.addListener = self.callbacks:onAdd(parent, key, function(child)
+        if SchemaType.of(child) == nil then
+            error(string.format('The items of "%s" are no instances of the state, so a prediction cannot attach them.', key), 0)
+        end
+        self:attachPlan(child, self:planFor(group, child, false, 0))
+        attachment.children[child] = true
+    end, {owner = self})
+    attachment.removeListener = self.callbacks:onRemove(parent, key, function(child)
+        attachment.children[child] = nil
+        self:detach(child)
+    end, {owner = self})
+    return attachment
+end
+
+-- Makes a group of fields from the settings of `attach` or `attachAll`, whose plan each type of instance adapts to the fields it has.
+function Predict:newGroup(label, config, name, level)
+    if type(config) ~= 'table' then
+        error(string.format('The settings of "%s" are a table, not a %s.', name, type(config)), level)
+    end
+    local group = {label = label, config = config, reckon = false, fields = {}, plans = {}, basePlan = nil}
+    if type(config.fields) == 'table' and config.fields[1] ~= nil then
+        group.reckon = true
+        Predict.checkOptions(config, Predict.kReckonConfig, name, level + 1)
+        for index, field in ipairs(config.fields) do
+            if type(field) ~= 'string' then
+                error(string.format('The item %d of "fields" of "%s" is the name of a field, not a %s.', index, name, type(field)), level)
+            end
+            group.fields[index] = field
+        end
+    else
+        for field, value in pairs(config) do
+            if type(field) ~= 'string' then
+                error(string.format('The settings of "%s" name fields of the state, not a %s.', name, type(field)), level)
+            end
+            local options = value
+            if type(value) == 'string' then
+                options = {mode = value}
+            end
+            Predict.checkOptions(options, Predict.kFieldOptions, name, level + 1)
+            if options.mode ~= nil and not Predict.kFieldModes[options.mode] then
+                error(string.format('The mode of the field "%s" is "lerp", "extrapolate" or "damped", not "%s".', field, tostring(options.mode)), level)
+            end
+            group.fields[#group.fields + 1] = field
+        end
+        table.sort(group.fields)
+    end
+    group.basePlan = self:buildPlan(config, group.reckon, group.fields, label, name, level + 1)
+    return group
+end
+
+-- Returns the plan of a group for the type of `child`, which leaves out the fields that its type lacks, or raises when `strict`.
+function Predict:planFor(group, child, strict, level)
+    local schemaType = SchemaType.of(child)
+    local plan = group.plans[schemaType]
+    if plan ~= nil then
+        return plan
+    end
+    local kept = {}
+    for _, field in ipairs(group.fields) do
+        local numeric, exists = SchemaFields.isNumeric(child, field)
+        if exists and not numeric then
+            error(string.format('The field "%s" of the state holds no number, so a prediction cannot follow it.', field), level)
+        elseif exists then
+            kept[#kept + 1] = field
+        elseif strict then
+            error(string.format('The instance of the state has no field "%s".', field), level)
+        end
+    end
+    if #kept == #group.fields then
+        plan = group.basePlan
+    else
+        local config = {}
+        if group.reckon then
+            for key, value in pairs(group.config) do
+                config[key] = value
+            end
+            config.fields = kept
+        else
+            for _, field in ipairs(kept) do
+                config[field] = group.config[field]
+            end
+        end
+        plan = self:buildPlan(config, group.reckon, kept, group.label .. ':' .. schemaType.id, nil, level)
+    end
+    group.plans[schemaType] = plan
+    return plan
+end
+
+-- Builds the plan of a group: the profile of each field and, for reckoning, its step and settings.
+function Predict:buildPlan(config, reckon, fields, label, name, level)
+    local plan = {label = label, reckon = false, fieldProfiles = {}}
+    if not reckon then
+        for _, field in ipairs(fields) do
+            local value = config[field]
+            local options = type(value) == 'string' and {mode = value} or value
+            plan.fieldProfiles[#plan.fieldProfiles + 1] = {field = field, profile = self:groupProfile(options, label), angle = options.angle}
+        end
+        return plan
+    end
+
+    local mode = config.mode or self.mode
+    local defaults = self.reckonDefaults
+    local step = config.step or defaults.step
+    if mode == 'reckon' and step == nil then
+        error(string.format('The mode "reckon" of "%s" needs a "step" function, in its settings or in the options of "colyseus.newPredict".', name), level)
+    end
+    local profile = self:groupProfile({mode = mode, snap = config.snap, smoothMs = config.smoothMs}, label)
+    for _, field in ipairs(fields) do
+        plan.fieldProfiles[#plan.fieldProfiles + 1] = {field = field, profile = profile, angle = config.angle}
+    end
+    if mode == 'reckon' then
+        plan.reckon = true
+        plan.fields = fields
+        plan.step = step
+        plan.smoothMs = config.smoothMs or defaults.smoothMs
+        plan.substep = config.substep or defaults.substep
+        plan.snap = config.snap or defaults.snap
+        plan.snapshot = config.snapshot
+    end
+    return plan
+end
+
+-- Follows the fields of a plan on `instance`, with the reckoning run ahead by `forward()` milliseconds, or by the age of the last state of the server without it.
+function Predict:attachPlan(instance, plan, forward)
+    if plan.reckon then
+        local present = self:presentFunction()
+        local clock = self.clock
+        if forward == nil and present ~= nil then
+            forward = function()
+                local stamp = clock:lastServerTime()
+                return stamp > 0 and math.max(0, present() - stamp) or 0
+            end
+        end
+        self.reckonings[instance] = Reckoning.new(instance, plan.fields, {
+            step = plan.step,
+            substep = plan.substep,
+            snapshot = plan.snapshot,
+            forward = forward or function()
+                return 0
+            end,
+            elapsed = present or RoomClock.now,
+            smoothMs = plan.smoothMs,
+            snap = plan.snap,
+        })
+    end
+    for _, entry in ipairs(plan.fieldProfiles) do
+        self:track(instance, entry.field, entry.profile, entry.angle == true)
+    end
+end
+
+-- Returns the function of the present time of the server, the smooth render time of the clock unless the option `renderPresent` is `false`, or `nil` without a clock.
+function Predict:presentFunction()
+    local clock = self.clock
+    if clock == nil then
+        return nil
+    end
+    if self.renderPresent and clock.renderNow ~= nil then
+        return function()
+            return clock:renderNow()
+        end
+    end
+    return function()
+        return clock:serverNow()
+    end
+end
+
+function Predict:track(instance, field, profile, angle)
+    if self.slots[instance] ~= nil and self.slots[instance][field] ~= nil then
+        self:untrack(instance, field)
+    end
+    local slot = Slot.new(instance, field, profile, angle, instance[field] or 0, RoomClock.now())
+    local slots = self.slots[instance]
+    if slots == nil then
+        slots = {}
+        self.slots[instance] = slots
+    end
+    slots[field] = slot
+    slot.listener = self.callbacks:listen(instance, field, function(current)
+        self:sample(slot, current)
+    end, {owner = self})
+end
+
+-- Takes a value of the server, stamped with the time of the server of its patch while the clock heard the server and with the local time otherwise. A field that the server removes keeps its last value.
+function Predict:sample(slot, current)
+    if type(current) ~= 'number' then
+        return
+    end
+    local clock = self.clock
+    local serverTime = clock ~= nil and clock:lastServerTime() or 0
+    local now = serverTime > 0 and serverTime or RoomClock.now()
+    slot:sample(current, now, clock ~= nil and clock:patchInterval() or 0)
+end
+
+function Predict:untrack(instance, field)
+    local slots = self.slots[instance]
+    local slot = slots and slots[field]
+    if slot == nil then
+        return
+    end
+    slot.listener:disconnect()
+    slots[field] = nil
+    if next(slots) == nil then
+        self.slots[instance] = nil
+    end
+end
+
+-- Stops smoothing every field of `instance`, whose fields then read as the server sent them.
+function Predict:detach(instance)
+    local slots = self.slots[instance]
+    if slots ~= nil then
+        local fields = {}
+        for field in pairs(slots) do
+            fields[#fields + 1] = field
+        end
+        for _, field in ipairs(fields) do
+            self:untrack(instance, field)
+        end
+    end
+    self.reckonings[instance] = nil
+end
+
+-- Takes the time of the frame, which every value of the frame reads, and the local time without it.
+function Predict:tick(now)
+    if now == nil then
+        now = RoomClock.now()
+    elseif type(now) ~= 'number' then
+        error(string.format('The time of "predict:tick" is a number of milliseconds, not a %s.', type(now)), 2)
+    end
+    self.renderTime = now
+end
+
+-- Returns the smoothed value of a field, or the value of the server for a field that the prediction does not follow.
+function Predict:value(instance, field)
+    local slots = self.slots[instance]
+    local slot = slots and slots[field]
+    if slot == nil then
+        return instance[field]
+    end
+    return Predict.kComputers[slot.profile.mode](self, slot)
+end
+
+-- Returns the value of a field at the time `time` of the server, which a reckoned field runs to and every other field reads as `value` does.
+function Predict:valueAt(instance, field, time)
+    local slots = self.slots[instance]
+    local slot = slots and slots[field]
+    if slot == nil then
+        return instance[field]
+    end
+    if slot.profile.mode ~= 'reckon' then
+        return Predict.kComputers[slot.profile.mode](self, slot)
+    end
+    local reckoning = self.reckonings[instance]
+    local position = reckoning and reckoning.positions[field]
+    if position == nil then
+        return slot.value
+    end
+    return reckoning:reckonAt(time, self:baseTime())[position]
+end
+
+-- Writes the values of `fields` of an instance into `out`, or a new table, and returns it.
+function Predict:read(instance, fields, out)
+    out = out or {}
+    for _, field in ipairs(fields) do
+        out[field] = self:value(instance, field)
+    end
+    return out
+end
+
+-- Writes the values of `fields` of an instance at the time `time` of the server into `out`, or a new table, and returns it, reckoning the instance once.
+function Predict:readAt(instance, fields, time, out)
+    out = out or {}
+    local slots = self.slots[instance]
+    local reckoned
+    for _, field in ipairs(fields) do
+        local slot = slots and slots[field]
+        if slot == nil then
+            out[field] = instance[field]
+        elseif slot.profile.mode ~= 'reckon' then
+            out[field] = Predict.kComputers[slot.profile.mode](self, slot)
+        else
+            local reckoning = self.reckonings[instance]
+            local position = reckoning and reckoning.positions[field]
+            if position == nil then
+                out[field] = slot.value
+            else
+                reckoned = reckoned or reckoning:reckonAt(time, self:baseTime())
+                out[field] = reckoned[position]
+            end
+        end
+    end
+    return out
+end
+
+-- Returns the time of the server of the last state, or `nil` without a clock.
+function Predict:baseTime()
+    local clock = self.clock
+    return clock ~= nil and clock:lastServerTime() or nil
+end
+
+function Predict:computeLerp(slot)
+    local now = self.renderTime
+    local delay = slot.profile.delay
+    local clock = self.clock
+    local target = now - delay
+    if clock ~= nil and clock:lastServerTime() > 0 then
+        target = clock:serverNow() - delay - clock:smoothedRtt() / 2
+    end
+    return slot:lerp(now, target)
+end
+
+function Predict:computeExtrapolate(slot)
+    return slot:extrapolate(self.renderTime)
+end
+
+function Predict:computeDamped(slot)
+    return slot:damped(self.renderTime)
+end
+
+function Predict:computeReckon(slot)
+    local reckoning = self.reckonings[slot.instance]
+    if reckoning == nil or reckoning.positions[slot.field] == nil then
+        return slot.value
+    end
+    return reckoning:apply(slot.field, self.renderTime, self:baseTime())
+end
+
+function Predict:computeRaw(slot)
+    return slot.value
+end
+
+Predict.kComputers = {
+    lerp = Predict.computeLerp,
+    extrapolate = Predict.computeExtrapolate,
+    damped = Predict.computeDamped,
+    reckon = Predict.computeReckon,
+    raw = Predict.computeRaw,
+}
+
+-- Stops every smoothing and every listener of the prediction.
+function Predict:destroy()
+    if self.destroyed then
+        return
+    end
+    local attachments = {}
+    for attachment in pairs(self.attachments) do
+        attachments[#attachments + 1] = attachment
+    end
+    for _, attachment in ipairs(attachments) do
+        attachment:disconnect()
+    end
+    local instances = {}
+    for instance in pairs(self.slots) do
+        instances[#instances + 1] = instance
+    end
+    for instance in pairs(self.reckonings) do
+        if self.slots[instance] == nil then
+            instances[#instances + 1] = instance
+        end
+    end
+    for _, instance in ipairs(instances) do
+        self:detach(instance)
+    end
+    self.destroyed = true
+end
+
+return Predict

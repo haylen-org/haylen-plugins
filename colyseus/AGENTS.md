@@ -1,6 +1,6 @@
 # 🧭 Colyseus — plugin guide
 
-This folder is the Colyseus plugin of Haylen: the client of Colyseus, written in Lua alone in `source/`: the client, the rooms, the clock, the authentication and the HTTP client in `source/`, the input of a room in `source/input/`, and the decoder of the schemas in `source/schema/`. The plugin owns no permission and has no native part. This file is binding for every change of the plugin.
+This folder is the Colyseus plugin of Haylen: the client of Colyseus, written in Lua alone in `source/`: the client, the rooms, the clock, the authentication and the HTTP client in `source/`, the input of a room in `source/input/`, the decoder of the schemas in `source/schema/` and the prediction of the state in `source/predict/`. The plugin owns no permission and has no native part. This file is binding for every change of the plugin.
 
 ## Rules
 
@@ -12,10 +12,11 @@ This folder is the Colyseus plugin of Haylen: the client of Colyseus, written in
 - Every asynchronous call goes through `source/call.lua`, so it takes `owner`, `cancel` and `timeout` and fails in the shape `{code, message, data}`.
 - The input encoder writes the same bytes as the `InputEncoder` of `@colyseus/schema/input`, field by field in the order of their indexes.
 - The API keeps the vocabulary of Haylen: options in one table whose unknown keys raise `Unknown option "<key>".`, listeners with an `owner` through `haylen.signal`, and positions and keys that count from 1.
+- The prediction matches the prediction of the SDK of Colyseus, `Predict` and its modes, function by function, with its constants and defaults, in the vocabulary of Haylen.
 - Every change updates `README.md`, which documents the complete Lua API.
 
 ## Verify
 
-- Lua: `luac -p source/*.lua source/input/*.lua source/schema/*.lua`.
+- Lua: `luac -p source/*.lua source/input/*.lua source/schema/*.lua source/predict/*.lua`.
 - The input encoder: the deltas and the unreliable rings that the `InputEncoder` of `@colyseus/schema/input` writes for an input of every primitive type, compared byte by byte.
 - The decoder: the state, the patches and the reflection that the `Encoder` and `Reflection.encode` of `@colyseus/schema` write for a schema with every kind of field and collection, decoded by the plugin with the listeners of every change.
