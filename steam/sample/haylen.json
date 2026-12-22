@@ -1,0 +1,25 @@
+{
+    "name": "Haylen Steam",
+    "identifier": "com.haylen.app.steam",
+    "version": "1.0.0",
+    "category": "game",
+    "description": "The sample of the Steam plugin, which runs as the Steamworks example app 480 and shows the state of Steam, unlocks an achievement, counts a stat, opens the overlay and hosts a lobby whose members greet each other through the network of Steam.",
+    "window": {
+        "title": "Haylen Steam",
+        "width": 1280,
+        "height": 720,
+        "resizable": true
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "clearColor": "#FF101418",
+    "plugins": {
+        "steam": {
+            "path": "..",
+            "parameters": {"appId": "480"}
+        }
+    }
+}

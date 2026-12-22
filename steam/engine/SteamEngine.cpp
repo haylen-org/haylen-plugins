@@ -1,0 +1,89 @@
+#include "SteamEngine.hpp"
+
+#include <string>
+#include <utility>
+
+#include "Contract.hpp"
+#include "haylen/contract/c/HaylenCore.h"
+#include "haylen/contract/c/HaylenPlatform.h"
+
+// The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
+extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_steam(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
+    static_cast<void>(kernel);
+    return steam::SteamEngine::define(definition);
+}
+
+namespace steam {
+
+SteamEngine SteamEngine::instance;
+
+HaylenResult SteamEngine::define(HaylenPluginDefinition* definition) {
+    instance.requirements = {{
+        {.service = Contract::text(HAYLEN_CORE_LIFETIMES_SERVICE), .flags = 0, .resolved = &instance.lifetimes},
+        {.service = Contract::text(HAYLEN_CORE_PROCESS_SERVICE), .flags = 0, .resolved = &instance.process},
+        {.service = Contract::text(HAYLEN_CORE_LOG_SERVICE), .flags = 0, .resolved = &instance.logs},
+        {.service = Contract::text(HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE), .flags = 0, .resolved = &instance.services.replies},
+    }};
+    instance.provisions = {{
+        {.service = Contract::text(HAYLEN_PLATFORM_TEXT_INPUT_SERVICE), .object = {&SteamKeyboard::kTable, &instance.keyboard}, .flags = HAYLEN_PROVISION_WRAPS, .wrapped = &instance.keyboard.wrapped, .before = {}, .after = {}},
+    }};
+
+    *definition = {};
+    definition->contractVersion = HAYLEN_CONTRACT_VERSION;
+    definition->scope = HAYLEN_PLUGIN_SCOPE_PROCESS;
+    definition->id = Contract::text(kId);
+    definition->name = Contract::text("Steam");
+    definition->version = Contract::text("1.0.0");
+    definition->provisions = instance.provisions.data();
+    definition->provisionCount = instance.provisions.size();
+    definition->requirements = instance.requirements.data();
+    definition->requirementCount = instance.requirements.size();
+    definition->self = &instance;
+    definition->startProcess = &SteamEngine::startProcess;
+    definition->stopProcess = &SteamEngine::stopProcess;
+    definition->start = &SteamEngine::start;
+    definition->stop = &SteamEngine::stop;
+    return HAYLEN_RESULT_OK;
+}
+
+// An app that runs without Steam, such as a build for another store, keeps running, and the Lua API answers why Steam is not there.
+HaylenResult SteamEngine::startProcess(void* self, const HaylenKernel*, HaylenError* error) {
+    auto* part = static_cast<SteamEngine*>(self);
+    return Contract::guard(error, [&]() -> HaylenResult {
+        std::string reason;
+        const SteamClient::Start started = part->client.start(reason);
+        if (started == SteamClient::Start::Relaunch) {
+            return static_cast<const HaylenCoreProcessTable*>(part->process.table)->exit(part->process.self, 0, Contract::text(reason), error);
+        }
+        if (started == SteamClient::Start::Unavailable) {
+            part->log(HAYLEN_CORE_LOG_LEVEL_WARNING, reason);
+        }
+        return HAYLEN_RESULT_OK;
+    });
+}
+
+void SteamEngine::stopProcess(void* self) {
+    static_cast<SteamEngine*>(self)->client.shutdown();
+}
+
+HaylenResult SteamEngine::start(void* self, const HaylenKernel* kernel, HaylenError* error) {
+    auto* part = static_cast<SteamEngine*>(self);
+    return Contract::guard(error, [&]() -> HaylenResult {
+        part->session = std::make_unique<SteamSession>(part->client, part->keyboard, SteamBridge(part->services));
+        return part->session->start(kernel, part->lifetimes, error);
+    });
+}
+
+void SteamEngine::stop(void* self) {
+    static_cast<SteamEngine*>(self)->session.reset();
+}
+
+void SteamEngine::log(std::uint32_t level, std::string_view message) const {
+    HaylenCoreLogRecord record{};
+    record.header.type = HAYLEN_CORE_LOG_RECORD_TYPE;
+    record.level = level;
+    record.message = Contract::text(message);
+    static_cast<const HaylenCoreLogTable*>(logs.table)->write(logs.self, &record, nullptr);
+}
+
+} // namespace steam

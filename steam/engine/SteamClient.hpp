@@ -1,0 +1,131 @@
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include <steam/isteamnetworkingmessages.h>
+#include <steam/isteamnetworkingutils.h>
+#include <steam/steam_api.h>
+
+#include "SteamModule.hpp"
+
+namespace steam {
+
+// The client of Steam for the whole process: it loads the Steam API library, starts the API before the first engine, finds the interfaces of the SDK and dispatches the callbacks of Steam by hand on the frame thread, so every part of the plugin hears them without the global objects of the SDK. Each part listens and waits for calls in a group of its own, which it forgets as it ends, so no callback reaches a part that is gone.
+class SteamClient final {
+  public:
+    // The interfaces of the SDK that the plugin uses, which stay valid until the API shuts down.
+    struct Interfaces {
+        ISteamUser* user = nullptr;
+        ISteamFriends* friends = nullptr;
+        ISteamUtils* utils = nullptr;
+        ISteamApps* apps = nullptr;
+        ISteamUserStats* stats = nullptr;
+        ISteamRemoteStorage* storage = nullptr;
+        ISteamUGC* workshop = nullptr;
+        ISteamMatchmaking* matchmaking = nullptr;
+        ISteamNetworkingMessages* messages = nullptr;
+        ISteamNetworkingUtils* networking = nullptr;
+        ISteamInput* input = nullptr;
+    };
+
+    // What the start of the API found: a running client, a relaunch through Steam that the process must end for, or the reason Steam is not there.
+    enum class Start { Running, Relaunch, Unavailable };
+
+    using Listener = std::function<void(const void* data)>;
+    using Completion = std::function<void(const void* data, bool failed)>;
+
+    // Loads the library and starts the API, and answers why it did not in `reason`.
+    [[nodiscard]] Start start(std::string& reason);
+    void shutdown();
+
+    [[nodiscard]] bool isRunning() const {
+        return running;
+    }
+
+    [[nodiscard]] const std::string& getReason() const {
+        return reason;
+    }
+
+    [[nodiscard]] const Interfaces& getInterfaces() const {
+        return interfaces;
+    }
+
+    [[nodiscard]] AppId_t getAppId() const;
+
+    // Makes a group of listeners and waits, which `forget` ends at once.
+    [[nodiscard]] std::uint64_t createGroup();
+    void forget(std::uint64_t group);
+
+    // Calls the listener with the struct of every callback of the id, such as `LobbyChatUpdate_t::k_iCallback`.
+    void listen(std::uint64_t group, int callback, Listener listener);
+
+    // Calls the completion once with the result of an asynchronous call of the SDK, whose struct has the callback id `expected`.
+    void await(std::uint64_t group, SteamAPICall_t call, int expected, Completion completion);
+
+    // Runs the callbacks that Steam queued, on the frame thread.
+    void dispatch();
+
+  private:
+    using InitFunction = ESteamAPIInitResult(const char* versions, SteamErrMsg* message);
+    using RestartFunction = bool(std::uint32_t app);
+    using ShutdownFunction = void();
+    using UserFunction = HSteamUser();
+    using PipeFunction = HSteamPipe();
+    using InterfaceFunction = void*(HSteamUser user, const char* version);
+    using DispatchInitFunction = void();
+    using RunFrameFunction = void(HSteamPipe pipe);
+    using NextCallbackFunction = bool(HSteamPipe pipe, CallbackMsg_t* message);
+    using FreeCallbackFunction = void(HSteamPipe pipe);
+    using CallResultFunction = bool(HSteamPipe pipe, SteamAPICall_t call, void* result, int size, int expected, bool* failed);
+
+    struct Listening {
+        std::uint64_t group = 0;
+        int callback = 0;
+        Listener listener;
+    };
+
+    struct Waiting {
+        std::uint64_t group = 0;
+        int expected = 0;
+        Completion completion;
+    };
+
+    // The Steam id of the app that the build step writes next to the app, which the relaunch through Steam needs, or 0 for a run without it, such as a Debug run that names the app in the environment.
+    [[nodiscard]] static std::uint32_t readAppId();
+
+    [[nodiscard]] bool resolve();
+    [[nodiscard]] static std::string getVersions();
+    void findInterfaces();
+    void complete(const SteamAPICallCompleted_t& completed);
+    void deliver(int callback, const void* data);
+
+    std::unique_ptr<SteamModule> module;
+    std::string reason;
+    bool running = false;
+    HSteamPipe pipe = 0;
+    Interfaces interfaces;
+    std::uint64_t nextGroup = 1;
+    std::vector<Listening> listeners;
+    std::vector<Listening> delivering;
+    std::map<SteamAPICall_t, Waiting> waits;
+    std::vector<std::uint8_t> result;
+
+    InitFunction* init = nullptr;
+    RestartFunction* restart = nullptr;
+    ShutdownFunction* shutdownApi = nullptr;
+    UserFunction* getUser = nullptr;
+    PipeFunction* getPipe = nullptr;
+    InterfaceFunction* findInterface = nullptr;
+    DispatchInitFunction* dispatchInit = nullptr;
+    RunFrameFunction* runFrame = nullptr;
+    NextCallbackFunction* nextCallback = nullptr;
+    FreeCallbackFunction* freeCallback = nullptr;
+    CallResultFunction* callResult = nullptr;
+};
+
+} // namespace steam

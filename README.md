@@ -52,6 +52,7 @@ The README of each plugin documents its installation, its parameters, its setup 
 | [`revenuecat`](revenuecat) | In-app purchases and subscriptions through RevenueCat, with offerings, purchases, restores, entitlements and the user of the app. | iOS, Mac Catalyst, tvOS, macOS, Android |
 | [`share`](share) | The share sheet of the system for a text, a url and files. | iOS, Mac Catalyst, visionOS, macOS, Android, Web, Windows |
 | [`sofa`](sofa) | The responses of the ears of a head from SOFA files, as the asset type `sofa.hrtfSet`, for the binaural voices of the mixer. | iOS, Mac Catalyst, tvOS, visionOS, macOS, Android, Web, Windows, Linux |
+| [`steam`](steam) | Steamworks on the desktops: the user, achievements, stats, leaderboards, Steam Cloud, the overlay, rich presence, downloadable content, the Workshop, Steam Input and the floating keyboard, with lobbies, matches and sign-in through `haylen.net`. | macOS, Windows, Linux |
 | [`watch-companion`](watch-companion) | A watch app on the Apple Watch and Wear OS with the screens that the app describes as Lua tables, the complications and the tile of its summary, and the actions of the watch, which wake the app of the phone. | iOS, Android |
 | [`webview`](webview) | A web page inside the app with the web view of each system, from the web or from the package, in a node of a GUI or over the screen, with the sites that it opens, its loading, scripts of the app and JSON messages between the page and Lua both ways. | iOS, Mac Catalyst, visionOS, macOS, Android, Web, Windows, Linux |
 

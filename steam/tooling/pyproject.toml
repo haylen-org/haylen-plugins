@@ -1,0 +1,14 @@
+[project]
+name = "steam-tools"
+version = "1.0.0"
+description = "The build step of the Steam plugin of Haylen, which places the Steam API library next to the app."
+requires-python = ">=3.12"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.9,<1"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "steam_tools"
+module-root = ""
