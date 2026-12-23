@@ -3,7 +3,7 @@
     "identifier": "com.haylen.app.cardisplay",
     "version": "1.0.0",
     "category": "utility",
-    "description": "The sample of the Car Display plugin, which shows a navigation app on the car display with its map, its places and an alert, and logs every event of the car.",
+    "description": "The sample of the Car Display plugin, which shows an app of each category on the car display with its map, its templates and an alert, and logs every event of the car.",
     "orientation": "any",
     "window": {
         "title": "Haylen Car Display",
@@ -31,5 +31,12 @@
                 "androidCluster": true
             }
         }
+    },
+    "profiles": {
+        "pointsOfInterest": {"parameters": {"car-display": {"carPlayEntitlement": "com.apple.developer.carplay-parking", "navigationScenes": false, "androidCategory": "androidx.car.app.category.POI", "androidCluster": false}}},
+        "iot": {"parameters": {"car-display": {"carPlayEntitlement": "com.apple.developer.carplay-driving-task", "navigationScenes": false, "androidCategory": "androidx.car.app.category.IOT", "androidCluster": false}}},
+        "weather": {"parameters": {"car-display": {"carPlayEntitlement": "com.apple.developer.carplay-public-safety", "navigationScenes": false, "androidCategory": "androidx.car.app.category.WEATHER", "androidCluster": false}}},
+        "audio": {"parameters": {"car-display": {"carPlayEntitlement": "com.apple.developer.carplay-audio", "navigationScenes": false}}},
+        "communication": {"parameters": {"car-display": {"carPlayEntitlement": "com.apple.developer.carplay-communication", "navigationScenes": false}}}
     }
 }
