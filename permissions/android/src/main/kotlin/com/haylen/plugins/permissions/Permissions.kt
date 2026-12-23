@@ -19,13 +19,18 @@ object Permissions {
         fun answer(state: String, message: String, missing: List<Map<*, *>>)
     }
 
+    // The permissions of one plugin by name, with its context, which reads the application and the manifest.
+    private class Declared(val context: HaylenPluginContext) {
+        val permissions = HashMap<String, Permission>()
+    }
+
     // A request that waits for its prompt, with the permissions of the manifest it asks for and the context of the app that reads its answer.
     private class Request(val permission: Permission, val asked: Array<String>, val answer: Answer, val application: Context)
 
     private const val LAUNCHER_KEY = "haylen.permissions.request"
     private const val PREFERENCES = "com.haylen.plugins.permissions"
 
-    private val declared = HashMap<String, HashMap<String, Permission>>()
+    private val declared = HashMap<String, Declared>()
     private var launcher: ActivityResultLauncher<Array<String>>? = null
 
     // The context of the Permissions plugin, whose activity shows the prompts and tells whether Android still shows them.
@@ -47,7 +52,7 @@ object Permissions {
     // Adds a permission that the plugin of the context declares in the `permissions` of its `plugin.json`, so the handlers `<id>.permission` and `<id>.requestPermission` answer for it. Throws an `IllegalArgumentException` for a name that the plugin added before.
     fun add(context: HaylenPluginContext, permission: Permission) {
         val first = synchronized(declared) {
-            val permissions = declared.getOrPut(context.id()) { HashMap() }
+            val permissions = declared.getOrPut(context.id()) { Declared(context) }.permissions
             if (permissions.containsKey(permission.name)) {
                 throw IllegalArgumentException("The plugin \"${context.id()}\" added the permission \"${permission.name}\" twice.")
             }
@@ -77,6 +82,22 @@ object Permissions {
         }
     }
 
+    // Answers the state of the permission `name` that the plugin `plugin` added, such as `camera` of the plugin `camera`, on the main thread and without a prompt, for a plugin that builds on that permission and lists its owner in the `dependencies` of its `plugin.json`. A state of `denied` comes with the sentence that says how the app asks again. Throws an `IllegalArgumentException` for a permission that the plugin did not add.
+    fun state(plugin: String, name: String, answer: Answer) {
+        val (owner, permission) = findDeclared(plugin, name)
+        owner.runOnMainThread {
+            check(permission, owner.application(), owner.requirements()) { state, message, missing -> answer.answer(state, if (state == "denied") refusal(plugin, permission, state) else message, missing) }
+        }
+    }
+
+    // Asks the person for the permission `name` that the plugin `plugin` added, where the app does not hold it yet, and answers its state as `state` does. A request that ended without the prompt of the system answers `prompt` with the sentence that says so, or `unknown` where no activity exists.
+    fun request(plugin: String, name: String, answer: Answer) {
+        val (owner, permission) = findDeclared(plugin, name)
+        owner.runOnMainThread {
+            ask(permission, owner.application(), owner.requirements()) { state, message, missing -> answer.answer(state, if (state == "denied" || state == "prompt") refusal(plugin, permission, state) else message, missing) }
+        }
+    }
+
     // The sentence of a use of the capability that a request did not allow, the same on every platform: after `prompt`, where the system did not show its prompt, it says that the app may ask again later, and after `denied` it names how to ask for it again.
     fun refusal(plugin: String, permission: Permission, answered: String): String {
         val call = "$plugin.requestPermission('${permission.name}')"
@@ -100,8 +121,13 @@ object Permissions {
         }
     }
 
+    private fun findDeclared(plugin: String, name: String): Pair<HaylenPluginContext, Permission> {
+        val found = synchronized(declared) { declared[plugin]?.let { owner -> owner.permissions[name]?.let { Pair(owner.context, it) } } }
+        return found ?: throw IllegalArgumentException("The plugin \"$plugin\" added no permission \"$name\". List the plugin in the \"dependencies\" of the \"plugin.json\" that builds on its permission.")
+    }
+
     private fun find(plugin: String, name: String): Permission? {
-        return synchronized(declared) { declared[plugin]?.get(name) }
+        return synchronized(declared) { declared[plugin]?.permissions?.get(name) }
     }
 
     private fun failUnsupported(reply: HaylenReply, message: String, missing: List<Map<*, *>>) {

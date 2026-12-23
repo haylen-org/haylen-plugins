@@ -1,0 +1,44 @@
+{
+    "name": "Haylen Room",
+    "identifier": "com.haylen.app.room",
+    "version": "1.0.0",
+    "category": "utility",
+    "description": "Places blocks in the room of the person through a session of augmented reality of the Augmented Reality plugin.",
+    "orientation": "any",
+    "window": {
+        "title": "Haylen Room",
+        "width": 1280,
+        "height": 820,
+        "resizable": true
+    },
+    "design": {
+        "width": 1280,
+        "height": 820,
+        "scaling": "none"
+    },
+    "ui": {
+        "scaleMode": "physical"
+    },
+    "clearColor": "#FF101418",
+    "splash": {
+        "logo": "logo.png",
+        "background": "#FF101418"
+    },
+    "graphics3d": {
+        "features": ["screenEffects"]
+    },
+    "plugins": {
+        "permissions": {
+            "path": "../../permissions"
+        },
+        "camera": {
+            "path": "../../camera",
+            "parameters": {
+                "cameraUsage": "The app shows your room and places blocks in it."
+            }
+        },
+        "augmented-reality": {
+            "path": ".."
+        }
+    }
+}

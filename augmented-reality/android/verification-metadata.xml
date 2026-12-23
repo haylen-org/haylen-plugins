@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="https://schema.gradle.org/dependency-verification https://schema.gradle.org/dependency-verification/dependency-verification-1.4.xsd">
+   <components>
+      <component group="androidx.annotation" name="annotation" version="1.3.0">
+         <artifact name="annotation-1.3.0.module">
+            <sha256 value="9516c2ae44284ea0bd3d0eade0ee638879b708cbe31e3af92ba96c300604ebc3" origin="The file of the Maven repository of Google"/>
+         </artifact>
+      </component>
+      <component group="com.google.ar" name="core" version="1.58.0">
+         <artifact name="core-1.58.0.aar">
+            <sha256 value="250533f8e8a3190db715bdb704ae6c757d3fe9dac094690c35351d98ddc4a567" origin="The file of the Maven repository of Google"/>
+         </artifact>
+         <artifact name="core-1.58.0.pom">
+            <sha256 value="8bf27eb1aaa3060c83aedbd5c0c0050147dbfdffbe26fe71d18003885f455b77" origin="The file of the Maven repository of Google"/>
+         </artifact>
+      </component>
+   </components>
+</verification-metadata>

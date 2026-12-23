@@ -1,0 +1,20 @@
+{
+    "contract": 245,
+    "id": "augmented-reality",
+    "name": "Augmented Reality",
+    "version": "1.0.0",
+    "description": "Augmented reality on a phone or a tablet: the runtime of haylen.xr for sessions of the mode immersiveAr, over ARKit on iOS and iPadOS and over ARCore on Android, with the camera behind the world, the planes and the meshes of the room, hit tests, anchors, the light and the depth.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {
+        "lua": {},
+        "android": {"module": "android", "class": "com.haylen.plugins.augmentedreality.AugmentedRealityPlugin"},
+        "engine": {"platforms": ["ios", "android"], "cmake": "engine", "entry": "haylen_plugin_augmented_reality"}
+    },
+    "dependencies": {"camera": "1.0.0"},
+    "contributions": [
+        {"type": "apple.framework", "platforms": ["ios"], "name": "ARKit.framework"},
+        {"type": "apple.framework", "platforms": ["ios"], "name": "AVFoundation.framework"},
+        {"type": "apple.framework", "platforms": ["ios"], "name": "CoreGraphics.framework"},
+        {"type": "apple.framework", "platforms": ["ios"], "name": "CoreVideo.framework"}
+    ]
+}
