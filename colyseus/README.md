@@ -441,7 +441,7 @@ A room that the client joined.
 | `room.name` | The name of the room. |
 | `room.roomId` | The ID of the room. |
 | `room.sessionId` | The ID of the client in the room. |
-| `room.state` | The root instance of the state, or `nil` before the first state. |
+| `room.state` | The root instance of the state, or `nil` before the room joined. Its fields read `nil` until the first state arrives, right after the join, which `room:onStateChange` hears. |
 | `room.connected` | Whether the room joined and its connection is open. |
 | `room.reconnectionToken` | The token with which `client:reconnect` joins the room again. |
 | `room.clock` | The [`RoomClock`](#roomclock) of the room. The app may replace it with a table that has the same methods. |
@@ -865,6 +865,34 @@ haylen --json app build tests --target player > build/colyseus-tests.json
 ```
 
 The variable `sdk` names the folder of the desktop SDK, and `package` the staged package that the result of the build names. The argument `--only` picks the parts, and `codec` alone needs no server. The argument `--server` names the address of a server on another machine, which `haylen app run tests --target <target>` uses for a device.
+
+## Sample
+
+The app in `sample/` is a game with its server beside it in `sample/server`: up to four players gather fireflies in a meadow, a dash into another runner scatters some of the ones it holds, and robots take the seats that are free. The server alone moves the runners and counts, and the client shows how the parts of the plugin work together:
+
+- **The runner of the player** moves at once through `predict:reconciler`, whose `step` in `source/runner-motion.lua` repeats the one of `server/runner-motion.mjs` line by line, and its inputs travel through `room:input`.
+- **The other runners** move smoothly between the patches through `predict:attachAll` with the mode `lerp`.
+- **A caught firefly** leaves the meadow at once through `predict:defineEvent`, which the removal of the firefly on the server confirms.
+- **The clock and the notices** come from `callbacks:listen`, `room:onMessage`, `room:onDrop` and `room:onReconnect`. A connection that drops keeps its seat for 20 seconds.
+
+Start the server with Node.js 22 or newer. It listens on the port `2567` of this machine alone, and the variables `HOST` and `PORT` name another address, such as `HOST=0.0.0.0` for the devices of the local network:
+
+```sh
+cd sample/server
+npm ci
+npm start
+```
+
+Then run the app, as many times and on as many platforms as there are players:
+
+```sh
+haylen app run sample
+haylen app run sample --target web
+haylen app run sample --target ios-simulator
+haylen app run sample --target android -- --server 10.0.2.2:2567
+```
+
+The menu asks for the name of the player and the address of the server, which the argument `--server` fills in. The Android emulator reaches this machine at `10.0.2.2`, and a device takes the address of this machine on the local network. The app reaches a plain `ws://` server, so its `haylen.json` allows the local network on Apple platforms and cleartext traffic on Android, which a game with a server on `wss://` leaves out.
 
 ## Limits
 

@@ -1,0 +1,21 @@
+{
+    "name": "haylen-colyseus-sample-server",
+    "version": "1.0.0",
+    "private": true,
+    "type": "module",
+    "description": "The server of the sample of the Colyseus plugin of Haylen.",
+    "scripts": {
+        "start": "node server.mjs"
+    },
+    "engines": {
+        "node": ">=22"
+    },
+    "dependencies": {
+        "@colyseus/core": "0.18.30",
+        "@colyseus/schema": "5.0.53",
+        "@colyseus/ws-transport": "0.18.5"
+    },
+    "allowScripts": {
+        "msgpackr-extract": false
+    }
+}

@@ -17,11 +17,13 @@ This folder is the Colyseus plugin of Haylen: the client of Colyseus, written in
 - The input encoder writes the same bytes as the `InputEncoder` of `@colyseus/schema/input`, field by field in the order of their indexes.
 - Where the SDK leaves a choice, the API keeps the vocabulary of Haylen: options in one table whose unknown keys raise `Unknown option "<key>".`, listeners with an `owner` through `haylen.signal` that return the callable `Listener` of `source/listener.lua`, and positions and keys that count from 1.
 - The prediction matches the prediction of the SDK of Colyseus, `Predict` and its modes, function by function, with its names, constants and defaults.
+- The sample in `sample/` is a game with its real server in `sample/server`, pinned to the latest release of Colyseus as `tests/server` is. The files `source/runner-motion.lua` and `server/runner-motion.mjs` compute the same motion in the same order with the same values, so a change of one is the same change of the other, and the server alone decides what counts.
 - Every change updates `README.md`, which documents the complete Lua API.
 
 ## Verify
 
-- Lua: `luac -p source/*.lua source/input/*.lua source/schema/*.lua source/predict/*.lua source/transport/*.lua tests/source/*.lua`.
+- Lua: `luac -p source/*.lua source/input/*.lua source/schema/*.lua source/predict/*.lua source/transport/*.lua tests/source/*.lua sample/source/*.lua`.
 - The tests: `npm ci` and `npm start` in `tests/server`, then `haylen app build tests --target player` and the headless player of the desktop SDK on the staged package, which exits with `0`, as `README.md` shows. They run against a real server of the latest release of Colyseus over both transports, and a new release reaches `tests/server` in the same change that adopts it.
+- The sample: `npm ci` and `npm start` in `sample/server`, then `haylen app run sample` on two platforms at once, which play in the same meadow with no warning in the log.
 - The input encoder: the deltas and the unreliable rings that the `InputEncoder` of `@colyseus/schema/input` writes for an input of every primitive type, compared byte by byte.
 - The decoder: the state, the patches and the reflection that the `Encoder` and `Reflection.encode` of `@colyseus/schema` write for a schema with every kind of field and collection, decoded by the plugin with the listeners of every change.

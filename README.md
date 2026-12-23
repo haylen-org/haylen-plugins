@@ -89,6 +89,7 @@ Without `--reference`, the command copies the plugin into `plugins/device-camera
 ## Samples and labs
 
 - The system plugins each have a sample app in `sample/`, which references the plugin with `"path": ".."` and has a button for each call.
+- [`colyseus/sample`](colyseus/sample) is a game for up to four players with its Colyseus server beside it, which players of every platform join at once.
 - [`plugin-lab`](plugin-lab) is a Lua app that references the SDK plugins and logs what each call answers, so they are checked on each platform from one app. It runs with the test ads of Google and with placeholder keys and configuration files in `plugin-lab/platform/firebase/` that name no real Firebase project or RevenueCat key, so everything builds, starts and answers, while the calls that need a real account fail with the typed codes of each plugin.
 - [`pack-lab`](pack-lab) is a Lua app with two named packs of content and the two store plugins that deliver them, so a Release build checks the delivery of packs by Google Play and the App Store.
 

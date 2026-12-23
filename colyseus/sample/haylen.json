@@ -1,0 +1,38 @@
+{
+    "name": "Haylen Colyseus",
+    "identifier": "com.haylen.app.colyseus",
+    "version": "1.0.0",
+    "category": "game",
+    "description": "The sample of the Colyseus plugin, where up to four players gather fireflies in a meadow that the Colyseus server of the folder server keeps, from any platform, the page of a browser included.",
+    "orientation": "landscape",
+    "window": {
+        "title": "Haylen Colyseus",
+        "width": 1280,
+        "height": 720,
+        "resizable": true
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "clearColor": "#FF101E16",
+    "platforms": {
+        "ios": {"infoPlist": {"NSAppTransportSecurity": {"NSAllowsLocalNetworking": true}}},
+        "catalyst": {"infoPlist": {"NSAppTransportSecurity": {"NSAllowsLocalNetworking": true}}},
+        "tvos": {"infoPlist": {"NSAppTransportSecurity": {"NSAllowsLocalNetworking": true}}},
+        "visionos": {"infoPlist": {"NSAppTransportSecurity": {"NSAllowsLocalNetworking": true}}},
+        "macos": {"infoPlist": {"NSAppTransportSecurity": {"NSAllowsLocalNetworking": true}}},
+        "android": {"manifest": {"applicationAttributes": {"usesCleartextTraffic": "true"}}}
+    },
+    "plugins": {
+        "system-permissions": {"path": "../../system-permissions"},
+        "local-network": {
+            "path": "../../local-network",
+            "parameters": {
+                "localNetworkUsage": "The meadow of the game runs on a server of the local network."
+            }
+        },
+        "colyseus": {"path": ".."}
+    }
+}
