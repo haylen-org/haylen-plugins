@@ -28,11 +28,11 @@
         "features": ["screenEffects"]
     },
     "plugins": {
-        "permissions": {
-            "path": "../../permissions"
+        "system-permissions": {
+            "path": "../../system-permissions"
         },
-        "camera": {
-            "path": "../../camera",
+        "device-camera": {
+            "path": "../../device-camera",
             "parameters": {
                 "cameraUsage": "The app shows your room, places blocks in it and follows a person whom the camera sees."
             }

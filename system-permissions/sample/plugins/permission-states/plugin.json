@@ -1,0 +1,19 @@
+{
+    "contract": 122,
+    "id": "permission-states",
+    "name": "Permission States",
+    "version": "1.0.0",
+    "description": "A plugin of the sample of the System Permissions plugin that owns a permission of every state, held, asked, refused, untold and absent, and a method that uses one of them.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {
+        "lua": {},
+        "apple": {"class": "PermissionStatesPlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.permissionstates.PermissionStatesPlugin"},
+        "web": {"module": "web/permission-states.js"}
+    },
+    "dependencies": {"system-permissions": "1.0.0"},
+    "permissions": ["held", "asked", "refused", "untold", "absent"],
+    "contributions": [
+        {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "UserNotifications.framework"}
+    ]
+}

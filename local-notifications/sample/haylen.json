@@ -1,0 +1,32 @@
+{
+    "name": "Haylen Local Notifications",
+    "identifier": "com.haylen.app.localnotifications",
+    "version": "1.0.0",
+    "category": "utility",
+    "description": "The sample of the Local Notifications plugin, with a button for every call.",
+    "orientation": "any",
+    "window": {
+        "title": "Haylen Local Notifications",
+        "width": 1280,
+        "height": 720,
+        "resizable": true
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "clearColor": "#FF101418",
+    "splash": {
+        "logo": "logo.png",
+        "background": "#FF101418"
+    },
+    "plugins": {
+        "system-permissions": {
+            "path": "../../system-permissions"
+        },
+        "local-notifications": {
+            "path": ".."
+        }
+    }
+}

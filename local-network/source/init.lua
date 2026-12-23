@@ -1,14 +1,14 @@
--- Lua API of the Local Network plugin, which an app loads with `require('local-network')`. The native part of each platform answers the permission `localNetwork`, which the plugin declares to the Permissions plugin, shows the picker of the services of the local network and advertises a service of the app.
+-- Lua API of the Local Network plugin, which an app loads with `require('local-network')`. The native part of each platform answers the permission `localNetwork`, which the plugin declares to the System Permissions plugin, shows the picker of the services of the local network and advertises a service of the app.
 local async = require('async')
 local bridge = require('haylen.bridge')
 local haylen = require('haylen')
-local permissions = require('permissions')
+local systemPermissions = require('system-permissions')
 local scene = require('haylen.scene')
 
 local handle = bridge.plugin('local-network')
 local localNetwork = {}
 
-local permission = permissions.declare('local-network', {'localNetwork'})
+local permission = systemPermissions.declare('local-network', {'localNetwork'})
 
 local kApple = {ios = true, tvos = true, macos = true}
 

@@ -22,8 +22,8 @@
         "background": "#FF101418"
     },
     "plugins": {
-        "permissions": {
-            "path": "../../permissions"
+        "system-permissions": {
+            "path": "../../system-permissions"
         },
         "bluetooth": {
             "path": ".."

@@ -1,6 +1,6 @@
 package com.haylen.plugins.localnetwork
 
-import com.haylen.plugins.permissions.Permissions
+import com.haylen.plugins.systempermissions.Permissions
 import dev.haylen.plugin.HaylenPlugin
 import dev.haylen.plugin.HaylenPluginContext
 import org.json.JSONObject

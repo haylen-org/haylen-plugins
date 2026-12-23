@@ -1,0 +1,18 @@
+{
+    "contract": 122,
+    "id": "haptic-feedback",
+    "name": "Haptic Feedback",
+    "version": "1.0.0",
+    "description": "Vibrates the device and plays the impacts, selection ticks and notification feedback of its haptic engine.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {
+        "lua": {},
+        "engine": {"platforms": ["macos", "windows", "linux"], "cmake": "engine", "entry": "haylen_plugin_haptic_feedback"},
+        "apple": {"class": "HapticFeedbackPlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.hapticfeedback.HapticFeedbackPlugin"},
+        "web": {"module": "web/haptic-feedback.js"}
+    },
+    "contributions": [
+        {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "CoreHaptics.framework"}
+    ]
+}

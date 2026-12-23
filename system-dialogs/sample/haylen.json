@@ -1,0 +1,29 @@
+{
+    "name": "Haylen System Dialogs",
+    "identifier": "com.haylen.app.systemdialogs",
+    "version": "1.0.0",
+    "category": "utility",
+    "description": "The sample of the System Dialogs plugin, with a button for every dialog and its answer.",
+    "orientation": "any",
+    "window": {
+        "title": "Haylen System Dialogs",
+        "width": 1280,
+        "height": 720,
+        "resizable": true
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "clearColor": "#FF101418",
+    "splash": {
+        "logo": "logo.png",
+        "background": "#FF101418"
+    },
+    "plugins": {
+        "system-dialogs": {
+            "path": ".."
+        }
+    }
+}

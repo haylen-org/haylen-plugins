@@ -1,21 +1,21 @@
 # 📨 Firebase Cloud Messaging
 
-The Firebase Cloud Messaging plugin gives [Haylen](https://github.com/haylen-org/haylen) apps push notifications and data messages: the app registers its app instance with Cloud Messaging by its Firebase installation ID, which its server sends messages to, subscribes to topics, hears every message that arrives while it runs and hears the tap on the notification of a message, also the tap that launched it. It receives through the default Firebase app that the plugin [`firebase`](../firebase) configures. The permission `notifications`, which notifications need, belongs to the plugin [`notifications`](../notifications), so the app lists both and asks with `notifications.requestPermission()`.
+The Firebase Cloud Messaging plugin gives [Haylen](https://github.com/haylen-org/haylen) apps push notifications and data messages: the app registers its app instance with Cloud Messaging by its Firebase installation ID, which its server sends messages to, subscribes to topics, hears every message that arrives while it runs and hears the tap on the notification of a message, also the tap that launched it. It receives through the default Firebase app that the plugin [`firebase`](../firebase) configures. The permission `notifications`, which notifications need, belongs to the plugin [`local-notifications`](../local-notifications), so the app lists both and asks with `localNotifications.requestPermission()`.
 
 | Platform | Native part | What it uses |
 | --- | --- | --- |
-| iOS and iPadOS | `apple/FirebaseMessagingPlugin.swift` | `FirebaseMessaging` of the Firebase Apple SDK, a Swift package at the exact version that `plugin.json` pins, over the push notifications of Apple, with the events of the notification center through the `NotificationsDelegate` of the plugin `notifications`. |
+| iOS and iPadOS | `apple/FirebaseMessagingPlugin.swift` | `FirebaseMessaging` of the Firebase Apple SDK, a Swift package at the exact version that `plugin.json` pins, over the push notifications of Apple, with the events of the notification center through the `NotificationsDelegate` of the plugin `local-notifications`. |
 | Android | The library module in `android/` | `firebase-messaging` of the Firebase Android SDK, at the version of the Firebase BoM that `android/build.gradle.kts` pins, and `HaylenLinkActivity` of the `haylen-links` library for the taps. |
 | Web | `web/firebase-messaging.js` and `web/firebase-messaging-sw.js` | The Messaging module of the Firebase JavaScript SDK, an ES module from the Firebase CDN at the version in its address, with a service worker of the plugin. |
 
 ## Installation
 
-The plugin needs the plugins `firebase` and `notifications`, and `notifications` needs the plugin `permissions`:
+The plugin needs the plugins `firebase` and `local-notifications`, and `local-notifications` needs the plugin `system-permissions`:
 
 ```sh
 haylen plugin add https://github.com/haylen-org/haylen-plugins --ref main --path firebase --reference --app my-app
-haylen plugin add https://github.com/haylen-org/haylen-plugins --ref main --path permissions --reference --app my-app
-haylen plugin add https://github.com/haylen-org/haylen-plugins --ref main --path notifications --reference --app my-app
+haylen plugin add https://github.com/haylen-org/haylen-plugins --ref main --path system-permissions --reference --app my-app
+haylen plugin add https://github.com/haylen-org/haylen-plugins --ref main --path local-notifications --reference --app my-app
 haylen plugin add https://github.com/haylen-org/haylen-plugins --ref main --path firebase-messaging --reference --app my-app
 ```
 
@@ -38,15 +38,15 @@ The commands list the plugins in the `plugins` section of the `haylen.json` of t
                 }
             }
         },
-        "permissions": {
+        "system-permissions": {
             "git": "https://github.com/haylen-org/haylen-plugins",
             "ref": "main",
-            "path": "permissions"
+            "path": "system-permissions"
         },
-        "notifications": {
+        "local-notifications": {
             "git": "https://github.com/haylen-org/haylen-plugins",
             "ref": "main",
-            "path": "notifications"
+            "path": "local-notifications"
         },
         "firebase-messaging": {
             "git": "https://github.com/haylen-org/haylen-plugins",
@@ -60,7 +60,7 @@ The commands list the plugins in the `plugins` section of the `haylen.json` of t
 }
 ```
 
-Without `--reference`, the commands copy the plugins into `plugins/firebase/`, `plugins/permissions/`, `plugins/notifications/` and `plugins/firebase-messaging/` of the app instead. A parameter that an entry leaves out takes its default from `plugin.json`, so the app follows the defaults of newer versions of the plugins. To stay on one version of the plugins, the app names a commit in `ref` instead of the branch `main`.
+Without `--reference`, the commands copy the plugins into `plugins/firebase/`, `plugins/system-permissions/`, `plugins/local-notifications/` and `plugins/firebase-messaging/` of the app instead. A parameter that an entry leaves out takes its default from `plugin.json`, so the app follows the defaults of newer versions of the plugins. To stay on one version of the plugins, the app names a commit in `ref` instead of the branch `main`.
 
 ## Parameters
 
@@ -73,15 +73,15 @@ Without `--reference`, the commands copy the plugins into `plugins/firebase/`, `
 
 ## The permission
 
-The plugin declares no permission of its own. The plugin `notifications` owns the permission `notifications`, which the app checks and asks for with `notifications.permission()` and `notifications.requestPermission()` of that plugin:
+The plugin declares no permission of its own. The plugin `local-notifications` owns the permission `notifications`, which the app checks and asks for with `localNotifications.permission()` and `localNotifications.requestPermission()` of that plugin:
 
 ```lua
 local async = require('async')
 local messaging = require('firebase-messaging')
-local notifications = require('notifications')
+local localNotifications = require('local-notifications')
 
 async.spawn(function()
-    local state = notifications.requestPermission():await()
+    local state = localNotifications.requestPermission():await()
     if state == 'granted' then
         local registration, message = messaging.register():await()
         print(registration and registration.installationId or message)
@@ -103,15 +103,15 @@ The Firebase references of [`FirebaseMessaging` on Android](https://firebase.goo
 
 1. Create an APNs authentication key in the Apple Developer portal, under Keys, and upload it in the Cloud Messaging settings of the Firebase project.
 2. The plugin adds the entitlement `aps-environment` with the value of `apsEnvironment`, and the background mode `remote-notification`, so data messages reach the app in the background too. The app signs with a provisioning profile that has the Push Notifications capability.
-3. The plugin `firebase` turns off the swizzling of Firebase. The runtime of Haylen hands the device token of APNs to this plugin, and the plugin `notifications`, which owns the delegate of the notification center, hands it the events of the center, since this plugin registers as a [`NotificationsDelegate`](../notifications/README.md#the-delegate-of-the-notification-center). The plugin passes both on to Firebase.
+3. The plugin `firebase` turns off the swizzling of Firebase. The runtime of Haylen hands the device token of APNs to this plugin, and the plugin `local-notifications`, which owns the delegate of the notification center, hands it the events of the center, since this plugin registers as a [`NotificationsDelegate`](../local-notifications/README.md#the-delegate-of-the-notification-center). The plugin passes both on to Firebase.
 
-The plugin registers the app for remote notifications as it launches. It answers the notification center only for the notifications of Firebase, which carry `gcm.message_id`, and leaves every other notification, such as one of the plugin `notifications`, to the plugin that posted it. The plugin `notifications` shows a notification in front with the options of every delegate together, so each plugin shows its own.
+The plugin registers the app for remote notifications as it launches. It answers the notification center only for the notifications of Firebase, which carry `gcm.message_id`, and leaves every other notification, such as one of the plugin `local-notifications`, to the plugin that posted it. The plugin `local-notifications` shows a notification in front with the options of every delegate together, so each plugin shows its own.
 
 Simulators of Apple silicon Macs receive the notifications that the command `xcrun simctl push` hands them, and a device receives the messages of Firebase.
 
 ### Android
 
-1. The plugin declares the permission `POST_NOTIFICATIONS` for the notifications that it shows while the app is in front, which the plugin `notifications` asks the person for.
+1. The plugin declares the permission `POST_NOTIFICATIONS` for the notifications that it shows while the app is in front, which the plugin `local-notifications` asks the person for.
 2. Notifications without a channel of their own use the channel of `notificationChannel`, which the plugin creates.
 3. A tap on a notification that Firebase shows while the app is in the background starts the app with the message. While the app is in front the plugin shows the notification itself when `showInForeground` is true and the person allows notifications. Messages whose `click_action` is `com.haylen.plugins.firebasemessaging.OPEN` open the app through the link activity of Haylen, like the ones that the plugin shows.
 

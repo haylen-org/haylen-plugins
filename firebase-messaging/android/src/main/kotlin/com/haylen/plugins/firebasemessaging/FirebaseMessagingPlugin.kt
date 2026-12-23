@@ -21,7 +21,7 @@ import dev.haylen.plugin.HaylenReply
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicInteger
 
-// Native part of the Firebase Cloud Messaging plugin on Android. It registers the app instance with Cloud Messaging by its Firebase installation ID, which the meta-data `firebase_messaging_installation_id_enabled` of the manifest turns on. Messages reach the app as messageReceived, the taps on notifications as messageOpened, retained so the tap that launched the app waits for the first listener, and every registration of the app instance as registered. The plugin `notifications` owns the permission that the notifications need, which the app asks for with `notifications.requestPermission()` of that plugin.
+// Native part of the Firebase Cloud Messaging plugin on Android. It registers the app instance with Cloud Messaging by its Firebase installation ID, which the meta-data `firebase_messaging_installation_id_enabled` of the manifest turns on. Messages reach the app as messageReceived, the taps on notifications as messageOpened, retained so the tap that launched the app waits for the first listener, and every registration of the app instance as registered. The plugin `local-notifications` owns the permission that the notifications need, which the app asks for with `localNotifications.requestPermission()` of that plugin.
 class FirebaseMessagingPlugin : HaylenPlugin() {
     companion object {
         @Volatile var instance: FirebaseMessagingPlugin? = null

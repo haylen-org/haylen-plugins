@@ -1,5 +1,5 @@
 // Web part of the App Tracking Transparency plugin. Browsers show no prompt for tracking, so the permission `tracking` answers `granted`. The web has no advertising identifier, so `advertisingId` fails with the code `unsupported`.
-import Permissions from "haylen-plugin:permissions";
+import Permissions from "haylen-plugin:system-permissions";
 
 export default class AppTrackingTransparencyPlugin {
     start(context) {

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- The notifications that the plugin posts while the app is in front need it from Android 13 on. The plugin `notifications` owns the permission `notifications` that the app asks the person for. -->
+    <!-- The notifications that the plugin posts while the app is in front need it from Android 13 on. The plugin `local-notifications` owns the permission `notifications` that the app asks the person for. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application>

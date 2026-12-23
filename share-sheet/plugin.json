@@ -1,0 +1,18 @@
+{
+    "contract": 122,
+    "id": "share-sheet",
+    "name": "Share Sheet",
+    "version": "1.0.0",
+    "description": "The share sheet of the system for a text, a url and files.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {
+        "lua": {},
+        "engine": {"platforms": ["macos", "windows"], "cmake": "engine", "entry": "haylen_plugin_share_sheet"},
+        "apple": {"platforms": ["ios", "catalyst", "visionos", "macos"], "class": "ShareSheetPlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.sharesheet.ShareSheetPlugin"},
+        "web": {"module": "web/share-sheet.js"}
+    },
+    "contributions": [
+        {"type": "apple.framework", "platforms": ["ios", "catalyst", "visionos", "macos"], "name": "LinkPresentation.framework"}
+    ]
+}

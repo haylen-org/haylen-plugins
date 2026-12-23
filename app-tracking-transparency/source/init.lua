@@ -1,11 +1,11 @@
--- Lua API of the App Tracking Transparency plugin, which an app loads with `require('app-tracking-transparency')`. The plugin owns the permission `tracking`, which the app checks and asks for with `tracking.permission()` and `tracking.requestPermission()` through the Permissions plugin, and which Android and the web answer with `granted`, since they show no prompt for it.
+-- Lua API of the App Tracking Transparency plugin, which an app loads with `require('app-tracking-transparency')`. The plugin owns the permission `tracking`, which the app checks and asks for with `tracking.permission()` and `tracking.requestPermission()` through the System Permissions plugin, and which Android and the web answer with `granted`, since they show no prompt for it.
 local bridge = require('haylen.bridge')
-local permissions = require('permissions')
+local systemPermissions = require('system-permissions')
 
 local handle = bridge.plugin('app-tracking-transparency')
 local tracking = {}
 
-local permission = permissions.declare('app-tracking-transparency', {'tracking'})
+local permission = systemPermissions.declare('app-tracking-transparency', {'tracking'})
 
 -- Whether the native part runs on this platform. Without it every call fails with the code `noHandler`.
 tracking.available = handle.native

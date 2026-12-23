@@ -8,7 +8,7 @@ import AppKit
 import UIKit
 #endif
 
-// Native part of the App Tracking Transparency plugin on Apple platforms. It owns the permission `tracking`, which it registers through the Permissions plugin and answers from the authorization of AppTrackingTransparency, and it gives the advertising identifier once the person allows tracking.
+// Native part of the App Tracking Transparency plugin on Apple platforms. It owns the permission `tracking`, which it registers through the System Permissions plugin and answers from the authorization of AppTrackingTransparency, and it gives the advertising identifier once the person allows tracking.
 @objc(AppTrackingTransparencyPlugin)
 final class AppTrackingTransparencyPlugin: NSObject, HaylenPlugin {
     struct Empty: Codable {}

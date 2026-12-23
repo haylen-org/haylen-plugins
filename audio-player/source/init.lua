@@ -531,7 +531,7 @@ function audioPlayer.addLibrary(library, options)
     return Player.library:add(library, options.owner)
 end
 
--- Returns a promise of the nodes of a folder of the library, such as for the list templates of the Car App plugin.
+-- Returns a promise of the nodes of a folder of the library, such as for the list templates of the Car Display plugin.
 function audioPlayer.childrenAsync(id, options)
     options = Player.options(options, 'audioPlayer.childrenAsync')
     if type(id) ~= 'string' then

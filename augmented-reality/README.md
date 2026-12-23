@@ -1,6 +1,6 @@
 # 📱 Augmented Reality
 
-The Augmented Reality plugin for [Haylen](https://github.com/haylen-org/haylen) apps shows what the app draws in the room of the person, through the camera of a phone or a tablet. It adds a runtime to `haylen.xr` for sessions of the mode `immersiveAr`, over ARKit on iPhones and iPads and over ARCore on Android, so an app opens and draws the same session on both through [`haylen.xr`](https://github.com/haylen-org/haylen/blob/main/docs/lua-api/xr.md), as in a browser with augmented reality. The [guide of augmented reality](https://github.com/haylen-org/haylen/blob/main/docs/xr/augmented-reality.md) of the engine explains how an app draws the camera, the light and the depth of a session. The camera belongs to the [Camera plugin](../camera), which owns its permission.
+The Augmented Reality plugin for [Haylen](https://github.com/haylen-org/haylen) apps shows what the app draws in the room of the person, through the camera of a phone or a tablet. It adds a runtime to `haylen.xr` for sessions of the mode `immersiveAr`, over ARKit on iPhones and iPads and over ARCore on Android, so an app opens and draws the same session on both through [`haylen.xr`](https://github.com/haylen-org/haylen/blob/main/docs/lua-api/xr.md), as in a browser with augmented reality. The [guide of augmented reality](https://github.com/haylen-org/haylen/blob/main/docs/xr/augmented-reality.md) of the engine explains how an app draws the camera, the light and the depth of a session. The camera belongs to the [Camera plugin](../device-camera), which owns its permission.
 
 | Platform | Native part | Runtime |
 | --- | --- | --- |
@@ -9,11 +9,11 @@ The Augmented Reality plugin for [Haylen](https://github.com/haylen-org/haylen) 
 
 ## Installation
 
-The plugin depends on the [`camera`](../camera) plugin, which depends on the [`permissions`](../permissions) plugin, so the app lists the three:
+The plugin depends on the [`device-camera`](../device-camera) plugin, which depends on the [`system-permissions`](../system-permissions) plugin, so the app lists the three:
 
 ```sh
-haylen plugin add https://github.com/haylen-org/haylen-plugins --ref main --path permissions --reference --app my-app
-haylen plugin add https://github.com/haylen-org/haylen-plugins --ref main --path camera --reference --app my-app
+haylen plugin add https://github.com/haylen-org/haylen-plugins --ref main --path system-permissions --reference --app my-app
+haylen plugin add https://github.com/haylen-org/haylen-plugins --ref main --path device-camera --reference --app my-app
 haylen plugin add https://github.com/haylen-org/haylen-plugins --ref main --path augmented-reality --reference --app my-app
 ```
 
@@ -22,15 +22,15 @@ The commands list the plugins in the `plugins` section of the `haylen.json` of t
 ```json
 {
     "plugins": {
-        "permissions": {
+        "system-permissions": {
             "git": "https://github.com/haylen-org/haylen-plugins",
             "ref": "main",
-            "path": "permissions"
+            "path": "system-permissions"
         },
-        "camera": {
+        "device-camera": {
             "git": "https://github.com/haylen-org/haylen-plugins",
             "ref": "main",
-            "path": "camera",
+            "path": "device-camera",
             "parameters": {
                 "cameraUsage": "The app shows your room and places its models in it."
             }
@@ -48,7 +48,7 @@ Without `--reference`, the commands copy the plugins into `plugins/` of the app 
 
 ## Setup
 
-- **iOS and iPadOS.** The prompt of the camera shows the text of the parameter `cameraUsage` of the Camera plugin. The engine part links `ARKit.framework`, `AVFoundation.framework`, `CoreGraphics.framework` and `CoreVideo.framework`. The simulator runs no ARKit, so it answers `unsupported`.
+- **iOS and iPadOS.** The prompt of the camera shows the text of the parameter `cameraUsage` of the Device Camera plugin. The engine part links `ARKit.framework`, `AVFoundation.framework`, `CoreGraphics.framework` and `CoreVideo.framework`. The simulator runs no ARKit, so it answers `unsupported`.
 - **Android.** The module depends on ARCore of Google, `com.google.ar:core`, whose library the engine part links. Its manifest marks ARCore as optional, so the app installs on every device and asks `xr.sessionSupportAsync` whether this one runs augmented reality. ARCore itself runs in the app Google Play Services for AR, which a session asks the person to install or update from the Play Store where the device lacks it. The first question about a device may ask Google over the network. The build of the engine part downloads the archive of ARCore and its C header once and checks each by its SHA-256.
 
 ## A session
@@ -193,11 +193,11 @@ The exposure, `math.pi / 500`, of a camera of `graphics3d.newCamera` that shows 
 
 ### ar.permission()
 
-The function [`camera.permission`](../camera/README.md#camerapermission) of the Camera plugin, which tells the state of the permission `camera` without asking the person.
+The function [`deviceCamera.permission`](../device-camera/README.md#camerapermission) of the Device Camera plugin, which tells the state of the permission `camera` without asking the person.
 
 ### ar.requestPermission()
 
-The function [`camera.requestPermission`](../camera/README.md#camerarequestpermission) of the Camera plugin, which asks the person for the camera, such as after the app explained why. A session asks by itself where the app does not hold the permission yet.
+The function [`deviceCamera.requestPermission`](../device-camera/README.md#camerarequestpermission) of the Device Camera plugin, which asks the person for the camera, such as after the app explained why. A session asks by itself where the app does not hold the permission yet.
 
 ```lua
 local ar = require('augmented-reality')

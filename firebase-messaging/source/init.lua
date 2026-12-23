@@ -1,4 +1,4 @@
--- Lua API of the Firebase Cloud Messaging plugin, which an app loads with `require('firebase-messaging')`. It needs the plugins `firebase` and `notifications`, whose permission `notifications` the app asks for with `notifications.requestPermission()` of the plugin `notifications` before notifications show. Messages reach `onMessage` while the app runs, taps on notifications reach `onOpened`, also the tap that launched the app, and every registration of the app instance reaches `onRegistered`.
+-- Lua API of the Firebase Cloud Messaging plugin, which an app loads with `require('firebase-messaging')`. It needs the plugins `firebase` and `local-notifications`, whose permission `notifications` the app asks for with `localNotifications.requestPermission()` of the plugin `local-notifications` before notifications show. Messages reach `onMessage` while the app runs, taps on notifications reach `onOpened`, also the tap that launched the app, and every registration of the app instance reaches `onRegistered`.
 local bridge = require('haylen.bridge')
 
 local handle = bridge.plugin('firebase-messaging')

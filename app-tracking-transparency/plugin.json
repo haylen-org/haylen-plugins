@@ -11,7 +11,7 @@
         "android": {"module": "android", "class": "com.haylen.plugins.apptrackingtransparency.AppTrackingTransparencyPlugin"},
         "web": {"module": "web/app-tracking-transparency.js"}
     },
-    "dependencies": {"permissions": "1.0.0"},
+    "dependencies": {"system-permissions": "1.0.0"},
     "permissions": ["tracking"],
     "parameters": {
         "trackingDescription": {

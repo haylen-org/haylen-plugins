@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The permission that posting needs from Android 13 on, which the System Permissions plugin asks the person for, and the start of the device, after which the plugin sets the alarms of the notifications that wait again. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application>
+
+        <!-- Posts each notification when its alarm goes off, and sets the alarms again when the device starts. Only the system and the app send it broadcasts. -->
+        <receiver
+            android:name="com.haylen.plugins.localnotifications.NotificationsReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

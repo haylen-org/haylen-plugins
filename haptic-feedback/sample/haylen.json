@@ -1,0 +1,27 @@
+{
+    "name": "Haylen Haptic Feedback",
+    "identifier": "com.haylen.app.hapticfeedback",
+    "version": "1.0.0",
+    "category": "utility",
+    "description": "Plays every vibration and feedback of the Haptic Feedback plugin and shows each answer.",
+    "orientation": "any",
+    "window": {
+        "title": "Haylen Haptic Feedback",
+        "width": 1280,
+        "height": 720,
+        "resizable": true
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "clearColor": "#FF101418",
+    "splash": {
+        "logo": "logo.png",
+        "background": "#FF101418"
+    },
+    "plugins": {
+        "haptic-feedback": {"path": ".."}
+    }
+}

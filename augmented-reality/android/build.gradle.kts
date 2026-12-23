@@ -1,4 +1,4 @@
-// Android library module of the plugin of augmented reality. The Android backend copies it into `plugins/augmented-reality/` of the Android project that it generates for an app, whose app module depends on it, and gives it the module of the plugin `camera`, whose permission it asks for. The `haylen-plugin-api` library brings the faces that the plugin speaks, and ARCore the library that the engine part of the plugin links, so its version is the one of `engine/CMakeLists.txt`.
+// Android library module of the plugin of augmented reality. The Android backend copies it into `plugins/augmented-reality/` of the Android project that it generates for an app, whose app module depends on it, and gives it the module of the plugin `device-camera`, whose permission it asks for. The `haylen-plugin-api` library brings the faces that the plugin speaks, and ARCore the library that the engine part of the plugin links, so its version is the one of `engine/CMakeLists.txt`.
 plugins {
     id("com.android.library")
 }

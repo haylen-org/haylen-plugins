@@ -1,0 +1,21 @@
+# The engine part of the Local Notifications plugin, a plugin of the engine contract that the apps of the plugin on Windows and Linux link in and that the desktop player loads as a library. The tooling builds the target `haylen-plugin-local-notifications` against the SDK of the engine, whose target `haylen::native` gives it the headers of the contract and nlohmann/json. On Windows it schedules toasts through `Windows.UI.Notifications` with C++/WinRT, whose headers come with the Windows SDK. On Linux it talks to the notification server through libdbus, whose headers come with the package `libdbus-1-dev` of Debian and Ubuntu and `dbus-devel` of Fedora, and whose library every Linux desktop has.
+cmake_minimum_required(VERSION 3.28...4.4)
+project(local-notifications-engine LANGUAGES CXX)
+
+find_package(haylen CONFIG REQUIRED)
+
+add_library(haylen-plugin-local-notifications LocalNotificationsBridge.cpp LocalNotificationsEngine.cpp)
+target_link_libraries(haylen-plugin-local-notifications PRIVATE haylen::native)
+target_compile_features(haylen-plugin-local-notifications PRIVATE cxx_std_20)
+if(WIN32)
+  target_sources(haylen-plugin-local-notifications PRIVATE NotificationsActivator.cpp NotificationsShortcut.cpp NotificationsWorker.cpp WindowsNotifications.cpp)
+  target_compile_definitions(haylen-plugin-local-notifications PRIVATE NOMINMAX)
+  target_link_libraries(haylen-plugin-local-notifications PRIVATE windowsapp ole32 shell32 propsys advapi32)
+else()
+  find_package(PkgConfig REQUIRED)
+  find_package(Threads REQUIRED)
+  pkg_check_modules(DBUS REQUIRED IMPORTED_TARGET dbus-1)
+  target_sources(haylen-plugin-local-notifications PRIVATE LinuxNotifications.cpp)
+  target_link_libraries(haylen-plugin-local-notifications PRIVATE PkgConfig::DBUS Threads::Threads)
+endif()
+set_target_properties(haylen-plugin-local-notifications PROPERTIES CXX_EXTENSIONS OFF CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)

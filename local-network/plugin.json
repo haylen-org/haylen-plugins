@@ -11,7 +11,7 @@
         "android": {"module": "android", "class": "com.haylen.plugins.localnetwork.LocalNetworkPlugin"},
         "web": {"module": "web/local-network.js"}
     },
-    "dependencies": {"permissions": "1.0.0"},
+    "dependencies": {"system-permissions": "1.0.0"},
     "permissions": ["localNetwork"],
     "parameters": {
         "localNetworkUsage": {

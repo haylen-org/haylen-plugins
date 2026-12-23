@@ -10,7 +10,7 @@
         "android": {"module": "android", "class": "com.haylen.plugins.augmentedreality.AugmentedRealityPlugin"},
         "engine": {"platforms": ["ios", "android"], "cmake": "engine", "entry": "haylen_plugin_augmented_reality"}
     },
-    "dependencies": {"camera": "1.0.0"},
+    "dependencies": {"device-camera": "1.0.0"},
     "contributions": [
         {"type": "apple.framework", "platforms": ["ios"], "name": "ARKit.framework"},
         {"type": "apple.framework", "platforms": ["ios"], "name": "AVFoundation.framework"},

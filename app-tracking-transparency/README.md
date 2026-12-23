@@ -1,19 +1,19 @@
 # 🕵️ App Tracking Transparency
 
-The App Tracking Transparency plugin gives [Haylen](https://github.com/haylen-org/haylen) apps the permission `tracking`, which asks the person on Apple platforms whether the app may track them across the apps and websites of other companies, and the advertising identifier of the device once the person allows it. Apple requires that answer before an app or an ad SDK reads the advertising identifier. Android and the web show no prompt for tracking, so the permission answers `granted` there, and an app runs the same flow on every platform. The app checks and asks for the permission with `tracking.permission()` and `tracking.requestPermission()` of the plugin, which the [Permissions](../permissions) plugin answers, like every other permission of a plugin.
+The App Tracking Transparency plugin gives [Haylen](https://github.com/haylen-org/haylen) apps the permission `tracking`, which asks the person on Apple platforms whether the app may track them across the apps and websites of other companies, and the advertising identifier of the device once the person allows it. Apple requires that answer before an app or an ad SDK reads the advertising identifier. Android and the web show no prompt for tracking, so the permission answers `granted` there, and an app runs the same flow on every platform. The app checks and asks for the permission with `tracking.permission()` and `tracking.requestPermission()` of the plugin, which the [System Permissions](../system-permissions) plugin answers, like every other permission of a plugin.
 
 | Platform | Native part | What it uses |
 | --- | --- | --- |
 | iOS, iPadOS, Mac Catalyst, tvOS and the macOS app | `apple/AppTrackingTransparencyPlugin.swift` | AppTrackingTransparency for the permission and AdSupport for the advertising identifier. |
-| Android | The library module in `android/` | The Permissions plugin alone, with no permission of the manifest. |
-| Web | `web/app-tracking-transparency.js` | The Permissions plugin alone. |
+| Android | The library module in `android/` | The System Permissions plugin alone, with no permission of the manifest. |
+| Web | `web/app-tracking-transparency.js` | The System Permissions plugin alone. |
 
 ## Installation
 
-The plugin depends on the [Permissions](../permissions) plugin, which owns the contract of permissions, so the app lists both:
+The plugin depends on the [System Permissions](../system-permissions) plugin, which owns the contract of permissions, so the app lists both:
 
 ```sh
-haylen plugin add https://github.com/haylen-org/haylen-plugins --ref main --path permissions --reference --app my-app
+haylen plugin add https://github.com/haylen-org/haylen-plugins --ref main --path system-permissions --reference --app my-app
 haylen plugin add https://github.com/haylen-org/haylen-plugins --ref main --path app-tracking-transparency --reference --app my-app
 ```
 
@@ -22,10 +22,10 @@ The commands list the plugins in the `plugins` section of the `haylen.json` of t
 ```json
 {
     "plugins": {
-        "permissions": {
+        "system-permissions": {
             "git": "https://github.com/haylen-org/haylen-plugins",
             "ref": "main",
-            "path": "permissions"
+            "path": "system-permissions"
         },
         "app-tracking-transparency": {
             "git": "https://github.com/haylen-org/haylen-plugins",
@@ -135,7 +135,7 @@ end)
 | Method | Params | Answer |
 | --- | --- | --- |
 | `app-tracking-transparency.advertisingId` | `{}` | `{id}` |
-| `app-tracking-transparency.permission`, `app-tracking-transparency.requestPermission` | `{name}` | The name of the state, or a failure with the code `unsupported`, the reason and `data.missing`, which the Permissions plugin answers on Apple platforms, Android and the web from the permission that the plugin adds there. |
+| `app-tracking-transparency.permission`, `app-tracking-transparency.requestPermission` | `{name}` | The name of the state, or a failure with the code `unsupported`, the reason and `data.missing`, which the System Permissions plugin answers on Apple platforms, Android and the web from the permission that the plugin adds there. |
 
 ## License
 

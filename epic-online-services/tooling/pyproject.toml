@@ -1,0 +1,14 @@
+[project]
+name = "epic-online-services-tools"
+version = "1.0.0"
+description = "The tool extensions of the plugin of Epic Online Services of Haylen, which place the library of the SDK and the settings of the product next to the app and give the Android project the link scheme of the sign-in."
+requires-python = ">=3.12"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.9,<1"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "epic_online_services_tools"
+module-root = ""

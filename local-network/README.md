@@ -17,12 +17,12 @@ On Windows, on Linux and in the desktop player of macOS the plugin has no native
 haylen plugin add https://github.com/haylen-org/haylen-plugins --ref main --path local-network --reference --app my-app
 ```
 
-The plugin depends on the [`permissions`](../permissions) plugin, which the app lists too:
+The plugin depends on the [`system-permissions`](../system-permissions) plugin, which the app lists too:
 
 ```json
 {
     "plugins": {
-        "permissions": {"git": "https://github.com/haylen-org/haylen-plugins", "ref": "main", "path": "permissions"},
+        "system-permissions": {"git": "https://github.com/haylen-org/haylen-plugins", "ref": "main", "path": "system-permissions"},
         "local-network": {
             "git": "https://github.com/haylen-org/haylen-plugins",
             "ref": "main",
@@ -60,7 +60,7 @@ local localNetwork = require('local-network')
 
 ### localNetwork.permission() and localNetwork.requestPermission()
 
-Return a promise whose `await` gives the state of the permission `localNetwork`: `'granted'`, `'prompt'`, `'denied'` or `'unknown'`, as the table at the top says for each platform. `requestPermission` shows the prompt of the system while the state is `prompt`. A project that lacks the text of the prompt fails with the code `unsupported` and `data.missing`. The functions `permissions.state('localNetwork')` and `permissions.request('localNetwork')` of the Permissions plugin give the same.
+Return a promise whose `await` gives the state of the permission `localNetwork`: `'granted'`, `'prompt'`, `'denied'` or `'unknown'`, as the table at the top says for each platform. `requestPermission` shows the prompt of the system while the state is `prompt`. A project that lacks the text of the prompt fails with the code `unsupported` and `data.missing`. The functions `systemPermissions.state('localNetwork')` and `systemPermissions.request('localNetwork')` of the System Permissions plugin give the same.
 
 ```lua
 local state = localNetwork.requestPermission():await()
@@ -130,7 +130,7 @@ haylen app test sample --target android
 
 - **Apple platforms.** `LocalNetworkPlugin` adds the permission with `Permissions.add`, the handlers `reset`, `advertise` and `stopAdvertising` and the screen `servicePicker`, whose SwiftUI list `LocalNetworkPickerView` shows the services of `LocalNetworkBrowser`. `LocalNetworkAdvertisement` registers the service with `DNSServiceRegister`.
 - **Android.** `LocalNetworkPlugin` adds the permission `LocalNetworkPermission` with `Permissions.add` and the handlers `reset`, `pickService`, `advertise` and `stopAdvertising`. `LocalNetworkPicker` registers a `ServiceInfoCallback` with `DiscoveryRequest.FLAG_SHOW_PICKER`, and `LocalNetworkAdvertisement` registers the service with `NsdManager.registerService`.
-- **Web.** `local-network.js` adds the permission with `Permissions.add` of the Permissions plugin.
+- **Web.** `local-network.js` adds the permission with `Permissions.add` of the System Permissions plugin.
 
 ## License
 

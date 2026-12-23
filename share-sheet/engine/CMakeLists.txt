@@ -1,0 +1,22 @@
+# The engine part of the Share Sheet plugin, a plugin of the engine contract that the apps of the plugin on macOS and Windows link in and that the desktop player loads as a library. The tooling builds the target `haylen-plugin-share-sheet` against the SDK of the engine, whose target `haylen::native` gives it the headers of the contract and nlohmann/json. Each system shows its own share UI: the sharing service picker of AppKit in Objective-C++ on macOS, and the share UI of `IDataTransferManagerInterop` through C++/WinRT, whose headers come with the Windows SDK, on Windows.
+cmake_minimum_required(VERSION 3.28...4.4)
+project(share-sheet-engine LANGUAGES CXX)
+
+find_package(haylen CONFIG REQUIRED)
+
+add_library(haylen-plugin-share-sheet ShareAnswer.cpp ShareRequest.cpp ShareSheetBridge.cpp ShareSheetEngine.cpp ShareSheetPlugin.cpp)
+target_link_libraries(haylen-plugin-share-sheet PRIVATE haylen::native)
+target_compile_features(haylen-plugin-share-sheet PRIVATE cxx_std_20)
+if(APPLE)
+  enable_language(OBJCXX)
+  target_sources(haylen-plugin-share-sheet PRIVATE MacosShare.mm)
+  set_source_files_properties(MacosShare.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+  target_link_libraries(haylen-plugin-share-sheet PRIVATE "-framework AppKit")
+elseif(WIN32)
+  target_sources(haylen-plugin-share-sheet PRIVATE WindowsShare.cpp WindowsShareWorker.cpp)
+  target_compile_definitions(haylen-plugin-share-sheet PRIVATE NOMINMAX)
+  target_link_libraries(haylen-plugin-share-sheet PRIVATE windowsapp ole32 user32)
+else()
+  message(FATAL_ERROR "The desktop part of the Share Sheet plugin serves macOS and Windows, the platforms of its \"nativeLibrary\" contribution.")
+endif()
+set_target_properties(haylen-plugin-share-sheet PROPERTIES CXX_EXTENSIONS OFF CXX_VISIBILITY_PRESET hidden OBJCXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)

@@ -1,0 +1,23 @@
+# The engine part of the Device Location plugin, a plugin of the engine contract that the apps of the plugin on macOS, Windows and Linux link in and that the desktop player loads as a library. The tooling builds the target `haylen-plugin-device-location` against the SDK of the engine, whose target `haylen::native` gives it the headers of the contract and nlohmann/json. Windows tells the location through its location API and Linux through GeoClue over D-Bus, while the desktop player of macOS answers "unsupported", since Core Location gives the location only to an app bundle.
+cmake_minimum_required(VERSION 3.28...4.4)
+project(device-location-engine LANGUAGES CXX)
+
+find_package(haylen CONFIG REQUIRED)
+
+add_library(haylen-plugin-device-location DeviceLocationBridge.cpp DeviceLocationEngine.cpp)
+target_link_libraries(haylen-plugin-device-location PRIVATE haylen::native)
+target_compile_features(haylen-plugin-device-location PRIVATE cxx_std_20)
+if(APPLE)
+  target_sources(haylen-plugin-device-location PRIVATE MacosLocation.cpp)
+elseif(WIN32)
+  target_sources(haylen-plugin-device-location PRIVATE WindowsLocation.cpp WindowsLocationPermission.cpp WindowsLocationPlace.cpp WindowsLocationWatch.cpp WindowsLocationWorker.cpp)
+  target_compile_definitions(haylen-plugin-device-location PRIVATE NOMINMAX)
+  target_link_libraries(haylen-plugin-device-location PRIVATE ole32 runtimeobject)
+else()
+  find_package(Threads REQUIRED)
+  find_package(PkgConfig REQUIRED)
+  pkg_check_modules(DBUS REQUIRED IMPORTED_TARGET dbus-1)
+  target_sources(haylen-plugin-device-location PRIVATE LinuxLocation.cpp GeoClueSession.cpp)
+  target_link_libraries(haylen-plugin-device-location PRIVATE Threads::Threads PkgConfig::DBUS)
+endif()
+set_target_properties(haylen-plugin-device-location PROPERTIES CXX_EXTENSIONS OFF CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)

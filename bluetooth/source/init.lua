@@ -1,6 +1,6 @@
--- Lua API of the Bluetooth plugin, which an app loads with `require('bluetooth')`. The app is a central of Bluetooth Low Energy: it scans for devices, connects to them, finds their services and characteristics, reads and writes their values as bytes and hears the values that they notify. The app checks and asks for the permission `bluetooth` with `bluetooth.permission()` and `bluetooth.requestPermission()`, which the Permissions plugin answers.
+-- Lua API of the Bluetooth plugin, which an app loads with `require('bluetooth')`. The app is a central of Bluetooth Low Energy: it scans for devices, connects to them, finds their services and characteristics, reads and writes their values as bytes and hears the values that they notify. The app checks and asks for the permission `bluetooth` with `bluetooth.permission()` and `bluetooth.requestPermission()`, which the System Permissions plugin answers.
 local bridge = require('haylen.bridge')
-local permissions = require('permissions')
+local systemPermissions = require('system-permissions')
 
 local handle = bridge.plugin('bluetooth')
 local bluetooth = {}
@@ -8,7 +8,7 @@ local bluetooth = {}
 -- Whether the native part runs on this platform. Without it every call fails with the code `noHandler`.
 bluetooth.available = handle.native
 
-local permission = permissions.declare('bluetooth', {'bluetooth'})
+local permission = systemPermissions.declare('bluetooth', {'bluetooth'})
 
 -- Returns a promise whose `await` gives the state of the permission `bluetooth`, without asking the person, or `nil`, the reason and a failure with the code `unsupported` and `data.missing` for a requirement that the project lacks.
 bluetooth.permission = permission.state

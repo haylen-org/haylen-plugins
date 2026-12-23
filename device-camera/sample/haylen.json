@@ -1,0 +1,32 @@
+{
+    "name": "Haylen Device Camera",
+    "identifier": "com.haylen.app.devicecamera",
+    "version": "1.0.0",
+    "category": "utility",
+    "description": "Shows the picture of every camera with the Device Camera plugin, takes photos and asks for the permission camera.",
+    "orientation": "any",
+    "window": {
+        "title": "Haylen Device Camera",
+        "width": 1280,
+        "height": 720,
+        "resizable": true
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "clearColor": "#FF101418",
+    "splash": {
+        "logo": "logo.png",
+        "background": "#FF101418"
+    },
+    "plugins": {
+        "system-permissions": {
+            "path": "../../system-permissions"
+        },
+        "device-camera": {
+            "path": ".."
+        }
+    }
+}

@@ -11,7 +11,7 @@
         "android": {"module": "android", "class": "com.haylen.plugins.firebasemessaging.FirebaseMessagingPlugin"},
         "web": {"module": "web/firebase-messaging.js"}
     },
-    "dependencies": {"firebase": "1.0", "notifications": "1.0"},
+    "dependencies": {"firebase": "1.0", "local-notifications": "1.0"},
     "parameters": {
         "apsEnvironment": {
             "type": "string",

@@ -12,7 +12,7 @@
         "android": {"module": "android", "class": "com.haylen.plugins.bluetooth.BluetoothPlugin"},
         "web": {"module": "web/bluetooth.js"}
     },
-    "dependencies": {"permissions": "1.0.0"},
+    "dependencies": {"system-permissions": "1.0.0"},
     "permissions": ["bluetooth"],
     "parameters": {
         "bluetoothUsage": {

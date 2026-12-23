@@ -37,11 +37,11 @@
                 }
             }
         },
-        "permissions": {
-            "path": "../permissions"
+        "system-permissions": {
+            "path": "../system-permissions"
         },
-        "notifications": {
-            "path": "../notifications"
+        "local-notifications": {
+            "path": "../local-notifications"
         },
         "firebase-analytics": {
             "path": "../firebase-analytics"

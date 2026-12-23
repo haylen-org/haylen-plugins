@@ -1,4 +1,4 @@
-// Web part of the Firebase Cloud Messaging plugin. It registers the app instance with Cloud Messaging by its Firebase installation ID, and the service worker next to this module, which shows the notifications of messages that arrive in the background, and hands the messages that arrive while the page is in front to the app as messageReceived. The web push certificate of the Firebase project, the parameter `vapidKey`, signs the subscriptions of the page. The plugin `notifications` owns the permission that the registration needs, so the app asks for it with `notifications.requestPermission()` of that plugin.
+// Web part of the Firebase Cloud Messaging plugin. It registers the app instance with Cloud Messaging by its Firebase installation ID, and the service worker next to this module, which shows the notifications of messages that arrive in the background, and hands the messages that arrive while the page is in front to the app as messageReceived. The web push certificate of the Firebase project, the parameter `vapidKey`, signs the subscriptions of the page. The plugin `local-notifications` owns the permission that the registration needs, so the app asks for it with `localNotifications.requestPermission()` of that plugin.
 import { getApp } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js";
 import { getMessaging, isSupported, onMessage, onRegistered, onUnregistered, register, unregister } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-messaging.js";
 
@@ -70,7 +70,7 @@ export default class FirebaseMessagingPlugin {
     async register() {
         const { messaging, registration } = this.requireMessaging();
         if (Notification.permission !== "granted") {
-            throw FirebaseMessagingPlugin.failure("The person has not allowed notifications, which the registration of the web needs. Ask for them with \"notifications.requestPermission('notifications')\", which shows the prompt of the browser while the browser still asks, or the person allows them in the settings of the site.", "denied");
+            throw FirebaseMessagingPlugin.failure("The person has not allowed notifications, which the registration of the web needs. Ask for them with \"localNotifications.requestPermission('notifications')\", which shows the prompt of the browser while the browser still asks, or the person allows them in the settings of the site.", "denied");
         }
 
         try {

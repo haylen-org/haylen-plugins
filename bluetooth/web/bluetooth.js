@@ -1,5 +1,5 @@
 // Web part of the Bluetooth plugin, built on Web Bluetooth. A page never scans by itself: the browser shows its chooser of nearby devices, the person picks one, and the page reaches only that device and only the services that the scan named. So `scan` opens the chooser, sends the device that the person picked as one `found` event, and gives its answer once the chooser closes, and the browser shows the chooser only right after a press of the person.
-import Permissions from "haylen-plugin:permissions";
+import Permissions from "haylen-plugin:system-permissions";
 
 export default class BluetoothPlugin {
     // The properties of a characteristic that the app sees, which the properties of Web Bluetooth name the same way.

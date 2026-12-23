@@ -22,16 +22,16 @@
         "background": "#FF101418"
     },
     "plugins": {
-        "play-asset-delivery": {
-            "path": "../play-asset-delivery",
+        "google-play-asset-delivery": {
+            "path": "../google-play-asset-delivery",
             "parameters": {
                 "fastFollowPacks": [
                     "intro.music"
                 ]
             }
         },
-        "background-assets": {
-            "path": "../background-assets",
+        "apple-background-assets": {
+            "path": "../apple-background-assets",
             "parameters": {
                 "prefetchPacks": [
                     "intro.music"

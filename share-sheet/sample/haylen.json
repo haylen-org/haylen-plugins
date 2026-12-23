@@ -1,0 +1,27 @@
+{
+    "name": "Haylen Share Sheet",
+    "identifier": "com.haylen.app.sharesheet",
+    "version": "1.0.0",
+    "category": "social",
+    "description": "The sample of the Share Sheet plugin, with a button for every call.",
+    "orientation": "any",
+    "window": {
+        "title": "Haylen Share Sheet",
+        "width": 1280,
+        "height": 720,
+        "resizable": true
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "clearColor": "#FF101418",
+    "splash": {
+        "logo": "logo.png",
+        "background": "#FF101418"
+    },
+    "plugins": {
+        "share-sheet": {"path": ".."}
+    }
+}

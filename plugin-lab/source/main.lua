@@ -11,7 +11,7 @@ local crashlytics = require('firebase-crashlytics')
 local firebase = require('firebase')
 local googleAnalytics = require('google-analytics')
 local messaging = require('firebase-messaging')
-local notifications = require('notifications')
+local localNotifications = require('local-notifications')
 local playgama = require('playgama')
 local revenuecat = require('revenuecat')
 local tracking = require('app-tracking-transparency')
@@ -88,11 +88,11 @@ function Lab:enter()
             {'Record error', function() return crashlytics.recordError('An error that the lab records.', {{source = 'source/main.lua', line = 1, ['function'] = 'lab'}}) end},
             {'Crashed before', crashlytics.didCrashOnPreviousExecution},
         }),
-        self:section('Notifications', notifications.available, {
-            {'Permission', function() return notifications.permission() end},
-            {'Request', function() return notifications.requestPermission() end},
-            {'Schedule', function() return notifications.schedule({id = 'lab', title = 'Plugin Lab', body = 'A notification of the lab.', seconds = 5}) end},
-            {'Pending', notifications.pending},
+        self:section('Notifications', localNotifications.available, {
+            {'Permission', function() return localNotifications.permission() end},
+            {'Request', function() return localNotifications.requestPermission() end},
+            {'Schedule', function() return localNotifications.schedule({id = 'lab', title = 'Plugin Lab', body = 'A notification of the lab.', seconds = 5}) end},
+            {'Pending', localNotifications.pending},
         }),
         self:section('Messaging', messaging.available, {
             {'Register', messaging.register},
@@ -145,7 +145,7 @@ function Lab:enter()
     messaging.onMessage(function(message) self:log('Message: ' .. json.encode(message)) end, {owner = self})
     messaging.onOpened(function(message) self:log('Opened: ' .. json.encode(message)) end, {owner = self})
     messaging.onRegistered(function(event) self:log('Registered: ' .. event.installationId) end, {owner = self})
-    notifications.onOpened(function(event) self:log('Notification opened: ' .. json.encode(event)) end, {owner = self})
+    localNotifications.onOpened(function(event) self:log('Notification opened: ' .. json.encode(event)) end, {owner = self})
     admob.onBannerLoaded(function(event) self:log('Banner loaded: ' .. json.encode(event)) end, {owner = self})
     admob.onBannerFailed(function(event) self:log('Banner failed: ' .. json.encode(event)) end, {owner = self})
     revenuecat.onCustomerInfo(function(info) self:log('Customer info: ' .. json.encode(info)) end, {owner = self})
@@ -164,8 +164,8 @@ function Lab:runChecks(units)
         {'Crashlytics keys', function() return crashlytics.setCustomKeys({lab = true}) end},
         {'Crashlytics error', function() return crashlytics.recordError('The lab records an error.') end},
         {'Crashed before', crashlytics.didCrashOnPreviousExecution},
-        {'Notifications permission', function() return notifications.permission() end},
-        {'Notifications pending', notifications.pending},
+        {'Notifications permission', function() return localNotifications.permission() end},
+        {'Notifications pending', localNotifications.pending},
         {'Messaging register', messaging.register},
         {'AdMob consent', admob.consentState},
         {'AdMob start', admob.start},

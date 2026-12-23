@@ -6,7 +6,7 @@ import android.view.Surface
 import com.google.ar.core.ArCoreApk
 import com.google.ar.core.exceptions.UnavailableDeviceNotCompatibleException
 import com.google.ar.core.exceptions.UnavailableUserDeclinedInstallationException
-import com.haylen.plugins.permissions.Permissions
+import com.haylen.plugins.systempermissions.Permissions
 import dev.haylen.plugin.HaylenPluginContext
 
 // What ARCore offers to Java alone, which the engine part of the plugin calls by these names from the thread of its frames: whether the device runs ARCore, the prompt of the camera, the install of Google Play Services for AR and how far the display turned. Every answer comes later from the main thread.
@@ -130,7 +130,7 @@ object ArCore {
         }
     }
 
-    private const val CAMERA_PLUGIN = "camera"
+    private const val CAMERA_PLUGIN = "device-camera"
     private const val CAMERA = "camera"
     private const val UNSUPPORTED_DEVICE = "This device runs no augmented reality, since Google did not certify it for ARCore."
 }

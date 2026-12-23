@@ -1,0 +1,28 @@
+{
+    "name": "Haylen Motion Sensors",
+    "identifier": "com.haylen.app.motionsensors",
+    "version": "1.0.0",
+    "category": "utility",
+    "description": "Starts the motion sensors of the Motion Sensors plugin, shows every reading and the tilt, and rolls a ball with it.",
+    "orientation": "any",
+    "window": {
+        "title": "Haylen Motion Sensors",
+        "width": 1280,
+        "height": 720,
+        "resizable": true
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "clearColor": "#FF101418",
+    "splash": {
+        "logo": "logo.png",
+        "background": "#FF101418"
+    },
+    "plugins": {
+        "system-permissions": {"path": "../../system-permissions"},
+        "motion-sensors": {"path": "..", "parameters": {"motionUsage": "The sample shows how the device moves and leans."}}
+    }
+}

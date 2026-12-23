@@ -1,6 +1,6 @@
 # 📡 Bluetooth
 
-The Bluetooth plugin makes a [Haylen](https://github.com/haylen-org/haylen) app a central of Bluetooth Low Energy: it scans for nearby devices, connects to them, finds their services and characteristics, reads and writes their values and hears the values that they notify, such as a heart rate monitor, a sensor, a light or a game controller of its own kind. Values cross as strings of bytes, never as text. It owns the permission `bluetooth`, which the app checks and asks for with `bluetooth.permission()` and `bluetooth.requestPermission()` of the plugin, which the [Permissions](../permissions) plugin answers. It uses the APIs of each platform alone.
+The Bluetooth plugin makes a [Haylen](https://github.com/haylen-org/haylen) app a central of Bluetooth Low Energy: it scans for nearby devices, connects to them, finds their services and characteristics, reads and writes their values and hears the values that they notify, such as a heart rate monitor, a sensor, a light or a game controller of its own kind. Values cross as strings of bytes, never as text. It owns the permission `bluetooth`, which the app checks and asks for with `bluetooth.permission()` and `bluetooth.requestPermission()` of the plugin, which the [System Permissions](../system-permissions) plugin answers. It uses the APIs of each platform alone.
 
 | Platform | Native part | What it uses |
 | --- | --- | --- |
@@ -15,19 +15,19 @@ The engine part of `engine/` is a plugin of the plugin contract of the engine, w
 ## Installation
 
 ```sh
-haylen plugin add https://github.com/haylen-org/haylen-plugins --ref main --path permissions --reference --app my-app
+haylen plugin add https://github.com/haylen-org/haylen-plugins --ref main --path system-permissions --reference --app my-app
 haylen plugin add https://github.com/haylen-org/haylen-plugins --ref main --path bluetooth --reference --app my-app
 ```
 
-The plugin depends on the `permissions` plugin, which owns the permission contract, so the app lists it too. The commands list both plugins in the `plugins` section of the `haylen.json` of the app as references to their folders in the repository of the Haylen plugins:
+The plugin depends on the `system-permissions` plugin, which owns the permission contract, so the app lists it too. The commands list both plugins in the `plugins` section of the `haylen.json` of the app as references to their folders in the repository of the Haylen plugins:
 
 ```json
 {
     "plugins": {
-        "permissions": {
+        "system-permissions": {
             "git": "https://github.com/haylen-org/haylen-plugins",
             "ref": "main",
-            "path": "permissions"
+            "path": "system-permissions"
         },
         "bluetooth": {
             "git": "https://github.com/haylen-org/haylen-plugins",
@@ -271,7 +271,7 @@ Calls `listener({id, reason})` when a connected device disconnects, because the 
 | `bluetooth.read` | `{id, service, characteristic}` | `{value}` with bytes |
 | `bluetooth.write` | `{id, service, characteristic, value, response}` with bytes | `{}` |
 | `bluetooth.subscribe`, `bluetooth.unsubscribe` | `{id, service, characteristic}` | `{}` |
-| `bluetooth.permission`, `bluetooth.requestPermission` | `{name}` | The name of the state, or a failure with the code `unsupported`, the reason and `data.missing`, which the Permissions plugin answers on Apple platforms, Android and the web for the permission that the native part adds, and the engine part answers on Windows and Linux. |
+| `bluetooth.permission`, `bluetooth.requestPermission` | `{name}` | The name of the state, or a failure with the code `unsupported`, the reason and `data.missing`, which the System Permissions plugin answers on Apple platforms, Android and the web for the permission that the native part adds, and the engine part answers on Windows and Linux. |
 | `bluetooth.found` (batched event) | `{id, name, rssi, services, manufacturerData}` | |
 | `bluetooth.changed` (batched event) | `{id, service, characteristic, value}` | |
 | `bluetooth.disconnected` (event) | `{id, reason}` | |

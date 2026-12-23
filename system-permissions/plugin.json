@@ -1,0 +1,9 @@
+{
+    "contract": 122,
+    "id": "system-permissions",
+    "name": "System Permissions",
+    "version": "1.0.0",
+    "description": "The permission contract of the plugins that own a permission: five states on every platform, the registration of each permission in their native parts, one queue of the prompts of the system and the Lua API that checks and asks for a permission.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {"lua": {}, "apple": {"sources": "apple"}, "android": {"module": "android", "class": "com.haylen.plugins.systempermissions.SystemPermissionsPlugin"}, "web": {"module": "web/system-permissions.js"}}
+}

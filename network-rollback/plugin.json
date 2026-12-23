@@ -1,0 +1,21 @@
+{
+    "contract": 217,
+    "id": "network-rollback",
+    "name": "Network Rollback",
+    "version": "1.0.0",
+    "description": "The network model of rollback for the matches of haylen.net: every player runs the simulation at once with the commands it has, predicts the commands of the others and plays the steps again from a snapshot when a late command differs, on any peer of haylen.net.",
+    "platforms": [
+        "ios",
+        "catalyst",
+        "tvos",
+        "visionos",
+        "macos",
+        "android",
+        "web",
+        "windows",
+        "linux"
+    ],
+    "parts": {
+        "lua": {}
+    }
+}
