@@ -42,7 +42,7 @@ function Session.integer(options, key, default, low, high)
         return default
     end
     if math.type(value) ~= 'integer' or value < low or value > high then
-        error(string.format('The option "%s" of "networkRollback.newSession" is an integer from %d to %d.', key, low, high), 4)
+        error(string.format('The option "%s" of "networkRollback.newSession" is an integer from %d to %d.', key, low, high), 3)
     end
     return value
 end
@@ -54,7 +54,7 @@ function Session.number(options, key, default, low, high)
         return default
     end
     if type(value) ~= 'number' or value ~= value or value <= low or value > high then
-        error(string.format('The option "%s" of "networkRollback.newSession" is a number above %g and at most %g.', key, low, high), 4)
+        error(string.format('The option "%s" of "networkRollback.newSession" is a number above %g and at most %g.', key, low, high), 3)
     end
     return value
 end
@@ -62,13 +62,13 @@ end
 -- Reads the IDs of the players of the match, the same list in the same order on every machine.
 function Session.readPlayers(players)
     if type(players) ~= 'table' or #players < 1 or #players > Session.kMaxPlayers then
-        error(string.format('The option "players" of "networkRollback.newSession" is a list of 1 to %d IDs of the players of the peer, in the same order on every machine.', Session.kMaxPlayers), 4)
+        error(string.format('The option "players" of "networkRollback.newSession" is a list of 1 to %d IDs of the players of the peer, in the same order on every machine.', Session.kMaxPlayers), 3)
     end
     local ids = {}
     local slots = {}
     for slot, id in ipairs(players) do
         if math.type(id) ~= 'integer' or id < 1 or slots[id] then
-            error(string.format('The item %d of the option "players" of "networkRollback.newSession" is not the ID of another player. Each item is the ID of one player of the peer, above 0.', slot), 4)
+            error(string.format('The item %d of the option "players" of "networkRollback.newSession" is not the ID of another player. Each item is the ID of one player of the peer, above 0.', slot), 3)
         end
         ids[slot] = id
         slots[id] = slot
@@ -82,11 +82,11 @@ function Session.readSnapshots(snapshots)
         return require('haylen.snapshots')
     end
     if type(snapshots) ~= 'table' then
-        error('The option "snapshots" of "networkRollback.newSession" is a table with the functions of "haylen.snapshots", not a ' .. type(snapshots) .. '.', 4)
+        error('The option "snapshots" of "networkRollback.newSession" is a table with the functions of "haylen.snapshots", not a ' .. type(snapshots) .. '.', 3)
     end
     for _, name in ipairs(Session.kSnapshotFunctions) do
         if type(snapshots[name]) ~= 'function' then
-            error('The option "snapshots" of "networkRollback.newSession" lacks the function "' .. name .. '" of "haylen.snapshots".', 4)
+            error('The option "snapshots" of "networkRollback.newSession" lacks the function "' .. name .. '" of "haylen.snapshots".', 3)
         end
     end
     return snapshots
@@ -94,29 +94,29 @@ end
 
 -- Makes a session for the peer of the match, as `networkRollback.newSession` describes.
 function Session.new(options)
-    Session.checkKeys(options, Session.kOptions, 'networkRollback.newSession', 4)
+    Session.checkKeys(options, Session.kOptions, 'networkRollback.newSession', 3)
 
     local peer = options.peer
     if type(peer) ~= 'table' and type(peer) ~= 'userdata' then
-        error('The option "peer" of "networkRollback.newSession" is the peer of the match, such as one of "net.newPeer", not a ' .. type(peer) .. '.', 3)
+        error('The option "peer" of "networkRollback.newSession" is the peer of the match, such as one of "net.newPeer", not a ' .. type(peer) .. '.', 2)
     end
     if type(options.step) ~= 'function' then
-        error('The option "step" of "networkRollback.newSession" is the function that runs one step of the simulation, not a ' .. type(options.step) .. '.', 3)
+        error('The option "step" of "networkRollback.newSession" is the function that runs one step of the simulation, not a ' .. type(options.step) .. '.', 2)
     end
     if options.desync ~= nil and not Session.kDesync[options.desync] then
-        error('The option "desync" of "networkRollback.newSession" is "report" or "end", not "' .. tostring(options.desync) .. '".', 3)
+        error('The option "desync" of "networkRollback.newSession" is "report" or "end", not "' .. tostring(options.desync) .. '".', 2)
     end
 
     local ids, slots = Session.readPlayers(options.players)
     local localSlot = slots[peer.localPlayer]
     if localSlot == nil then
-        error(string.format('The player %d of the peer is not one of the players of the session. Make the session once the peer joined, with the IDs of every player.', peer.localPlayer), 3)
+        error(string.format('The player %d of the peer is not one of the players of the session. Make the session once the peer joined, with the IDs of every player.', peer.localPlayer), 2)
     end
     if peer.role == 'server' and localSlot ~= 1 then
-        error('The server of the peer is the first player of the session, which keeps the time of the match and relays the packets between its clients.', 3)
+        error('The server of the peer is the first player of the session, which keeps the time of the match and relays the packets between its clients.', 2)
     end
     if peer.role == 'client' and localSlot == 1 then
-        error('A client is not the first player of the session, which is its server.', 3)
+        error('A client is not the first player of the session, which is its server.', 2)
     end
 
     local self = setmetatable({}, Session)
@@ -137,7 +137,7 @@ function Session.new(options)
     self.window = math.min(Session.kMaxSteps, 2 * (self.maxPrediction + self.maxInputDelay) + 16)
     self.maxPacket = peer:maxMessageSize('unreliable')
     if Packet.commandsSize(self.commandSize, 1) > self.maxPacket then
-        error(string.format('A command of the session takes up to %d bytes, which with its packet is more than the %d bytes that the peer carries in one unreliable message. Lower the option "commandSize".', self.commandSize, self.maxPacket), 3)
+        error(string.format('A command of the session takes up to %d bytes, which with its packet is more than the %d bytes that the peer carries in one unreliable message. Lower the option "commandSize".', self.commandSize, self.maxPacket), 2)
     end
 
     self.clock = net.newMatchClock({stepRate = Session.number(options, 'stepRate', 60, 0, 1000), minInputDelay = self.minInputDelay, maxInputDelay = self.maxInputDelay})
