@@ -10,25 +10,36 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.roundToLong
 
-// The media library of the app as cars, watches and the assistant browse it, on the main thread. It keeps every folder and search that the Lua of the app answered, so a browser gets a folder at once, and asks the app again each time, so the next browse sees what changed. A folder that it never kept waits for the answer of the app for the seconds of the parameter `libraryWait`, while the media service holds the engine, so the Lua of the app runs also without an activity.
+// The media library of the app as cars, watches and the assistant browse it, on the main thread. It keeps every folder and search that the Lua of the app answered, so a browser gets a folder at once, and asks the app again each time, so the next browse sees what changed. A folder that it never kept waits for the answer of the app for the seconds of the parameter `libraryWait`. A browser that starts the app, such as a car while no activity shows it, asks before the Lua of the app runs, so its requests wait until the app adds its library, while the media service holds the engine.
 object AudioPlayerLibrary {
-    // The root that browsers see until the app adds its library.
+    // The root that a browser gets before the app added its library, which lists the root of the library from then on. The legacy browsers of Android wait for the root on the main thread, so it never waits for the app.
     private const val ROOT = "audio-player.root"
 
-    private class Pending(val answer: (List<MediaItem>?) -> Unit, val timeout: Runnable)
+    // The milliseconds that the requests of a browser wait for the app to start and add its library.
+    private const val START_WAIT = 30_000L
+
+    private class Pending(val request: () -> JSONObject, val answer: (List<MediaItem>?) -> Unit, val timeout: Runnable)
 
     private val handler = Handler(Looper.getMainLooper())
     private val folders = HashMap<String, List<MediaItem>>()
     private val searches = HashMap<String, List<MediaItem>>()
     private val nodes = HashMap<String, MediaItem>()
-    private val pending = HashMap<Int, Pending>()
+    private val pending = LinkedHashMap<Int, Pending>()
     private var root: MediaItem? = null
     private var nextRequest = 1
 
+    // Takes the root of the library of the app, and asks the app for what browsers wait for since before it.
     fun setRoot(fields: JSONObject) {
         val node = AudioPlayerItems.node(fields)
+        val first = root == null
         root = node
         nodes[node.mediaId] = node
+        if (first) {
+            for ((id, entry) in pending.toList()) {
+                handler.removeCallbacks(entry.timeout)
+                send(id, entry)
+            }
+        }
     }
 
     fun root(): MediaItem = root ?: MediaItem.Builder()
@@ -36,11 +47,11 @@ object AudioPlayerLibrary {
         .setMediaMetadata(MediaMetadata.Builder().setIsBrowsable(true).setIsPlayable(false).setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED).build())
         .build()
 
-    fun find(id: String): MediaItem? = nodes[id]
+    fun find(id: String): MediaItem? = nodes[folder(id)]
 
-    fun children(parent: String): ListenableFuture<List<MediaItem>> = list(folders, parent, JSONObject().put("parent", parent))
+    fun children(parent: String): ListenableFuture<List<MediaItem>> = list(folders, { folder(parent) }) { JSONObject().put("parent", folder(parent)) }
 
-    fun search(query: String): ListenableFuture<List<MediaItem>> = list(searches, query, JSONObject().put("query", query))
+    fun search(query: String): ListenableFuture<List<MediaItem>> = list(searches, { query }) { JSONObject().put("query", query) }
 
     fun searched(query: String): List<MediaItem> = searches[query] ?: emptyList()
 
@@ -55,39 +66,53 @@ object AudioPlayerLibrary {
         entry.answer(answered)
     }
 
-    // The app lists the folder again, and browsers that show it read it anew.
+    // The app lists the folder again, and browsers that show it read it anew, the root also under the id that a browser got before the app added its library.
     fun refresh(parent: String) {
         folders.remove(parent)
         AudioPlayerHub.session?.notifyChildrenChanged(parent, Int.MAX_VALUE, null)
+        if (parent == root?.mediaId) {
+            AudioPlayerHub.session?.notifyChildrenChanged(ROOT, Int.MAX_VALUE, null)
+        }
     }
 
-    private fun list(cache: HashMap<String, List<MediaItem>>, key: String, request: JSONObject): ListenableFuture<List<MediaItem>> {
+    // The folder of the app that an id names, which for the root of a browser that came before the library is the root of the library.
+    private fun folder(id: String): String = if (id == ROOT) root?.mediaId ?: ROOT else id
+
+    private fun list(cache: HashMap<String, List<MediaItem>>, key: () -> String, request: () -> JSONObject): ListenableFuture<List<MediaItem>> {
         val future = SettableFuture.create<List<MediaItem>>()
-        val cached = cache[key]
+        val cached = cache[key()]
         if (cached != null) {
             future.set(cached)
         }
         ask(request) { answered ->
             if (answered != null) {
-                cache[key] = answered
+                cache[key()] = answered
             }
             future.set(answered ?: cached ?: emptyList())
         }
         return future
     }
 
-    // Sends the request to the Lua of the app, which answers it with `answerLibrary`, or gives up after the wait, also at once while no app runs.
-    private fun ask(request: JSONObject, answer: (List<MediaItem>?) -> Unit) {
-        val context = AudioPlayerHub.context
-        if (context == null) {
+    // Asks the Lua of the app, which answers with `answerLibrary`, or gives up after the wait, also at once in a process without the plugin. A request that comes before the library of the app waits for it.
+    private fun ask(request: () -> JSONObject, answer: (List<MediaItem>?) -> Unit) {
+        if (AudioPlayerHub.context == null) {
             answer(null)
             return
         }
 
         val id = nextRequest++
-        val timeout = Runnable { pending.remove(id)?.answer?.invoke(null) }
-        pending[id] = Pending(answer, timeout)
-        handler.postDelayed(timeout, (context.parameters().optDouble("libraryWait", 4.0) * 1000.0).roundToLong())
-        context.emit("libraryRequested", request.put("request", id))
+        val entry = Pending(request, answer) { pending.remove(id)?.answer?.invoke(null) }
+        pending[id] = entry
+        if (root == null) {
+            handler.postDelayed(entry.timeout, START_WAIT)
+        } else {
+            send(id, entry)
+        }
+    }
+
+    private fun send(id: Int, entry: Pending) {
+        val context = AudioPlayerHub.context ?: return entry.timeout.run()
+        handler.postDelayed(entry.timeout, (context.parameters().optDouble("libraryWait", 4.0) * 1000.0).roundToLong())
+        context.emit("libraryRequested", entry.request().put("request", id))
     }
 }

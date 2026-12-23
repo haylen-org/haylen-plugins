@@ -92,18 +92,19 @@ function Player.checkPosition(position, name, level)
     end
 end
 
--- Holds the audio session while the queue plays, so the app keeps playing in the background, and makes the mixer yield to the player of the platform as `audioPlayer.setYield` asks.
+-- Holds the audio session while the queue plays, so the app keeps playing in the background, and makes the mixer yield to the player of the platform as `audioPlayer.setYield` asks. The new request joins the session before the one it replaces leaves, so the app never gives the audio up in between.
 function Player.updateSession()
-    local status = Player.status
-    local active = status.state == 'playing'
+    local active = Player.status.state == 'playing'
     local yield = Player.backend == 'platform' and Player.yield or 'none'
-    if Player.request and (not active or Player.requestYield ~= yield) then
-        Player.request:disconnect()
-        Player.request = nil
+    if active == (Player.request ~= nil) and (not active or Player.requestYield == yield) then
+        return
     end
-    if active and not Player.request then
-        Player.request = audio.addSessionRequest({category = 'playback', yield = yield}, {owner = Player})
-        Player.requestYield = yield
+
+    local previous = Player.request
+    Player.request = active and audio.addSessionRequest({category = 'playback', yield = yield}, {owner = Player}) or nil
+    Player.requestYield = yield
+    if previous then
+        previous:disconnect()
     end
 end
 
