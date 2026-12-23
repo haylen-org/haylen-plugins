@@ -38,9 +38,9 @@ function H3Transport.new(url, seat, fingerprint, handlers)
             transport:receive(false, FrameReader.split(bytes))
         end
     end)
-    session:on('error', function(message)
+    session:on('error', function(failure)
         transport.failed = true
-        handlers.failed(message)
+        handlers.failed(failure)
     end)
     session:on('closed', function(code, reason)
         handlers.closed(transport:closeCode(code), reason)
@@ -52,7 +52,7 @@ end
 function H3Transport.originOf(url)
     local origin = string.match(url, '^(https://[^/?#]+)')
     if origin == nil then
-        error(string.format('The transport "h3" of a Colyseus client opens addresses that start with "https://", not "%s".', url), 0)
+        error({code = 'invalid', message = string.format('The transport "h3" of a Colyseus client opens addresses that start with "https://", not "%s".', url)}, 0)
     end
     return origin .. '/'
 end
@@ -69,7 +69,7 @@ function H3Transport.hashOf(fingerprint)
         digits[index] = string.format('%02x', whole)
     end
     if #digits ~= 32 then
-        error('The fingerprint of the certificate in the seat reservation of the Colyseus server is no list of 32 bytes.', 0)
+        error({code = 'badData', message = 'The fingerprint of the certificate in the seat reservation of the Colyseus server is no list of 32 bytes.'}, 0)
     end
     return table.concat(digits)
 end
@@ -141,7 +141,7 @@ function H3Transport:receive(reliable, frames, problem)
 
     if problem ~= nil and not self.closing then
         self:close(Protocol.kCloseCodes.withError, problem)
-        self.handlers.failed(problem)
+        self.handlers.failed({code = 'badData', message = problem})
     end
     for index = 2, #failures do
         log.error(tostring(failures[index]))

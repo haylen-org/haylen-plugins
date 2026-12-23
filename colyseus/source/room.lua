@@ -382,9 +382,9 @@ function Room:connect(reconnection, call)
                 self:receive(data)
             end
         end,
-        failed = function(message)
+        failed = function(failure)
             if transport == self.transport then
-                self:failConnection(message)
+                self:failConnection(failure)
             end
         end,
         closed = function(code, reason)
@@ -395,7 +395,7 @@ function Room:connect(reconnection, call)
     }
     local ok, opened = pcall(self.client.openTransport, self.client, self.reservation, reconnection, handlers)
     if not ok then
-        self:failConnection(tostring(opened))
+        self:failConnection(Call.failureOf(opened))
         self:onClosed(Protocol.kCloseCodes.abnormalClosure, 'The connection did not open.')
         return
     end
@@ -403,11 +403,12 @@ function Room:connect(reconnection, call)
     self.transport = opened
 end
 
-function Room:failConnection(message)
+-- Tells the join and the listeners of `error` that the connection failed with `failure`, the table `{code, message}` of a transport. The join carries its code in the `data` of its own failure, while the listeners hear the close code of the SDK.
+function Room:failConnection(failure)
     if self.joinedAt == nil and self.joinCall ~= nil then
-        self.joinCall:reject('connection', string.format('The connection to the Colyseus room "%s" failed: %s', self.name, message))
+        self.joinCall:reject('connection', string.format('The connection to the Colyseus room "%s" failed: %s', self.name, failure.message), {code = failure.code})
     end
-    self.signals.error:emit(Protocol.kCloseCodes.abnormalClosure, message)
+    self.signals.error:emit(Protocol.kCloseCodes.abnormalClosure, failure.message)
 end
 
 function Room:onClosed(code, reason)

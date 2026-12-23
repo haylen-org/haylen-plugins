@@ -7,7 +7,7 @@ WebSocketTransport.__index = WebSocketTransport
 
 WebSocketTransport.warnedUnreliable = false
 
--- Opens the connection to the address of a room. It calls `handlers.message(data)` for every message, `handlers.failed(message)` when the connection fails and `handlers.closed(code, reason)` once, last.
+-- Opens the connection to the address of a room. It calls `handlers.message(data)` for every message, `handlers.failed(failure)` with the failure `{code, message}` when the connection fails and `handlers.closed(code, reason)` once, last.
 function WebSocketTransport.new(url, handlers)
     local socket = net.connectWebSocket(url)
     socket:on('message', function(data, binary)

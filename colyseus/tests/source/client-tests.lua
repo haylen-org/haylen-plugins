@@ -6,6 +6,9 @@ local ClientTests = {}
 
 ClientTests.cases = {}
 
+-- An address of this device on a port that nothing listens on.
+ClientTests.kClosedAddress = '127.0.0.1:1'
+
 function ClientTests.add(name, run)
     ClientTests.cases[#ClientTests.cases + 1] = {name = name, run = run}
 end
@@ -41,6 +44,15 @@ ClientTests.add('The server refuses a client and a room that does not exist', fu
     Check.failure(client:joinOrCreate('test', {refuse = true}), 'server', 'The refused join')
     Check.failure(client:joinOrCreate('nowhere'), 'server', 'The join of an unknown room')
     Check.failure(client:joinById('nowhere'), 'server', 'The join of an unknown ID')
+end)
+
+ClientTests.add('A connection that fails names its code to the join and to the measure of the latency', function(client)
+    local seat = {name = 'test', roomId = 'nowhere', sessionId = 'nobody', publicAddress = ClientTests.kClosedAddress}
+    local join = Check.failure(client:consumeSeatReservation(seat), 'connection', 'The join of a server that does not listen')
+    Check.equal(join.data.code, 'failed', 'The code of the connection of the join')
+    local unreachable = colyseus.Client.new('ws://' .. ClientTests.kClosedAddress)
+    local measure = Check.failure(unreachable:getLatency({timeout = 5000}), 'connection', 'The latency of a server that does not listen')
+    Check.equal(measure.data.code, 'failed', 'The code of the connection of the measure')
 end)
 
 ClientTests.add('A client takes its seat back with the token of a room', function(client)

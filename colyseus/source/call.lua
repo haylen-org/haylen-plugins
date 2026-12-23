@@ -41,6 +41,14 @@ function Call:reject(code, message, data)
     self.settle({failure = {code = code, message = message, data = data}})
 end
 
+-- Returns what a protected call raised as a failure `{code, message}`: a failure of the engine or of the plugin as it is, and an error of the app, such as one of its `urlBuilder`, with the code `failed`.
+function Call.failureOf(raised)
+    if type(raised) == 'table' and raised.code ~= nil and raised.message ~= nil then
+        return raised
+    end
+    return {code = 'failed', message = tostring(raised)}
+end
+
 -- Returns the promise of the call with its deadline of `milliseconds` and the `owner` and `cancel` of `options`.
 function Call:start(milliseconds, options)
     local watcher = timer.waitAsync(milliseconds / 1000, {owner = options.owner, cancel = options.cancel, processMode = 'always', unscaled = true})

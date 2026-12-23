@@ -2,6 +2,7 @@
 local datetime = require('datetime')
 local net = require('haylen.net')
 local timer = require('haylen.timer')
+local Call = require('colyseus.call')
 local H3Transport = require('colyseus.transport.h3-transport')
 local Protocol = require('colyseus.protocol')
 
@@ -25,12 +26,12 @@ function LatencyProbe:measure(call, protocol, address, pingCount)
         end
     end)
     if not ok then
-        self:fail(call, tostring(failure))
+        self:fail(call, Call.failureOf(failure))
         return
     end
 
-    self.connection:on('error', function(message)
-        self:fail(call, message)
+    self.connection:on('error', function(failure)
+        self:fail(call, failure)
     end)
     self.connection:on('closed', function(code)
         call:reject('closed', string.format('The Colyseus server closed the connection with the code %d before it answered every ping.', code))
@@ -81,8 +82,9 @@ function LatencyProbe:watch(call)
     end, {processMode = 'always', unscaled = true})
 end
 
-function LatencyProbe:fail(call, message)
-    call:reject('connection', 'The latency of the Colyseus server could not be measured: ' .. message)
+-- Rejects `call` for a failure `{code, message}` of the connection, whose code the app finds in the `data` of the failure.
+function LatencyProbe:fail(call, failure)
+    call:reject('connection', 'The latency of the Colyseus server could not be measured: ' .. failure.message, {code = failure.code})
     self:close()
 end
 
