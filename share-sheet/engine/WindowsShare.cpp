@@ -19,8 +19,8 @@ void WindowsShare::use(const ShareSheetBridge& value) {
     session = new Session();
 }
 
-void WindowsShare::show(std::uint64_t call, const HaylenPlatformDesktopNativeWindow& window, ShareRequest request) {
-    const auto handle = reinterpret_cast<HWND>(static_cast<std::uintptr_t>(window.handle));
+void WindowsShare::show(std::uint64_t call, const HaylenPlatformNativeHandlesHandles& handles, ShareRequest request) {
+    const auto handle = reinterpret_cast<HWND>(static_cast<std::uintptr_t>(handles.window));
     {
         const std::scoped_lock lock(session->mutex);
         if (session->showing) {

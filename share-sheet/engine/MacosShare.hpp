@@ -14,7 +14,7 @@ class MacosShare final {
     static void use(const ShareSheetBridge& value) noexcept;
 
     // Shows the picker over the anchor of the share, or over the middle of the window, on the frame thread.
-    static void show(std::uint64_t call, const HaylenPlatformDesktopNativeWindow& window, ShareRequest request);
+    static void show(std::uint64_t call, const HaylenPlatformNativeHandlesHandles& handles, ShareRequest request);
 
     // Ends the share that shows once the person picked a service, or none, which uncovers the app and answers its call.
     static void end(bool shared, const std::string& target);

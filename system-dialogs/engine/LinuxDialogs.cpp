@@ -208,11 +208,11 @@ void LinuxDialogs::addImageFilter(void* chooser) {
     }
 }
 
-// The message stays over the window of the app, whose GDK wrapper lives as long as the process.
+// The message stays over the X11 window of the app, whose GDK wrapper lives as long as the process.
 void LinuxDialogs::placeOverApp(void* dialog) {
-    const HaylenPlatformDesktopNativeWindow app = parent == nullptr ? bridge->getWindow() : HaylenPlatformDesktopNativeWindow{};
-    if (app.handle != 0) {
-        parent = gtk.newForeignWindow(gtk.getDefaultDisplay(), static_cast<unsigned long>(app.handle));
+    const HaylenPlatformNativeHandlesHandles handles = parent == nullptr ? bridge->getHandles() : HaylenPlatformNativeHandlesHandles{};
+    if (handles.system == HAYLEN_PLATFORM_NATIVE_HANDLES_SYSTEM_X11) {
+        parent = gtk.newForeignWindow(gtk.getDefaultDisplay(), static_cast<unsigned long>(handles.window));
     }
     if (parent != nullptr) {
         gtk.setTransientFor(gtk.getWindow(dialog), parent);

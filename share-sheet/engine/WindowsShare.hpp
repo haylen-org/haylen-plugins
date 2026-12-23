@@ -26,7 +26,7 @@ class WindowsShare final {
     static void use(const ShareSheetBridge& value);
 
     // Called on the frame thread.
-    static void show(std::uint64_t call, const HaylenPlatformDesktopNativeWindow& window, ShareRequest request);
+    static void show(std::uint64_t call, const HaylenPlatformNativeHandlesHandles& handles, ShareRequest request);
 
   private:
     using DataPackage = winrt::Windows::ApplicationModel::DataTransfer::DataPackage;

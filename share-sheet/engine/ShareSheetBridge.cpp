@@ -28,11 +28,11 @@ void ShareSheetBridge::emit(std::string_view event, std::string_view json, Deliv
     static_cast<const HaylenPlatformNativeRepliesTable*>(services.replies.table)->emit(services.replies.self, &sent, nullptr);
 }
 
-HaylenPlatformDesktopNativeWindow ShareSheetBridge::getWindow() const {
-    HaylenPlatformDesktopNativeWindow window{};
-    window.header.type = HAYLEN_PLATFORM_DESKTOP_NATIVE_WINDOW_TYPE;
-    static_cast<const HaylenPlatformDesktopTable*>(services.desktop.table)->getNativeWindow(services.desktop.self, &window);
-    return window;
+HaylenPlatformNativeHandlesHandles ShareSheetBridge::getHandles() const {
+    HaylenPlatformNativeHandlesHandles handles{};
+    handles.header.type = HAYLEN_PLATFORM_NATIVE_HANDLES_HANDLES_TYPE;
+    static_cast<const HaylenPlatformNativeHandlesTable*>(services.nativeHandles.table)->get(services.nativeHandles.self, &handles);
+    return handles;
 }
 
 HaylenObject ShareSheetBridge::cover() const {

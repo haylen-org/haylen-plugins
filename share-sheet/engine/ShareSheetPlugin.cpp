@@ -28,8 +28,8 @@ ShareSheetPlugin::ShareSheetPlugin(ShareSheetBridge value) : bridge(std::move(va
 }
 
 void ShareSheetPlugin::handle(const HaylenPlatformNativeCallsCall& call) const {
-    const HaylenPlatformDesktopNativeWindow window = bridge.getWindow();
-    if (window.handle == 0) {
+    const HaylenPlatformNativeHandlesHandles handles = bridge.getHandles();
+    if (handles.window == 0) {
         ShareAnswer::fail(call.id, "noWindow", "The app has no window yet.");
         return;
     }
@@ -40,7 +40,7 @@ void ShareSheetPlugin::handle(const HaylenPlatformNativeCallsCall& call) const {
         ShareAnswer::fail(call.id, failure->code, failure->message);
         return;
     }
-    ShareSystem::show(call.id, window, std::move(std::get<ShareRequest>(reading)));
+    ShareSystem::show(call.id, handles, std::move(std::get<ShareRequest>(reading)));
 }
 
 void ShareSheetPlugin::cancel(std::uint64_t) const {}

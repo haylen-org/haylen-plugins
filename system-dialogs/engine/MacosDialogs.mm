@@ -290,13 +290,13 @@ void MacosDialogs::use(const SystemDialogsBridge& value) noexcept {
 }
 
 void MacosDialogs::show(std::uint64_t call, DialogsRequest request) {
-    const HaylenPlatformDesktopNativeWindow window = bridge->getWindow();
-    if (window.handle == 0) {
+    const HaylenPlatformNativeHandlesHandles handles = bridge->getHandles();
+    if (handles.window == 0) {
         DialogsAnswer::fail(call, "failed", "The app has no window to show the dialog on.");
         return;
     }
 
-    NSWindow* owner = (__bridge NSWindow*)reinterpret_cast<void*>(static_cast<std::uintptr_t>(window.handle));
+    NSWindow* owner = (__bridge NSWindow*)reinterpret_cast<void*>(static_cast<std::uintptr_t>(handles.window));
     switch (request.method) {
     case DialogsRequest::Method::Message:
         [MacosDialogSheets showMessage:request call:call over:owner];

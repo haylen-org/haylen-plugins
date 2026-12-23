@@ -38,7 +38,7 @@ void MacosShare::use(const ShareSheetBridge& value) noexcept {
     bridge = &value;
 }
 
-void MacosShare::show(std::uint64_t call, const HaylenPlatformDesktopNativeWindow& window, ShareRequest request) {
+void MacosShare::show(std::uint64_t call, const HaylenPlatformNativeHandlesHandles& handles, ShareRequest request) {
     Showing& showing = getShowing();
     if (showing.picker != nil) {
         ShareAnswer::fail(call, "busy", "The share sheet already shows.");
@@ -76,7 +76,7 @@ void MacosShare::show(std::uint64_t call, const HaylenPlatformDesktopNativeWindo
     }
 
     // The anchor counts from the top left corner of the window, and AppKit from the bottom left corner of the view.
-    NSWindow* owner = (__bridge NSWindow*)reinterpret_cast<void*>(static_cast<std::uintptr_t>(window.handle));
+    NSWindow* owner = (__bridge NSWindow*)reinterpret_cast<void*>(static_cast<std::uintptr_t>(handles.window));
     NSView* view = owner.contentView;
     const NSRect bounds = view.bounds;
     NSRect rect = NSMakeRect(NSMidX(bounds), NSMidY(bounds), 0, 0);

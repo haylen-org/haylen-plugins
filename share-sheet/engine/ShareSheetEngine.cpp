@@ -24,7 +24,7 @@ HaylenResult ShareSheetEngine::define(HaylenPluginDefinition* definition) {
         {HAYLEN_CORE_LIFETIMES_SERVICE, &instance.lifetimes},
         {HAYLEN_PLATFORM_BRIDGE_HANDLERS_SERVICE, &instance.handlers},
         {HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE, &instance.services.replies},
-        {HAYLEN_PLATFORM_DESKTOP_SERVICE, &instance.services.desktop},
+        {HAYLEN_PLATFORM_NATIVE_HANDLES_SERVICE, &instance.services.nativeHandles},
         {HAYLEN_PLATFORM_COVERS_SERVICE, &instance.services.covers},
         {HAYLEN_PLATFORM_NATIVE_CALLS_SERVICE, &instance.calls},
     }};

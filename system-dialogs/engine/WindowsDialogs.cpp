@@ -31,12 +31,12 @@ void WindowsDialogs::use(const SystemDialogsBridge& value) noexcept {
 
 // The thread starts with the first dialog and shows what waits once its window exists, so a request never needs the window before it does.
 void WindowsDialogs::show(std::uint64_t call, DialogsRequest request) {
-    const HaylenPlatformDesktopNativeWindow app = bridge->getWindow();
-    if (app.handle == 0) {
+    const HaylenPlatformNativeHandlesHandles handles = bridge->getHandles();
+    if (handles.window == 0) {
         DialogsAnswer::fail(call, "failed", "The app has no window to show the dialog on.");
         return;
     }
-    const auto owner = reinterpret_cast<HWND>(static_cast<std::uintptr_t>(app.handle));
+    const auto owner = reinterpret_cast<HWND>(static_cast<std::uintptr_t>(handles.window));
     std::wstring ownerTitle(static_cast<std::size_t>(GetWindowTextLengthW(owner)) + 1, L'\0');
     ownerTitle.resize(static_cast<std::size_t>(GetWindowTextW(owner, ownerTitle.data(), static_cast<int>(ownerTitle.size()))));
 

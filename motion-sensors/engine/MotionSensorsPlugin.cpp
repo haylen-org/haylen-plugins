@@ -8,7 +8,7 @@ MotionSensorsPlugin::MotionSensorsPlugin(MotionSensorsBridge value) : bridge(std
 
 // The engine hands JSON text, which the plugin reads without exceptions.
 void MotionSensorsPlugin::handle(const HaylenPlatformNativeCallsCall& call) {
-    window.store(bridge.getWindow().handle);
+    window.store(bridge.getHandles().window);
     const std::string_view method(call.method.data, call.method.size);
     if (method == "motion-sensors.permission" || method == "motion-sensors.requestPermission") {
         device.permission(call.id);
