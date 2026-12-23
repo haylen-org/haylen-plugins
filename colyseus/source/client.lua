@@ -270,6 +270,10 @@ function Client:matchmake(method, roomName, joinOptions, options, name)
             return
         end
         local reservation = response.data
+        if type(reservation) == 'table' and reservation.error ~= nil then
+            call:reject('server', string.format('The Colyseus server refused the join with the error %s. %s', tostring(reservation.code), tostring(reservation.error)), {status = response.status, code = reservation.code, body = reservation})
+            return
+        end
         if method == 'reconnect' and type(reservation) == 'table' then
             reservation.reconnectionToken = joinOptions.reconnectionToken
         end

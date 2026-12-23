@@ -756,7 +756,7 @@ An array of the state, whose positions count from 1.
 | Member | Meaning |
 | --- | --- |
 | `array.length` and `#array` | The count of its items. |
-| `array:get(position)` | The item at a position, or `nil`. |
+| `array[position]` and `array:get(position)` | The item at a position, or `nil`, so `ipairs(array)` walks the items too. |
 | `array:entries()` | An iterator of the positions and items in order, as `for position, item in array:entries() do`. |
 | `array:indexOf(item)` | The position of the first item equal to `item`, or `nil`. |
 
@@ -845,12 +845,34 @@ A `SetSchema`, a `CollectionSchema` or a `StreamSchema` of the state, whose item
 
 The sentences that `decoder:decode` returns for a damaged message say what is wrong, such as `The bytes end in the middle of a value.`, `An index or a reference of the state is not a whole number from 0.` or `An item of an array of the state lands more than 65536 places past its end.`.
 
+## Tests
+
+The app in `tests/` checks the plugin against the real Colyseus server of the folder `tests/server`, whose versions its `package-lock.json` pins to the latest release. It reads and writes the MessagePack of the server, matches clients, and plays rooms over the transports `ws` and `h3`: the state with a field of every type and a collection of every kind, the messages, the requests, the inputs, the faults, the reconnection and the ends of a room.
+
+Start the server with Node.js 22 or newer. It listens on the ports `2567`, `2568` and `2569` of this machine, or of the address of the variable `HOST`.
+
+```sh
+cd tests/server
+npm ci
+npm start
+```
+
+Then build the app for this machine and run the package that the build stages on the headless player of the desktop SDK, which exits with the status `1` when a test fails:
+
+```sh
+haylen --json app build tests --target player > build/colyseus-tests.json
+"$sdk/bin/haylen-headless" "$package" -- --only codec,ws,h3
+```
+
+The variable `sdk` names the folder of the desktop SDK, and `package` the staged package that the result of the build names. The argument `--only` picks the parts, and `codec` alone needs no server. The argument `--server` names the address of a server on another machine, which `haylen app run tests --target <target>` uses for a device.
+
 ## Limits
 
 - The messages that may be lost travel reliably over the transport `ws`, since a WebSocket has no other channel.
 - The transport `h3` needs UDP between the device and the server, which some networks block. A join over such a network fails with the code `connection`, and the app may then join with a client of the transport `ws`.
 - A server for development of the transport `h3` signs its own certificate and sends its fingerprint in the seat reservation, which the session of the room trusts. The matchmaking runs over HTTPS before it, so the device or the browser has to trust that certificate too, and `client:getLatency` with `h3` measures only a server whose certificate the device trusts.
 - The token of `client.auth` reaches the server with the matchmaking alone over the transport `h3`, since a session of Colyseus carries no headers and no query.
+- A server of the transport `h3` gives the seat of a connection that it closed itself back only once its session ended, so a reconnection after a drop of the server lasts some seconds, with every client of Colyseus.
 - A browser that does not measure the round trip of its WebTransport sessions ends `client:getLatency` of `h3` with the code `timeout`.
 - The matchmaking cannot sign in with a provider, since an app has no window of a browser that answers the page that opened it, as `auth:signInWithProvider` explains.
 - An item of an array lands at most 65536 places past the end of the array in one message, which bounds the memory that the holes of a hostile message take. The arrays that a view of the server filters never come near it.

@@ -1,0 +1,24 @@
+{
+    "name": "haylen-colyseus-test-server",
+    "version": "1.0.0",
+    "private": true,
+    "type": "module",
+    "description": "The server of the tests of the Colyseus plugin of Haylen.",
+    "scripts": {
+        "start": "node server.mjs"
+    },
+    "engines": {
+        "node": ">=22"
+    },
+    "dependencies": {
+        "@colyseus/core": "0.18.30",
+        "@colyseus/h3-transport": "0.18.7",
+        "@colyseus/schema": "5.0.53",
+        "@colyseus/ws-transport": "0.18.5",
+        "express": "5.3.0"
+    },
+    "allowScripts": {
+        "@fails-components/webtransport-transport-http3-quiche@1.6.14": true,
+        "msgpackr-extract": false
+    }
+}

@@ -1,0 +1,11 @@
+{
+    "name": "Haylen Colyseus Tests",
+    "identifier": "com.haylen.app.colyseustests",
+    "version": "1.0.0",
+    "description": "The tests of the Colyseus plugin, which check its messages with the bytes that the MessagePack of the server writes and play rooms of the real Colyseus server of the folder server, over WebSockets and over WebTransport.",
+    "plugins": {
+        "colyseus": {
+            "path": ".."
+        }
+    }
+}

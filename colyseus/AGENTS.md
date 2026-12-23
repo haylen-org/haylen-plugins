@@ -21,6 +21,7 @@ This folder is the Colyseus plugin of Haylen: the client of Colyseus, written in
 
 ## Verify
 
-- Lua: `luac -p source/*.lua source/input/*.lua source/schema/*.lua source/predict/*.lua source/transport/*.lua`.
+- Lua: `luac -p source/*.lua source/input/*.lua source/schema/*.lua source/predict/*.lua source/transport/*.lua tests/source/*.lua`.
+- The tests: `npm ci` and `npm start` in `tests/server`, then `haylen app build tests --target player` and the headless player of the desktop SDK on the staged package, which exits with `0`, as `README.md` shows. They run against a real server of the latest release of Colyseus over both transports, and a new release reaches `tests/server` in the same change that adopts it.
 - The input encoder: the deltas and the unreliable rings that the `InputEncoder` of `@colyseus/schema/input` writes for an input of every primitive type, compared byte by byte.
 - The decoder: the state, the patches and the reflection that the `Encoder` and `Reflection.encode` of `@colyseus/schema` write for a schema with every kind of field and collection, decoded by the plugin with the listeners of every change.

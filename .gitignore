@@ -11,6 +11,8 @@ local.properties
 .venv/
 __pycache__/
 .ruff_cache/
+# The packages of the Node.js servers of tests and samples, which npm installs.
+node_modules/
 # Files of Finder and of the editors.
 .DS_Store
 .idea/

@@ -1,4 +1,4 @@
--- An array of the state, `ArraySchema` on the server. Its items count from 1 as every Lua sequence does, while the wire counts from 0, so the decoder adds 1 to every index it hands a script. It reads like a sequence: `#array` and the property `length` count its items, `array:get(index)` returns one, `array:entries()` walks them in order and `array:indexOf(value)` finds one.
+-- An array of the state, `ArraySchema` on the server. Its items count from 1 as every Lua sequence does, while the wire counts from 0, so the decoder adds 1 to every index it hands a script. It reads like a sequence: `#array` and the property `length` count its items, `array[index]` and `array:get(index)` return one, `array:entries()` walks them in order and `array:indexOf(value)` finds one.
 local ArraySchema = {}
 
 ArraySchema.kind = 'array'
@@ -7,7 +7,9 @@ ArraySchema.kind = 'array'
 ArraySchema.kHole = setmetatable({}, {__name = 'colyseus.ArraySchema.hole'})
 
 function ArraySchema.__index(self, key)
-    if key == 'length' then
+    if math.type(key) == 'integer' then
+        return ArraySchema.get(self, key)
+    elseif key == 'length' then
         return rawget(self, 'count')
     end
     return ArraySchema[key]
