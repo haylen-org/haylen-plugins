@@ -34,3 +34,4 @@ sample/       A Lua app that references the plugin with "path": ".." and shows e
 - Every platform: `haylen app run sample --target <target>` and `haylen app verify sample --target <target>`, then press every button of the sample with the mouse, touch, the keyboard, a gamepad and a TV remote where the platform has them.
 - The UI tests of `sample/ui-tests/apple`: `haylen app test sample --target ios-simulator` on an iPhone and an iPad simulator, which answer a message and pick a file and a photo. A run leaves `system-dialogs-report.json` in the files of the simulator, which the check then deletes.
 - The UI tests of `sample/ui-tests/android` and `sample/ui-tests/web`: `haylen app test sample` with `--target android` and `web`, which answer a message and pick a file.
+- The UI test of `sample/ui-tests/windows`: `haylen app test sample --target windows` on a Windows machine, which answers a message.

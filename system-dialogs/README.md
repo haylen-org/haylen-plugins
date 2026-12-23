@@ -321,10 +321,11 @@ haylen app run sample --target android
 haylen app run sample --target web
 ```
 
-The UI tests in `sample/ui-tests/apple` press a button of a message, save a file and open it again in the document picker, and pick a photo in the photo picker. The tests in `sample/ui-tests/android` press a button of a message and save a file and open it again, and the tests in `sample/ui-tests/web` press a button of a message and hand a file to the picker of the page. They run on the iOS simulator, on an iPhone and on an iPad, on the Android emulator and in a headless browser:
+The UI tests in `sample/ui-tests/apple` press a button of a message, save a file and open it again in the document picker, and pick a photo in the photo picker. The tests in `sample/ui-tests/android` press a button of a message and save a file and open it again, and the tests in `sample/ui-tests/web` press a button of a message and hand a file to the picker of the page. The test in `sample/ui-tests/windows` presses a button of the message of Windows. They run on the iOS simulator, on an iPhone and on an iPad, on the Android emulator, in a headless browser and on a Windows machine:
 
 ```sh
 haylen app test sample --target ios-simulator
 haylen app test sample --target android
 haylen app test sample --target web
+haylen app test sample --target windows
 ```
