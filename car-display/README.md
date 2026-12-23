@@ -26,6 +26,7 @@ Each system knows a car app by its category, such as a navigation app or a parki
 | `navigationScenes` | iOS | `false` | Whether a navigation app shows its map in the Dashboard and in the instrument cluster of CarPlay too. |
 | `androidCategory` | Android | None | The category of the car app service, such as `androidx.car.app.category.NAVIGATION`. |
 | `androidCluster` | Android | `false` | Whether a navigation app shows its map in the instrument cluster of the cars that show maps there too. |
+| `androidAutomotive` | Android | `false` | Whether the launcher of a car with Android Automotive OS opens the templates of the app, which a build profile of the format `automotive` sets. |
 | `minCarApiLevel` | Android | `7` | The oldest car API level that the app takes, 7 or later, since the map with content needs it. |
 
 | Category | CarPlay entitlement | Android category |
@@ -64,7 +65,16 @@ Each system knows a car app by its category, such as a navigation app or a parki
 ## Setup
 
 - **CarPlay.** Apple grants the CarPlay entitlement of a category on request, for one app and one team, and a build signed without it shows nothing in the car. The plugin links `CarPlay.framework` and `MapKit.framework`, adds the entitlement that `carPlayEntitlement` names, declares the scene of the car display, `CarDisplaySceneDelegate`, and with `navigationScenes` the scenes of the Dashboard and the instrument cluster with the keys `CPSupportsDashboardNavigationScene` and `CPSupportsInstrumentClusterNavigationScene` of the scene manifest. The Simulator app shows CarPlay through its menu `I/O`, `External Displays`, `CarPlay`.
-- **Android.** The plugin runs from Android 10, so the app sets `minimumSystemVersion` of `platforms.android` to `29` or later. Only an app that gives `androidCategory` declares a car app: the plugin then adds to the manifest of the app the car app service `com.haylen.plugins.cardisplay.CarDisplayService` with that category, the meta-data `androidx.car.app.minCarApiLevel` and the `CarAppActivity` of the Car App Library that shows the car display on Android Automotive OS, and declares the use `template` of Android Auto through the contribution `android.automotiveUses`, all under the condition `{"parameter": "androidCategory"}`. The service is exported, since the car host binds to it, and checks the host in code. With `androidCluster` the intent filter of the service holds the category `androidx.car.app.category.FEATURE_CLUSTER` too, under the condition `{"all": [{"parameter": "androidCategory"}, {"parameter": "androidCluster", "equals": true}]}`, so the cars that show maps in their instrument cluster open a session of the map there. Through the contribution `android.permissions` the plugin gives the permission `androidx.car.app.ACCESS_SURFACE` to the categories that draw a map, `NAVIGATION_TEMPLATES` to a navigation app and `MAP_TEMPLATES` to the apps of points of interest and of weather, which Android grants at install, so an app declares only what its category uses. The manifest of the module declares the optional library `android.car` of Android Automotive OS. The Desktop Head Unit of the Android SDK shows Android Auto, and the emulator images of Android Automotive OS show the app in a car. Google Play reviews car apps by their category before it publishes them to cars.
+- **Android.** The plugin runs from Android 10, so the app sets `minimumSystemVersion` of `platforms.android` to `29` or later. Only an app that gives `androidCategory` declares a car app: the plugin then adds to the manifest of the app the car app service `com.haylen.plugins.cardisplay.CarDisplayService` with that category, the meta-data `androidx.car.app.minCarApiLevel` and the `CarAppActivity` of the Car App Library that shows the car display on Android Automotive OS, and declares the use `template` of Android Auto through the contribution `android.automotiveUses`, all under the condition `{"parameter": "androidCategory"}`. A build for the cars themselves is a build profile of the format `automotive` that sets `androidAutomotive`, which puts the `CarAppActivity` into the launcher of the car, while the package for phones leaves it out, since the launcher of a phone would list the app twice. An `automotive` build without `androidAutomotive` stops with a sentence that says so. The service is exported, since the car host binds to it, and checks the host in code. With `androidCluster` the intent filter of the service holds the category `androidx.car.app.category.FEATURE_CLUSTER` too, under the condition `{"all": [{"parameter": "androidCategory"}, {"parameter": "androidCluster", "equals": true}]}`, so the cars that show maps in their instrument cluster open a session of the map there. Through the contribution `android.permissions` the plugin gives the permission `androidx.car.app.ACCESS_SURFACE` to the categories that draw a map, `NAVIGATION_TEMPLATES` to a navigation app and `MAP_TEMPLATES` to the apps of points of interest and of weather, which Android grants at install, so an app declares only what its category uses. The manifest of the module declares the optional library `android.car` of Android Automotive OS. The Desktop Head Unit of the Android SDK shows Android Auto, and the emulator images of Android Automotive OS show the app in a car. Google Play reviews car apps by their category before it publishes them to cars.
+
+```json
+{
+    "profiles": {
+        "automotive": {"formats": ["automotive"], "parameters": {"car-display": {"androidAutomotive": true}}}
+    }
+}
+```
+
 - **One car description on Android.** Android Auto reads one car description for each app, which the Android backend writes from the uses that every plugin of the app declares, so a media app that shows its library through the Audio Player plugin also shows templates of this plugin, such as a navigation category beside its media.
 - **Games.** Android Auto from Android 15 and Android Automotive OS take games as apps that run while parked, which the system stops when the car drives. A game reads `carDisplay.drivingState()` and the event `drivingStateChanged`, which Android Automotive OS reports.
 
@@ -226,11 +236,13 @@ The app in `sample/` references the plugin with `"path": ".."`. It draws its map
 | `weather` | `publicSafety` | `weather` |
 | `audio` | `audio` | `navigation`, as without a profile |
 | `communication` | `communication` | `navigation`, as without a profile |
+| `automotive` | `navigation`, as without a profile | `navigation`, in a package for the cars themselves |
 
 ```sh
 haylen app run sample --target ios-simulator
 haylen app run sample --target android
 haylen app run sample --target android --profile weather
+haylen app run sample --target android --profile automotive
 ```
 
 The UI tests in `sample/ui-tests/` check the phone side in `CarDisplayTests`, which expects the app without a profile. `CarTemplatesTests` opens the car display on the emulator of Android Automotive OS and checks the map that the app draws and every template of the category, and `CarPlayTests` checks the same on the CarPlay display of an iOS simulator, which the Simulator app attaches with its menu `I/O`, `External Displays`, `CarPlay`. Both follow the category of the profile, and skip without a car.

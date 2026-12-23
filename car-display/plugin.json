@@ -33,6 +33,12 @@
             "default": false,
             "description": "Whether a navigation app shows its map in the instrument cluster of the cars of Android Auto and Android Automotive OS that show maps there."
         },
+        "androidAutomotive": {
+            "type": "boolean",
+            "platforms": ["android"],
+            "default": false,
+            "description": "Whether the launcher of the car opens the templates of the app, which a build profile of the format \"automotive\" sets. A package for phones leaves it off, since the launcher of a phone would list the app twice."
+        },
         "minCarApiLevel": {
             "type": "integer",
             "platforms": ["android"],
@@ -62,8 +68,27 @@
             "when": {"parameter": "androidCategory"},
             "application": {
                 "children": [
-                    "<!-- The oldest Car App API level that the car app runs with. -->\n<meta-data android:name=\"androidx.car.app.minCarApiLevel\" android:value=\"${minCarApiLevel}\" />",
+                    "<!-- The oldest Car App API level that the car app runs with. -->\n<meta-data android:name=\"androidx.car.app.minCarApiLevel\" android:value=\"${minCarApiLevel}\" />"
+                ]
+            }
+        },
+        {
+            "type": "android.manifest",
+            "platforms": ["android"],
+            "when": {"all": [{"parameter": "androidCategory"}, {"parameter": "androidAutomotive", "equals": false}]},
+            "application": {
+                "children": [
                     "<!-- The activity of the Car App Library that shows the templates of the car app on Android Automotive OS, without a launcher entry, since the same package runs on phones. -->\n<activity android:name=\"androidx.car.app.activity.CarAppActivity\" android:exported=\"true\" android:launchMode=\"singleTask\" android:theme=\"@android:style/Theme.DeviceDefault.NoActionBar\">\n    <meta-data android:name=\"distractionOptimized\" android:value=\"true\" />\n</activity>"
+                ]
+            }
+        },
+        {
+            "type": "android.manifest",
+            "platforms": ["android"],
+            "when": {"all": [{"parameter": "androidCategory"}, {"parameter": "androidAutomotive", "equals": true}]},
+            "application": {
+                "children": [
+                    "<!-- The activity of the Car App Library that shows the templates of the car app on Android Automotive OS, which the launcher of the car opens. -->\n<activity android:name=\"androidx.car.app.activity.CarAppActivity\" android:exported=\"true\" android:launchMode=\"singleTask\" android:theme=\"@android:style/Theme.DeviceDefault.NoActionBar\">\n    <intent-filter>\n        <action android:name=\"android.intent.action.MAIN\" />\n        <category android:name=\"android.intent.category.LAUNCHER\" />\n    </intent-filter>\n    <meta-data android:name=\"distractionOptimized\" android:value=\"true\" />\n</activity>"
                 ]
             }
         },

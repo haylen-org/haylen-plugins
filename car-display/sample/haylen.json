@@ -36,6 +36,7 @@
         }
     },
     "profiles": {
+        "automotive": {"formats": ["automotive"], "parameters": {"car-display": {"androidAutomotive": true}}},
         "pointsOfInterest": {"parameters": {"car-display": {"carPlayEntitlement": "com.apple.developer.carplay-parking", "navigationScenes": false, "androidCategory": "androidx.car.app.category.POI", "androidCluster": false}}},
         "iot": {"parameters": {"car-display": {"carPlayEntitlement": "com.apple.developer.carplay-driving-task", "navigationScenes": false, "androidCategory": "androidx.car.app.category.IOT", "androidCluster": false}}},
         "weather": {"parameters": {"car-display": {"carPlayEntitlement": "com.apple.developer.carplay-public-safety", "navigationScenes": false, "androidCategory": "androidx.car.app.category.WEATHER", "androidCluster": false}}},
