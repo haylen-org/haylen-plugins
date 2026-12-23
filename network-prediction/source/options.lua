@@ -117,6 +117,13 @@ function Options.snapshots(options)
     return snapshots
 end
 
+-- Refuses a match that goes on with another player, since the commands and the predictions of a session belong to one authority.
+function Options.migration(options)
+    if options.migration then
+        error('The option "migration" belongs to "networkReplication.newSession" alone, since a session of "networkPrediction.newSession" ends when its authority leaves.', 3)
+    end
+end
+
 -- The options that the session of the match takes as they are.
 function Options.forMatch(options)
     local rest = {}

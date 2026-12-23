@@ -9,7 +9,7 @@ local Packet = require('network-replication.packet')
 local Session = {}
 Session.__index = Session
 
-Session.kEvents = {'started', 'joined', 'left', 'refused', 'created', 'removed', 'ownerChanged', 'changed', 'ended', 'message'}
+Session.kEvents = {'started', 'joined', 'left', 'refused', 'created', 'removed', 'ownerChanged', 'changed', 'migrated', 'ended', 'message'}
 Session.kListenOptions = {owner = true}
 Session.kCallOptions = {object = true, arguments = true, player = true}
 Session.kMaxPacket = 1100
@@ -27,6 +27,8 @@ function Session.new(options)
     self.peer = peer
     self.authority = Options.authority(options, peer)
     self.isAuthority = self.authority ~= nil and self.authority == peer.localPlayer
+    self.migration = Options.migration(options, peer)
+    self.isMigrating = false
     self.stepFunction = Options.callback(options, 'step', 'the function that runs one step of this player')
     self.acceptFunction = Options.callback(options, 'accept', 'the function that takes a player into the match')
     self.data = options.data
@@ -77,9 +79,38 @@ function Session.new(options)
     return self
 end
 
--- What two players must agree on before one takes the other into the match.
+-- What two players must agree on before one takes the other into the match, with the way in which the match finds its next authority: none, the order of the players or the function of the app.
 function Session:agreed(hash)
-    return {hash = hash, stepRate = self.clock.stepRate, sendInterval = self.sendInterval, maxObjects = self.stateOptions.maxObjects, calls = self.callsText}
+    local migration = self.migration and (self.migration == true and 1 or 2) or 0
+    return {hash = hash, stepRate = self.clock.stepRate, sendInterval = self.sendInterval, maxObjects = self.stateOptions.maxObjects, migration = migration, calls = self.callsText}
+end
+
+-- Ends the match for this player, which hears why.
+function Session:finish(reason, message)
+    self.state = 'ended'
+    self.isMigrating = false
+    self.outgoing = {}
+    self.signals.ended:emit({reason = reason, message = message})
+end
+
+-- Goes on as the authority of the match after the one before left it, with the players that it had.
+function Session:takeOver(earlier, players, reason, message)
+    self.authority = self.peer.localPlayer
+    self.isAuthority = true
+    self.isMigrating = false
+    self.viewDelay = 0
+    self.roundTrip = 0
+    self.side = Authority.takeOver(self, earlier, players, reason, message)
+end
+
+-- Tells the app that this player decides the match and that the earlier authority left it, with the reason and the sentence that say why.
+function Session:tellTakeOver(earlier, reason, message)
+    if self.state == 'running' then
+        self.signals.migrated:emit({authority = self.authority, earlier = earlier})
+    end
+    if self.state == 'running' then
+        self.signals.left:emit({player = earlier, reason = reason, message = message})
+    end
 end
 
 -- Moves the session by the seconds of a frame, as `session:update` describes.

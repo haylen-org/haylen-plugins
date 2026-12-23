@@ -3,7 +3,7 @@ local Packet = require('network-replication.packet')
 
 local Options = {}
 
-Options.kSession = {peer = true, authority = true, players = true, types = true, calls = true, step = true, accept = true, data = true, stepRate = true, sendInterval = true, bytesPerStep = true, packetSize = true, history = true, extrapolation = true, maxObjects = true, timeout = true, minViewDelay = true, maxViewDelay = true}
+Options.kSession = {peer = true, authority = true, players = true, types = true, calls = true, step = true, accept = true, data = true, stepRate = true, sendInterval = true, bytesPerStep = true, packetSize = true, history = true, extrapolation = true, maxObjects = true, timeout = true, migration = true, minViewDelay = true, maxViewDelay = true}
 Options.kCall = {name = true, caller = true, reliable = true}
 Options.kCallers = {authority = true, owner = true, anyone = true}
 Options.kMaxCalls = 255
@@ -84,6 +84,18 @@ function Options.authority(options, peer)
         error('A client is not the authority of a session, which is its server.', 3)
     end
     return authority
+end
+
+-- Tells whether another player goes on as the authority once the one of the match leaves, or the function that names it, which needs members, since a client reaches its server alone.
+function Options.migration(options, peer)
+    local migration = options.migration
+    if migration ~= nil and type(migration) ~= 'boolean' and type(migration) ~= 'function' then
+        error('The option "migration" of "networkReplication.newSession" is a boolean or a function, not a ' .. type(migration) .. '.', 3)
+    end
+    if migration and peer.role ~= 'member' then
+        error('The option "migration" of "networkReplication.newSession" needs a peer of the role "member", since a client does not reach the other clients that could go on.', 3)
+    end
+    return migration or false
 end
 
 -- Reads the IDs of the players that the peer reached before the session read it.

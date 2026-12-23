@@ -249,8 +249,8 @@ Tests.add('A player with damaged packets leaves the match', function()
     local match = Match.new({players = 2})
     match:start()
     local number = match.players[2].session.side.playerNumber
-    match.players[2].peer:send(1, string.pack('<c3BBI2', 'HRP', 1, 7, number) .. 'xx')
-    match.players[3].peer:send(1, string.pack('<c3BBI2', 'HRP', 1, 7, number + 40) .. 'xx')
+    match.players[2].peer:send(1, string.pack('<c3BBI2', 'HRP', 2, 7, number) .. 'xx')
+    match.players[3].peer:send(1, string.pack('<c3BBI2', 'HRP', 2, 7, number + 40) .. 'xx')
     match:play(5)
     assert(#match.host.heard.left == 1 and match.host.heard.left[1].player == 2 and match.host.heard.left[1].reason == 'invalidPacket', 'The authority kept the player of a damaged packet.')
     assert(#match.host.session:players() == 1, 'A late packet of an earlier session took a player out.')
@@ -280,6 +280,86 @@ Tests.add('A member of a match between peers decides the state', function()
     local stray = match:addPlayer({authority = 2})
     match:waitFor('the member hears that it follows the wrong one', function() return stray.heard.ended[1] end)
     assert(stray.heard.ended[1].reason == 'authority', 'The member followed another member.')
+end)
+
+Tests.add('The match goes on with another player after its host left', function()
+    local match = Match.new(Tests.bad({players = 3, members = true, migration = true, seed = 17}))
+    match:start()
+    -- The players go on as the authority in the order in which they joined, which the network decides.
+    local order = match.host.session:players()
+    local host, owner, other = match.players[order[1]], match.players[order[2]], match.players[order[3]]
+    local own = match:addUnit({owner = 1, pace = 2})
+    local ship = match:addUnit({owner = order[2]})
+    match:addUnit({pace = 1})
+    match:play(120)
+    owner.shown[ship.object].aim = 77
+    match:play(60)
+    local before = host.shown[own.object].x
+
+    match.host.session:close()
+    match.host.peer:close()
+    match:waitFor('another player decides the match', function() return host.session.isAuthority end)
+    assert(host.heard.migrated[1].earlier == 1 and host.heard.left[1].player == 1, 'The next authority did not hear of the change.')
+    host.shown[ship.object].health = 60
+    local added = host.session.replicator:addObject('unit')
+    host.shown[added] = {x = 5, health = 90, aim = 0}
+    host.session.replicator:bind(added, host.shown[added])
+    match:waitFor('the others go on with it', function() return #owner.heard.migrated == 1 and #other.heard.migrated == 1 end)
+    match:play(120)
+
+    assert(#host.heard.joined == 0 and #host.heard.left == 1, 'The players of the match joined it or left it again.')
+    assert(#host.session:players() == 2, 'The next authority plays with ' .. #host.session:players() .. ' players.')
+    assert(host.shown[own.object].x >= before and host.session.replicator:owner(own.object) == nil, 'The object of the host did not go on.')
+    assert(host.session.replicator:owner(ship.object) == order[2] and host.shown[ship.object].aim == 77, 'The object of a player lost its owner or what it wrote.')
+    for index, player in ipairs({owner, other}) do
+        assert(player.session.state == 'running' and #player.heard.removed == 0, 'The player ' .. order[index + 1] .. ' lost the match or an object.')
+        for object, unit in pairs(host.shown) do
+            local shown = player.shown[object]
+            assert(shown and math.abs(shown.x - unit.x) < 0.02 and shown.health == unit.health, 'The player ' .. order[index + 1] .. ' shows another state of the object ' .. object .. '.')
+        end
+    end
+
+    -- A player that comes later names any player of the match and is sent on to the one that decides it.
+    local late = match:addPlayer({authority = order[3]})
+    match:waitFor('the late player runs', function() return late.session.state == 'running' end)
+    assert(late.session.authority == order[1] and #host.heard.joined == 1, 'The late player did not reach the next authority.')
+end)
+
+Tests.add('A player that alone lost the host ends its match, and the others stay', function()
+    local match = Match.new({players = 3, members = true, migration = true})
+    match:start()
+    match:addUnit({pace = 1})
+    match:play(60)
+    local order = match.host.session:players()
+    match.host.session:disconnect(order[1])
+    match:play(400)
+    local ended = match.players[order[1]].heard.ended[1]
+    assert(ended and ended.reason == 'left', 'The player that lost the host still plays.')
+    assert(match.players[order[2]].session.authority == 1 and match.players[order[3]].session.authority == 1 and #match.host.session:players() == 2, 'The others did not stay with the host.')
+end)
+
+Tests.add('The match goes on with the player that the function of the app names', function()
+    local owner = 1
+    local match = Match.new({players = 3, members = true, migration = function() return owner end})
+    match:start()
+    match:addUnit({pace = 1})
+    match:play(60)
+    local order = match.host.session:players()
+    local alone, other, named = match.players[order[1]], match.players[order[2]], match.players[order[3]]
+
+    -- The player that alone lost the host waits for another name and ends its match without one.
+    match.host.session:disconnect(order[1])
+    match:play(60)
+    assert(alone.session.isMigrating and alone.session.state == 'running', 'The player that lost the host did not wait for the next one.')
+    match:waitFor('the player that alone lost the host ends its match', function() return alone.heard.ended[1] end)
+
+    match.host.session:close()
+    match.host.peer:close()
+    match:play(60)
+    assert(other.session.isMigrating and named.session.isMigrating, 'A player went on before the app named the next host.')
+    owner = order[3]
+    match:waitFor('the match goes on with the named player', function() return #other.heard.migrated == 1 end)
+    assert(named.session.isAuthority and other.session.authority == order[3], 'Another player decides the match.')
 end)
 
 Tests.add('The options of a session are checked with sentences that name them', function()

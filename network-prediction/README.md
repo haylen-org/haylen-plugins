@@ -180,7 +180,7 @@ local networkPrediction = require('network-prediction')
 
 ### networkPrediction.newSession(options)
 
-Makes a [`Session`](#session) for the peer of a match and returns it. The table `options` takes every option of [`networkReplication.newSession`](../network-replication/README.md#networkreplicationnewsessionoptions), such as `peer`, `types`, `calls`, `authority`, `stepRate`, `accept` and `data`, and these keys. The options `types`, `commandSize` and `predicted` are the same on every machine, and a player with other ones does not join.
+Makes a [`Session`](#session) for the peer of a match and returns it. The table `options` takes every option of [`networkReplication.newSession`](../network-replication/README.md#networkreplicationnewsessionoptions) but `migration`, such as `peer`, `types`, `calls`, `authority`, `stepRate`, `accept` and `data`, and these keys. The options `types`, `commandSize` and `predicted` are the same on every machine, and a player with other ones does not join.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -334,6 +334,7 @@ The errors of the options that belong to the match are the ones of the [Network 
 | `The option "tolerances" of "networkPrediction.newSession" is a table of tables, the largest error of each field by the names of its type and of the field, not a <type>.` | The option `tolerances` is not a table. |
 | `The option "tolerances" of "networkPrediction.newSession" gives "<type>.<field>" a value that is no error of a field, a number of 0 or more under the names of a type and of one of its fields.` | A tolerance names no field or is negative. |
 | `The option "snapshots" of "networkPrediction.newSession" lacks the function "<function>" of "haylen.snapshots".` | The option `snapshots` lacks a function. |
+| `The option "migration" belongs to "networkReplication.newSession" alone, since a session of "networkPrediction.newSession" ends when its authority leaves.` | The match asks for another player that goes on. |
 | `A command of the session takes up to <size> bytes, which with its packet is more than the <size> bytes that the peer carries in one unreliable message. Lower the option "commandSize".` | A command does not fit a packet of the peer. |
 | `The command of "session:update" is a string of at most <size> bytes, the option "commandSize" of the session.` | A command is too long or not a string. |
 | `The match has no object <object> to bind.` | The object does not exist or did not arrive yet. |

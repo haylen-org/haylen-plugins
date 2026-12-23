@@ -15,13 +15,38 @@ function Authority.new(session)
         options[key] = value
     end
     session.replicator = net.newStateReplicator(options)
+    return Authority.make(session)
+end
 
+-- Makes the side of a player that goes on after the authority `earlier` left the match, whose replicator already decides the state. The players of the match ask this one to go on, and it waits for them for the time after which a silent player leaves. The reason and the sentence of the loss end the match when it turns out that only this player lost the authority, since the others then never ask.
+function Authority.takeOver(session, earlier, players, reason, message)
+    local self = Authority.make(session)
+    local localPlayer = session.peer.localPlayer
+    for _, player in ipairs(players) do
+        self.returning[player] = player ~= localPlayer and player ~= earlier or nil
+    end
+    -- The owner of an object may have joined so late that this player never heard of it.
+    for _, object in ipairs(self.state:objects()) do
+        local owner = self.state:owner(object)
+        if owner ~= nil and owner ~= localPlayer then
+            self.returning[owner] = true
+        end
+    end
+    self.returnTime = session.time + session.timeout
+    self.loss = {reason = reason, message = message}
+    return self
+end
+
+function Authority.make(session)
     -- The players of the match by their IDs with the number, the time of the last packet and the number of the packet that asked to join, and their IDs in the order they joined.
     local self = setmetatable({session = session, state = session.replicator, players = {}, order = {}}, Authority)
 
     -- The numbers of the packets that asked to join and were answered, and the players whose connection ends with this update.
     self.answered = {}
     self.dropping = {}
+
+    -- The players of an earlier authority that have not asked this one yet.
+    self.returning = {}
     self.nextNumber = math.random(1, Authority.kMaxNumber)
     return self
 end
@@ -33,6 +58,7 @@ function Authority:update(dt)
         session.signals.started:emit({step = 0})
     end
     self:checkTimeouts()
+    self:checkReturns()
     if session.state ~= 'ended' then
         self:runSteps(dt)
     end
@@ -44,7 +70,8 @@ function Authority:runSteps(dt)
     local session = self.session
     local steps = session.clock:advance(dt)
     local last = session.clock.step
-    for step = last - steps + 1, last do
+    -- A player that became the authority ran some steps already, which the clock may ask for again after it moved back.
+    for step = math.max(last - steps, session.step) + 1, last do
         for _, event in ipairs(self.state:update(step)) do
             session.signals[event.kind]:emit(event)
         end
@@ -87,6 +114,10 @@ end
 
 -- Takes a player out of the match, whose objects stay without an owner.
 function Authority:remove(player, reason, message)
+    if self.returning[player] then
+        self:giveUp(player, reason, message)
+        return
+    end
     if self.players[player] == nil then
         return
     end
@@ -98,7 +129,63 @@ function Authority:remove(player, reason, message)
         end
     end
     self.state:removePlayer(player)
+    self:tellPlayers()
     self.session.signals.left:emit({player = player, reason = reason, message = message})
+end
+
+-- Lets a player of an earlier authority go that does not come back, whose objects stay without an owner.
+function Authority:giveUp(player, reason, message)
+    self.returning[player] = nil
+    for _, object in ipairs(self.state:objects()) do
+        if self.state:owner(object) == player then
+            self.state:setOwner(object, nil)
+        end
+    end
+    self.session.signals.left:emit({player = player, reason = reason, message = message})
+end
+
+-- Lets the players go that did not come back in time. When nobody came back although others still reach this player, the match goes on elsewhere, so it ends here.
+function Authority:checkReturns()
+    local session = self.session
+    if next(self.returning) == nil or session.time < self.returnTime then
+        return
+    end
+    if self.loss and #self.order == 0 and self:reachesReturning() then
+        session:finish(self.loss.reason, self.loss.message)
+        return
+    end
+    for _, player in ipairs(self:getReturning()) do
+        self:giveUp(player, 'timeout', string.format('The player %d did not go on with the match within %g seconds.', player, session.timeout))
+    end
+end
+
+function Authority:reachesReturning()
+    for player in pairs(self.returning) do
+        if self.session.reached[player] then
+            return true
+        end
+    end
+    return false
+end
+
+function Authority:getReturning()
+    local players = {}
+    for player in pairs(self.returning) do
+        players[#players + 1] = player
+    end
+    table.sort(players)
+    return players
+end
+
+-- Tells every player who goes on as the authority once this one leaves.
+function Authority:tellPlayers()
+    local session = self.session
+    if not session.migration then
+        return
+    end
+    for _, player in ipairs(self.order) do
+        session:send(player, Packet.players(self.players[player].number, self.order), Packet.kReliable)
+    end
 end
 
 -- Takes a player out of the match and ends its connection.
@@ -109,7 +196,7 @@ function Authority:drop(player, reason)
         invalidPacket = string.format('The player %d sent a packet of the session that is damaged or breaks the protocol of the plugin.', player),
         disconnected = string.format('The authority disconnected the player %d.', player),
     }
-    if self.players[player] then
+    if self.players[player] or self.returning[player] then
         self:remove(player, reason, messages[reason])
     else
         self.session.signals.refused:emit({player = player, reason = reason, message = messages[reason]})
@@ -181,7 +268,9 @@ function Authority:readHello(player, number, reader)
     local stepRate = reader:time()
     local sendInterval = reader:u8()
     local maxObjects = reader:u32()
+    local migration = reader:u8()
     local calls = reader:text('<I4', 4)
+    local objects = reader:readIds(reader:text('<I4', 4), self.session.stateOptions.maxObjects * 2)
     local decoded, asked = self.session:decode(reader:rest())
     if not reader:finished() or not decoded then
         self:drop(player, 'invalidPacket')
@@ -191,12 +280,12 @@ function Authority:readHello(player, number, reader)
     local agreed = self.session:agreed(self.state.hash)
     if hash ~= agreed.hash then
         self:refuse(player, number, 'types', string.format('The player %d describes other types of objects.', player))
-    elseif stepRate ~= agreed.stepRate or sendInterval ~= agreed.sendInterval or maxObjects ~= agreed.maxObjects then
-        self:refuse(player, number, 'options', string.format('The player %d has another "stepRate", "sendInterval" or "maxObjects".', player))
+    elseif stepRate ~= agreed.stepRate or sendInterval ~= agreed.sendInterval or maxObjects ~= agreed.maxObjects or migration ~= agreed.migration then
+        self:refuse(player, number, 'options', string.format('The player %d has another "stepRate", "sendInterval", "maxObjects" or "migration".', player))
     elseif calls ~= agreed.calls then
         self:refuse(player, number, 'calls', string.format('The player %d describes other calls.', player))
     else
-        self:accept(player, number, asked)
+        self:accept(player, number, objects, asked)
     end
 end
 
@@ -211,10 +300,12 @@ function Authority:refuse(player, number, reason, message)
     self.session.signals.refused:emit({player = player, reason = reason, message = message})
 end
 
--- Asks the app whether it takes the player, and takes it into the match with its groups and its bytes.
-function Authority:accept(player, number, asked)
+-- Asks the app whether it takes the player, and takes it into the match with its groups and its bytes. A player of an earlier authority goes on in the match, so nobody hears that it joins.
+function Authority:accept(player, number, objects, asked)
     local session = self.session
-    self:remove(player, 'left', string.format('The player %d left the match.', player))
+    if self.players[player] then
+        self:remove(player, 'left', string.format('The player %d left the match.', player))
+    end
     local answer, message
     if session.acceptFunction then
         answer, message = session.acceptFunction(player, asked)
@@ -234,13 +325,20 @@ function Authority:accept(player, number, asked)
     end
     Options.checkKeys(answer, Authority.kAcceptance, 'accept', 0)
 
-    self.state:addPlayer(player, {groups = answer.groups or 0, bytesPerStep = answer.bytesPerStep or session.bytesPerStep})
+    self.state:addPlayer(player, {groups = answer.groups or 0, bytesPerStep = answer.bytesPerStep or session.bytesPerStep, objects = objects})
     self.answered[player] = number
     self.players[player] = {number = self.nextNumber, heard = session.time}
     self.order[#self.order + 1] = player
     session:send(player, Packet.welcome(number, self.nextNumber, answer.data == nil and '' or net.encodeMessagePack(answer.data)), Packet.kReliable)
     self.nextNumber = self.nextNumber % Authority.kMaxNumber + 1
-    session.signals.joined:emit({player = player, data = asked})
+    self:tellPlayers()
+
+    self.loss = nil
+    local returned = self.returning[player]
+    self.returning[player] = nil
+    if not returned then
+        session.signals.joined:emit({player = player, data = asked})
+    end
 end
 
 function Authority:readPing(player, entry, reader)

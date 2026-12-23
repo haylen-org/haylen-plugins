@@ -3,7 +3,7 @@ local Packet = {}
 Packet.__index = Packet
 
 Packet.kMark = 'HRP'
-Packet.kVersion = 1
+Packet.kVersion = 2
 Packet.kHeader = '<c3BBI2'
 Packet.kHeaderSize = 7
 
@@ -14,6 +14,7 @@ Packet.kPing = 4
 Packet.kPong = 5
 Packet.kState = 6
 Packet.kCall = 7
+Packet.kPlayers = 8
 
 -- The options of a send of the peer for the packets that must arrive and for those that the next one replaces.
 Packet.kReliable = {channel = 'reliableOrdered'}
@@ -33,9 +34,23 @@ function Packet.header(kind, number)
     return string.pack(Packet.kHeader, Packet.kMark, Packet.kVersion, kind, number)
 end
 
--- Asks the authority to take the player into the match, with what both must agree on: the hash of the types, the steps, the most objects and the text that describes the calls.
-function Packet.hello(number, agreed, data)
-    return Packet.header(Packet.kHello, number) .. string.pack('<I4dBI4s4', agreed.hash, agreed.stepRate, agreed.sendInterval, agreed.maxObjects, agreed.calls) .. data
+-- Asks the authority to take the player into the match, with what both must agree on, the hash of the types, the steps, the most objects, whether the match goes on without its authority and the text that describes the calls, and with the objects that the player shows from an earlier authority.
+function Packet.hello(number, agreed, objects, data)
+    return Packet.header(Packet.kHello, number) .. string.pack('<I4dBI4Bs4s4', agreed.hash, agreed.stepRate, agreed.sendInterval, agreed.maxObjects, agreed.migration, agreed.calls, Packet.ids(objects)) .. data
+end
+
+-- Tells the players of the match in the order in which they become the authority once the one of the match leaves.
+function Packet.players(number, players)
+    return Packet.header(Packet.kPlayers, number) .. Packet.ids(players)
+end
+
+-- Writes a list of IDs with 4 bytes for each.
+function Packet.ids(list)
+    local parts = {}
+    for index, id in ipairs(list) do
+        parts[index] = string.pack('<I4', id)
+    end
+    return table.concat(parts)
 end
 
 function Packet.welcome(number, playerNumber, data)
@@ -115,6 +130,20 @@ function Packet:text(format, size)
     local value = string.sub(self.data, self.position, self.position + length - 1)
     self.position = self.position + length
     return value
+end
+
+-- Reads the IDs that `Packet.ids` wrote, at most `most` of them and none of them `0`, or marks the packet as damaged.
+function Packet:readIds(bytes, most)
+    if self.failed or #bytes % 4 ~= 0 or #bytes // 4 > most then
+        self.failed = true
+        return {}
+    end
+    local list = {}
+    for index = 1, #bytes // 4 do
+        list[index] = string.unpack('<I4', bytes, index * 4 - 3)
+        self.failed = self.failed or list[index] == 0
+    end
+    return list
 end
 
 -- Reads every byte that is left.

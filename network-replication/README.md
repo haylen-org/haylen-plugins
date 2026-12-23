@@ -28,7 +28,7 @@ The command lists the plugin in the `plugins` section of the `haylen.json` of th
 - **The view.** A player shows the state a few steps late, so the next one already arrived and the objects move between the two instead of jumping. The delay follows the round trip and its jitter within the bounds that the game sets, and it changes slowly, so the motion keeps an even pace.
 - **What an owner writes.** A field whose `writer` is `'owner'` travels the other way: the player that owns the object writes it, such as where it steers, and the authority reads it.
 - **Calls.** What happens in a moment and leaves no state behind, such as the sound of a shot, travels as a call. A call of the authority shows on each player together with the state of its step. A call about an object reaches only the players that receive the object.
-- **Leaving.** A player that leaves, stays silent or breaks the protocol leaves the match of the others running. Its objects stay without an owner until the game removes them. When the authority leaves, the match of every player ends.
+- **Leaving.** A player that leaves, stays silent or breaks the protocol leaves the match of the others running. Its objects stay without an owner until the game removes them. When the authority leaves, the match of every player ends, or goes on with another player when the option [`migration`](#when-the-host-leaves) asks for it.
 
 ## Usage
 
@@ -109,6 +109,55 @@ scene.push(match)
 | How far back the authority looks | `history` | A shooter that checks a hit against what the player saw reads the past with `session.replicator:valueAt` and the `step` of the call, within this many steps. |
 | How long a silent player stays | `timeout` | A short time drops a lost connection quickly. A longer one lets a player through a short drop of the network. |
 
+## When the host leaves
+
+In a match that a player hosts, the option `migration` lets the match go on when that player leaves, crashes or loses its connection. It needs a peer of the role `'member'`, since every member reaches the others, and it is the same on every machine. The value `true` leaves the choice of the next host to the players, and a function names it.
+
+With `true`, the players go on in the order in which they joined: the first one that is still there becomes the authority, and the others ask it to go on. Every object keeps its identifier, its owner, its bound table or node and the newest state that the next authority received, and the clock keeps its pace. For the others, the objects stand still for the moment that this takes. The match does not start again, so no player hears `started`, `joined` or `created` for what it already has.
+
+```lua
+self.session = networkReplication.newSession({
+    peer = self.peer,
+    authority = hostPlayer,
+    migration = true,
+    types = types,
+    step = function() self:step() end,
+})
+
+-- Every player runs this, and the new host finds its ships in the same table as before.
+self.session:on('migrated', function(event)
+    if self.session.isAuthority then
+        self:startWaves()
+    end
+end, {owner = self})
+
+-- The new host hears who left, the earlier host first.
+self.session:on('left', function(event) self:removeShipsOf(event.player) end, {owner = self})
+```
+
+With `true`, the players agree on the next host by themselves, from what each one hears. After a crash, a player may hear of it a moment before another one does, so for that moment two players can believe that they decide the match. That suits a local network, where everyone hears of it almost at once. A match that already has one place where everyone agrees, such as a lobby, gives a function instead. The session asks it who decides the match once it lost the host, again in every update while the function still names the player that left or returns `nil`, and ends the match when no other player is named within the time of the option `timeout`. The option is a function on every machine then.
+
+```lua
+self.session = networkReplication.newSession({
+    peer = self.peer,
+    authority = tonumber(self.lobby.owner),
+    -- The server of the lobby gives it one owner at a time, and the ID of a player is the number of its member.
+    migration = function() return tonumber(self.lobby.owner) end,
+    types = types,
+    step = function() self:step() end,
+})
+```
+
+The game keeps these points in mind.
+
+- **The simulation runs anywhere.** The function `step` asks `session.isAuthority` in every step, as the example of [Usage](#usage) does, since the answer changes during the match. What only the host knows, such as the time of the next wave, lives in an object of the match, so the next host has it.
+- **The next host decides what it has.** An object that the next host never received leaves the match, and a field with the `audience` `'owner'` starts from its initial value unless the next host owns the object. Its replicator starts with no groups, viewpoints and priorities, which the game sets again on `migrated`.
+- **The function `accept` runs again.** The next host calls it for every player that goes on, with the `data` that the player gave its session, for the groups and the bytes of the player. The `data` that it returns reaches the player in its event `migrated`.
+- **A player that does not come back** within the time of the option `timeout` leaves the match, and the next host hears `left`.
+- **A player that alone lost the host** ends its match with the event `ended`, and the others stay with the host.
+- **A player that joins later** names any player of the match in the option `authority`, which sends it on to the one that decides the match.
+- **A host that was only suspended**, such as a phone whose app was in the background for longer than `timeout`, comes back to a match without the others. It makes a new session to join them again.
+
 ## Transports
 
 The session talks through the peer of the match alone, so the same game plays over any transport of `haylen.net`: the local network of the engine, a UDP session, a WebSocket or WebTransport server and its clients, WebRTC in the browser, or the network of a store such as `steam.Network` and `epic-online-services.Network` of the Haylen plugins.
@@ -128,7 +177,7 @@ local networkReplication = require('network-replication')
 
 ### networkReplication.newSession(options)
 
-Makes a [`Session`](#session) for the peer of a match and returns it. The options `types`, `calls`, `stepRate`, `sendInterval` and `maxObjects` are the same on every machine, and a player with other ones does not join. The table `options` takes these keys.
+Makes a [`Session`](#session) for the peer of a match and returns it. The options `types`, `calls`, `stepRate`, `sendInterval`, `maxObjects` and `migration` are the same on every machine, and a player with other ones does not join. The table `options` takes these keys.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -148,6 +197,7 @@ Makes a [`Session`](#session) for the peer of a match and returns it. The option
 | `extrapolation` | number | `6`, or three times `sendInterval` when that is more | The steps that an object goes on moving when its next state is late, from `0` to `1000`. |
 | `maxObjects` | integer | `16384` | The most objects at once, from `1` to `65536`. |
 | `timeout` | number | `5` | The seconds of silence after which a player leaves the match, above `0` and at most `3600`. |
+| `migration` | boolean or function | `false` | Whether the match [goes on with another player](#when-the-host-leaves) once its authority leaves, for a peer of the role `'member'`: `true` for the next player in the order of the match, or a function that returns the ID of the player that decides the match, and `nil` while it does not know. |
 | `minViewDelay` | number | `0` | The fewest steps by which a player sees the state late, from `0` to `1000`. |
 | `maxViewDelay` | number | `30`, or `minViewDelay` when it is larger | The most steps by which a player sees the state late, from `minViewDelay` to `1000` and below `history`. |
 
@@ -273,6 +323,7 @@ The session refreshes its properties in every update. The game reads them and ne
 | `replicator` | `StateReplicator` | The state replicator of the match. The authority has it at once, and another player from its event `started`. |
 | `authority` | integer | The ID of the player that decides the state, `nil` on a client that has not reached its server. |
 | `isAuthority` | boolean | Whether this player decides the state. |
+| `isMigrating` | boolean | Whether the authority left and the next one has not answered this player yet, such as for a sign on the screen. |
 | `peer` | peer | The peer of the match. |
 | `step` | integer | The last step that this player ran. |
 | `viewStep` | number | The step that this player shows, which is `step` on the authority. |
@@ -291,11 +342,12 @@ print(string.format('Ping %.0f ms, %.1f steps behind.', session.roundTrip * 1000
 | `joined` | `{player, data}` | The authority took the player into the match. The `data` is what the player gave its session. |
 | `left` | `{player, reason, message}` | The player left the match of the authority. The `reason` is `'left'`, `'timeout'`, `'invalidPacket'` or `'disconnected'`. |
 | `refused` | `{player, reason, message}` | The authority did not take a player. The `reason` is `'version'`, `'types'`, `'options'`, `'calls'`, `'refused'` or `'invalidPacket'`. |
-| `created` | `{kind, object, type}` | An object appears on a player that is not the authority. |
+| `created` | `{kind, object, type}` | An object appears on a player that is not the authority, or was on its way to it as it became the authority. |
 | `removed` | `{kind, object, type, destroyed}` | An object leaves the view of a player that is not the authority. |
 | `ownerChanged` | `{kind, object, type}` | An object has another owner. |
 | `changed` | `{kind, object, type, field}` | A field with `notify` shows another value. |
-| `ended` | `{reason, message}` | The match ended for a player that is not the authority. |
+| `migrated` | `{authority, earlier, data}` | The match goes on with the player `authority` after the player `earlier` left it. The `data` is what `accept` of the next authority gave this player. |
+| `ended` | `{reason, message}` | The match ended for a player that is not the authority, or for one that became it and that nobody followed. |
 | `message` | `{kind, player, channel, data}` | A message of the peer that is not a packet of the session arrived. |
 
 The events `created`, `removed`, `ownerChanged` and `changed` are the ones that [`state:update`](https://github.com/haylen-org/haylen/blob/main/docs/lua-api/net.md#stateupdatestep) of the engine returns, with the same tables.
@@ -307,7 +359,7 @@ The events `created`, `removed`, `ownerChanged` and `changed` are the ones that 
 | `'refused'` | The sentence of the function `accept`, or `The authority refused the player.` |
 | `'version'` | `The player <player> plays with another version of the Network Replication plugin. Every player of a match needs the same version.` |
 | `'types'` | `The player <player> describes other types of objects in the option "types". Every player of a match needs the same version of the app.` |
-| `'options'` | `The player <player> runs the match with another "stepRate", "sendInterval" or "maxObjects". Every player of a match needs the same ones.` |
+| `'options'` | `The player <player> runs the match with another "stepRate", "sendInterval", "maxObjects" or "migration". Every player of a match needs the same ones.` |
 | `'calls'` | `The player <player> describes other calls in the option "calls". Every player of a match needs the same ones in the same order.` |
 | `'authority'` | `The player <player> is not the authority of its session. Name the player that decides the state in the option "authority".` |
 | `'invalidPacket'` | `The player <player> sent a packet of the session that is damaged or breaks the protocol of the plugin.` |
@@ -328,6 +380,9 @@ The events `created`, `removed`, `ownerChanged` and `changed` are the ones that 
 | `The server of a peer is the authority of its session, so it takes no option "authority".` | A server names another player. |
 | `A session of members needs the option "authority", the ID of the member that decides the state, the same on every machine.` | A member names no authority. |
 | `A client is not the authority of a session, which is its server.` | A client names itself. |
+| `The option "migration" of "networkReplication.newSession" is a boolean or a function, not a <type>.` | The option `migration` has another type. |
+| `The function "migration" of "networkReplication.newSession" returns the ID of a player or "nil", not "<value>".` | The function of the option `migration` returned something else. |
+| `The option "migration" of "networkReplication.newSession" needs a peer of the role "member", since a client does not reach the other clients that could go on.` | A server or a client asks for `migration`. |
 | `The option "players" of "networkReplication.newSession" is the list of the IDs of the players that the peer reached already, not a <type>.` | The option `players` is not a list. |
 | `The item <index> of the option "players" of "networkReplication.newSession" is not the ID of a player, an integer above 0.` | An item is not an ID. |
 | `The option "calls" of "networkReplication.newSession" is a list of at most 255 calls, in the same order on every machine.` | The option `calls` is not a list or is too long. |
@@ -337,7 +392,7 @@ The events `created`, `removed`, `ownerChanged` and `changed` are the ones that 
 | `The players show the state up to <steps> steps late, and the session keeps <steps> steps of it. Raise the option "history" or lower "maxViewDelay".` | The option `maxViewDelay` is not below `history`. |
 | `The seconds of "session:update" are a finite number of 0 or more.` | The seconds of a frame are negative or not a number. |
 | `The replication session ended. Make a new session for the next match.` | The function `session:update` ran after the session ended. |
-| `The replication session has no event "<event>". Its events are "started", "joined", "left", "refused", "created", "removed", "ownerChanged", "changed", "ended", "message".` | The function `session:on` named another event. |
+| `The replication session has no event "<event>". Its events are "started", "joined", "left", "refused", "created", "removed", "ownerChanged", "changed", "migrated", "ended", "message".` | The function `session:on` named another event. |
 | `The listener of "<method>" is a function, not a <type>.` | The function `session:on` or `session:onCall` received no function. |
 | `The replication session has no call "<name>". Name it in the option "calls" of "networkReplication.newSession" on every machine.` | A call that the options do not name. |
 | `The match of the replication session does not run, so nobody hears a call. Call after the event "started".` | A call before the match started or after it ended. |
@@ -356,7 +411,7 @@ An error in the description of `types` carries the sentence of the engine.
 
 ## Tests
 
-The app in `tests/` plays matches in one app over the local network of the engine, with latency, jitter and the loss of packets, and checks that every player shows the state of the authority, that calls arrive once and with their state, and that players join, leave, freeze and break the protocol without harm to the others. Build it for this machine and run the package that the build stages on the headless player of the desktop SDK, which exits with the status `1` when a test fails:
+The app in `tests/` plays matches in one app over the local network of the engine, with latency, jitter and the loss of packets, and checks that every player shows the state of the authority, that calls arrive once and with their state, that players join, leave, freeze and break the protocol without harm to the others, and that the match goes on after its host left. Build it for this machine and run the package that the build stages on the headless player of the desktop SDK, which exits with the status `1` when a test fails:
 
 ```sh
 haylen --json app build tests --target player > build/network-replication-tests.json
@@ -376,5 +431,5 @@ haylen app run sample
 ## Limits
 
 - A player sees the state of the others a few steps late, and what it does shows once the authority answered. A game that needs its own character to answer at once takes the [Network Prediction](../network-prediction/README.md) plugin on top of this one.
-- When the authority leaves, the match ends. A game that goes on makes a new session with another player as the authority.
+- A match of a server and its clients ends when the server leaves, since the clients do not reach each other. Only a match between members goes on, with the option `migration`.
 - The page of a browser hosts no match of the sample, since it accepts no connections, and it joins one that an app on another platform hosts.

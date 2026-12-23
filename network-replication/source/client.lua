@@ -22,7 +22,7 @@ Client.kMaxNumber = 65535
 Client.kRefusals = {
     version = 'The player %d plays with another version of the Network Replication plugin. Every player of a match needs the same version.',
     types = 'The player %d describes other types of objects in the option "types". Every player of a match needs the same version of the app.',
-    options = 'The player %d runs the match with another "stepRate", "sendInterval" or "maxObjects". Every player of a match needs the same ones.',
+    options = 'The player %d runs the match with another "stepRate", "sendInterval", "maxObjects" or "migration". Every player of a match needs the same ones.',
     calls = 'The player %d describes other calls in the option "calls". Every player of a match needs the same ones in the same order.',
     authority = 'The player %d is not the authority of its session. Name the player that decides the state in the option "authority".',
 }
@@ -34,7 +34,11 @@ function Client.new(session)
         described[key] = value
     end
 
-    local self = setmetatable({session = session, pending = {}, helloTimer = 0, pingTimer = 0, resyncs = 0, unsent = 0}, Client)
+    local self = setmetatable({session = session, pending = {}, helloTimer = 0, pingTimer = 0, resyncs = 0, unsent = 0, waits = false}, Client)
+
+    -- The players that go on as the authority in this order once the one of the match leaves, and the authorities that this player lost.
+    self.players = {}
+    self.lost = {}
     self.hash = net.newStateReplicator(described).hash
     self.number = math.random(1, Client.kMaxNumber)
     self.asked = session.data == nil and '' or net.encodeMessagePack(session.data)
@@ -57,41 +61,126 @@ function Client:joined(player)
 end
 
 function Client:left(player)
-    if player == self.session.authority then
-        self:finish('left', string.format('The player %d, which decides the state of the match, left it or disconnected this player.', player))
+    if player == self.session.authority and not self.waits then
+        self:loseAuthority('left', string.format('The player %d, which decides the state of the match, left it or disconnected this player.', player))
     end
+end
+
+-- Goes on with the next authority after the one of the match left, or ends the match.
+function Client:loseAuthority(reason, message)
+    local session = self.session
+    self.lost[session.authority] = true
+    if not session.migration or session.state ~= 'running' then
+        session:finish(reason, message)
+        return
+    end
+    self.loss = {reason = reason, message = message, time = session.time}
+    self.waits = true
+    self.playerNumber = nil
+    session.isMigrating = true
+    self:goOn()
+end
+
+-- Follows the next authority. The app may learn a moment later who it is, so its function is asked in every update for as long as a silent player stays, while the players that go on in their order know it at once.
+function Client:goOn()
+    local session = self.session
+    local player = self:nextAuthority()
+    if player then
+        self.waits = false
+        self:follow(player, self.loss.reason, self.loss.message)
+    elseif type(session.migration) ~= 'function' or session.time - self.loss.time > session.timeout then
+        session:finish(self.loss.reason, self.loss.message)
+    end
+end
+
+-- The player that the function of the app names, or the first one in the order of the match, which every player holds alike. Nobody goes on with a player that it lost or does not reach.
+function Client:nextAuthority()
+    local session = self.session
+    local players = self.players
+    if type(session.migration) == 'function' then
+        local player = session.migration()
+        if player ~= nil and math.type(player) ~= 'integer' then
+            error('The function "migration" of "networkReplication.newSession" returns the ID of a player or "nil", not "' .. tostring(player) .. '".', 0)
+        end
+        players = {player}
+    end
+    for _, player in ipairs(players) do
+        if not self.lost[player] and (player == session.peer.localPlayer or session.reached[player]) then
+            return player
+        end
+    end
+    return nil
+end
+
+-- Changes the authority of the state, whose objects stay as they are. This player either decides it from now on or asks the player that does to go on with it.
+function Client:follow(player, reason, message)
+    local session = self.session
+    local earlier = session.authority
+    local events = session.replicator:changeAuthority(player)
+    local decides = player == session.peer.localPlayer
+    if decides then
+        session:takeOver(earlier, self.players, reason, message)
+    else
+        session.authority = player
+        self.earlier = earlier
+        self.number = self.number % Client.kMaxNumber + 1
+        self.heard = session.time
+        self.helloTimer = 0
+    end
+    for _, event in ipairs(events) do
+        if session.state == 'running' then
+            session.signals[event.kind]:emit(event)
+        end
+    end
+    if decides then
+        self:hearPending()
+        session:tellTakeOver(earlier, reason, message)
+    end
+end
+
+-- Hands the app the calls of the earlier authority that wait for their step, since the view of the next one goes on without it.
+function Client:hearPending()
+    local session = self.session
+    for _, item in ipairs(self.pending) do
+        if session.state == 'running' and (item.object == nil or session.replicator:hasObject(item.object)) then
+            session:hear(item.call, item.player, item.object, item.arguments, item.step)
+        end
+    end
+    self.pending = {}
 end
 
 function Client:getPlayers()
     return self.playerNumber and {self.session.authority} or {}
 end
 
-function Client:finish(reason, message)
-    local session = self.session
-    session.state = 'ended'
-    session.outgoing = {}
-    session.signals.ended:emit({reason = reason, message = message})
-end
-
 function Client:update(dt)
     local session = self.session
-    local authority = session.authority
-    local steps = session.clock:advance(dt)
-    if authority == nil or not session.reached[authority] then
+    if self.waits then
+        self:goOn()
+    elseif self:reachesAuthority() and session.time - self.heard > session.timeout then
+        self:hearSilence()
+    end
+    if session.state == 'ended' then
         return
     end
-    if session.time - self.heard > session.timeout then
-        self:finish('timeout', string.format('The player %d, which decides the state of the match, sent nothing for %g seconds.', authority, session.timeout))
+    if session.side ~= self then
+        session.side:update(dt)
         return
     end
 
-    if self.playerNumber == nil then
-        self:ask(dt)
+    local steps = session.clock:advance(dt)
+    if not self.waits and not self:reachesAuthority() then
         return
     end
-    self:ping(dt)
-    if session.state == 'waiting' and session.clock.synced then
-        self:start()
+    if self.playerNumber == nil then
+        if not self.waits then
+            self:ask(dt)
+        end
+    else
+        self:ping(dt)
+        if session.state == 'waiting' and session.clock.synced then
+            self:start()
+        end
     end
     if session.state ~= 'running' then
         return
@@ -101,9 +190,24 @@ function Client:update(dt)
     if session.state == 'running' then
         self:show(dt)
     end
-    if session.state == 'running' then
+    if session.state == 'running' and self.playerNumber then
         self:sendCalls()
     end
+end
+
+function Client:reachesAuthority()
+    local session = self.session
+    return session.authority ~= nil and session.reached[session.authority] ~= nil
+end
+
+-- Goes on without an authority that stays silent. One that this player just asked to go on with ends the match, since it still follows the earlier authority, which only this player lost.
+function Client:hearSilence()
+    local session = self.session
+    if session.isMigrating then
+        session:finish(self.loss.reason, self.loss.message)
+        return
+    end
+    self:loseAuthority('timeout', string.format('The player %d, which decides the state of the match, sent nothing for %g seconds.', session.authority, session.timeout))
 end
 
 -- Asks the authority to join, again from time to time until it answers, since its session may not exist yet.
@@ -113,7 +217,8 @@ function Client:ask(dt)
         return
     end
     self.helloTimer = Client.kHelloInterval
-    self.session:send(self.session.authority, Packet.hello(self.number, self.session:agreed(self.hash), self.asked), Packet.kReliable)
+    local shown = self.session.isMigrating and self.session.replicator:objects() or {}
+    self.session:send(self.session.authority, Packet.hello(self.number, self.session:agreed(self.hash), shown, self.asked), Packet.kReliable)
 end
 
 function Client:ping(dt)
@@ -152,7 +257,7 @@ function Client:runSteps(steps)
 
     session.step = last
     self.unsent = self.unsent + steps
-    if self.unsent >= session.sendInterval and self.writes then
+    if self.unsent >= session.sendInterval and self.writes and self.playerNumber then
         self.unsent = 0
         session:sendState(session.authority, self.playerNumber)
     end
@@ -209,7 +314,7 @@ function Client:deliver(removed)
         elseif item.step > session.viewStep then
             self.pending[#self.pending + 1] = item
         elseif shown then
-            session:hear(item.call, session.authority, item.object, item.arguments, item.step)
+            session:hear(item.call, item.player, item.object, item.arguments, item.step)
         elseif item.call.reliable then
             item.due = item.due or session.time
             if session.time - item.due < Client.kObjectWait then
@@ -224,13 +329,14 @@ function Client:readPacket(player, data)
     local reader = session.reader
     local version, kind, number = reader:open(data)
     if player ~= session.authority then
-        if version == Packet.kVersion and kind == Packet.kHello then
-            session:send(player, Packet.refuse(number, 'authority', ''), Packet.kReliable)
+        if version == Packet.kVersion and kind == Packet.kHello and not session.isMigrating then
+            local known = session.migration and session.authority or ''
+            session:send(player, Packet.refuse(number, 'authority', tostring(known)), Packet.kReliable)
         end
         return
     end
     if version ~= Packet.kVersion then
-        self:finish('version', string.format(Client.kRefusals.version, player))
+        self.session:finish('version', string.format(Client.kRefusals.version, player))
         return
     end
 
@@ -246,7 +352,7 @@ function Client:readPacket(player, data)
         valid = self:readMatch(player, kind, reader)
     end
     if not valid then
-        self:finish('invalidPacket', string.format('The player %d sent a packet of the session that is damaged or breaks the protocol of the plugin.', player))
+        self.session:finish('invalidPacket', string.format('The player %d sent a packet of the session that is damaged or breaks the protocol of the plugin.', player))
     end
 end
 
@@ -261,6 +367,10 @@ function Client:readMatch(player, kind, reader)
     if kind == Packet.kCall then
         return self:readCall(reader)
     end
+    if kind == Packet.kPlayers and self.session.migration then
+        self.players = reader:readIds(reader:rest(), Client.kMaxNumber)
+        return reader:finished()
+    end
     return false
 end
 
@@ -272,15 +382,21 @@ function Client:readWelcome(reader)
         return false
     end
 
+    self.playerNumber = playerNumber
+    self.heard = session.time
+    if session.isMigrating then
+        session.isMigrating = false
+        session.signals.migrated:emit({authority = session.authority, earlier = self.earlier, data = data})
+        return true
+    end
+
     local options = {localPlayer = session.peer.localPlayer}
     for key, value in pairs(session.stateOptions) do
         options[key] = value
     end
     session.replicator = net.newStateReplicator(options)
     session.replicator:addPlayer(session.authority)
-    self.playerNumber = playerNumber
     self.welcome = data
-    self.heard = session.time
     return true
 end
 
@@ -291,8 +407,29 @@ function Client:readRefuse(player, reader)
     if not reader:finished() or (sentence == nil and reason ~= 'refused') then
         return false
     end
-    self:finish(reason, sentence and string.format(sentence, player) or message)
+    if reason == 'authority' and self:isRedirected(message) then
+        return true
+    end
+    self.session:finish(reason, sentence and string.format(sentence, player) or message)
     return true
+end
+
+-- Tells whether a player that is not the authority sent this one on to the one that is, which it then asks. A player whose authority left goes on asking the same one, which has not heard of the loss yet when it names the earlier authority.
+function Client:isRedirected(message)
+    local session = self.session
+    local authority = math.tointeger(tonumber(message))
+    if not session.migration then
+        return false
+    end
+    if authority and authority ~= session.peer.localPlayer and not self.lost[authority] and session.reached[authority] then
+        session.authority = authority
+        self.helloTimer = 0
+        if session.isMigrating then
+            session.replicator:changeAuthority(authority)
+        end
+        return true
+    end
+    return session.isMigrating
 end
 
 function Client:readPong(reader)
@@ -315,7 +452,7 @@ function Client:readCall(reader)
     if reader.failed or call == nil or call.caller ~= 'authority' or not decoded then
         return false
     end
-    self.pending[#self.pending + 1] = {call = call, object = object ~= 0 and object or nil, step = step, arguments = arguments}
+    self.pending[#self.pending + 1] = {call = call, player = session.authority, object = object ~= 0 and object or nil, step = step, arguments = arguments}
     return true
 end
 

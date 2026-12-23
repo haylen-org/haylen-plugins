@@ -28,6 +28,7 @@ function Session.new(options)
     self.maxPrediction = Options.integer(options, 'maxPrediction', 60, 1, 240)
     self.maxRewind = Options.integer(options, 'maxRewind', 24, 0, 1024)
     self.snapshots = Options.snapshots(options)
+    Options.migration(options)
 
     self.number = math.random(1, 4294967295)
     self.entries = {}

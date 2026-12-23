@@ -23,7 +23,7 @@ Match.kCalls = {
     {name = 'fire', caller = 'owner'},
     {name = 'cheer', caller = 'anyone'},
 }
-Match.kEvents = {'started', 'joined', 'left', 'refused', 'created', 'removed', 'changed', 'ownerChanged', 'ended', 'message'}
+Match.kEvents = {'started', 'joined', 'left', 'refused', 'created', 'removed', 'changed', 'ownerChanged', 'migrated', 'ended', 'message'}
 
 -- Makes a match of an authority and `options.players` other players, members of the network when `options.members` is true and otherwise the clients of a server. The options of the network go to it, and the others to the session of the authority.
 function Match.new(options)
@@ -32,12 +32,12 @@ function Match.new(options)
     for key, value in pairs(options) do
         if Match.kNetworkOptions[key] then
             networkOptions[key] = value
-        elseif key ~= 'players' and key ~= 'members' then
+        elseif key ~= 'players' and key ~= 'members' and key ~= 'migration' then
             sessionOptions[key] = value
         end
     end
 
-    local self = setmetatable({network = net.newLocalNetwork(networkOptions), players = {}, frozen = {}, units = {}, members = options.members}, Match)
+    local self = setmetatable({network = net.newLocalNetwork(networkOptions), players = {}, frozen = {}, units = {}, members = options.members, migration = options.migration}, Match)
     self.host = self:addPlayer(sessionOptions)
     for _ = 1, options.players do
         self:addPlayer({})
@@ -59,6 +59,7 @@ function Match:open(player, options)
     local sessionOptions = {peer = player.peer, types = Match.kTypes, calls = Match.kCalls}
     if self.members then
         sessionOptions.authority = 1
+        sessionOptions.migration = self.migration
     end
     for key, value in pairs(options) do
         sessionOptions[key] = value

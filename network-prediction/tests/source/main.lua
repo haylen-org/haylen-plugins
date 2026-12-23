@@ -246,6 +246,7 @@ Tests.add('The options and the calls are checked with sentences that name them',
     Tests.refuses('names "boat", which is no type of the option "types".', function() open({predicted = {'boat'}}) end)
     Tests.refuses('gives "runner.color" a value', function() open({tolerances = {runner = {color = 1}}}) end)
     Tests.refuses('Unknown option "speed".', function() open({speed = 1}) end)
+    Tests.refuses('The option "migration" belongs to', function() open({migration = true}) end)
     Tests.refuses('is a string of at most 1 bytes', function() match.server.session:update(0, 'long') end)
     Tests.refuses('The match has no object 99 to bind.', function() match.server.session:bind(99, {}) end)
     Tests.refuses('has no field "color"', function() match.server.session:bind(match.ball, {}, {'color'}) end)
