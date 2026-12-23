@@ -8,6 +8,7 @@ local signal = require('haylen.signal')
 local timer = require('haylen.timer')
 local Call = require('colyseus.call')
 local Listener = require('colyseus.listener')
+local MessagePack = require('colyseus.message-pack')
 local OwnerWatch = require('colyseus.owner-watch')
 local Protocol = require('colyseus.protocol')
 local RoomClock = require('colyseus.room-clock')
@@ -224,7 +225,7 @@ function Room:frame(code, messageType, payload)
     writer:writeU8(code)
     Protocol.writeType(writer, messageType)
     if payload ~= nil then
-        writer:writeBytes(net.encodeMessagePack(payload))
+        writer:writeBytes(MessagePack.codec:encode(payload))
     end
     return writer:toString()
 end
@@ -285,7 +286,7 @@ function Room:request(messageType, payload, options)
     Protocol.writeNumber(writer, requestId)
     Protocol.writeType(writer, messageType)
     if payload ~= nil then
-        writer:writeBytes(net.encodeMessagePack(payload))
+        writer:writeBytes(MessagePack.codec:encode(payload))
     end
     self:transmit(writer:toString(), mode)
     return call:start(timeout, options)
@@ -554,7 +555,7 @@ function Room.readType(reader)
 end
 
 function Room.decodePayload(bytes)
-    local ok, payload = pcall(net.decodeMessagePack, bytes)
+    local ok, payload = pcall(MessagePack.codec.decode, MessagePack.codec, bytes)
     if not ok then
         Reader.fail(tostring(payload))
     end

@@ -41,8 +41,8 @@ The [networking guide of Haylen](https://github.com/haylen-org/haylen/blob/main/
 ## How a room connects
 
 - **Matchmaking.** A join asks the matchmaker of the server over HTTP for a seat in a room, through the route `/matchmake/<method>/<room>` with the join options as JSON, and the server answers with a seat reservation. The client then opens the WebSocket of that seat, and the join resolves once the server welcomes the client with the description of the state.
-- **Messages.** A message has a type, a string or a whole number, and a payload that travels as MessagePack through `net.encodeMessagePack` and `net.decodeMessagePack` of Haylen, which `room:send` writes and `room:onMessage` reads. The head of every message is written with the byte writer of `haylen.collections` and every message leaves as one binary frame of the WebSocket. A request, `room:request`, is a message whose handler on the server answers the client, so the app awaits its result.
-- **MessagePack extensions.** The server writes a JavaScript `undefined` as the MessagePack extension of type `0` and a `Date` as the timestamp extension of type `-1`. The plugin adds both extensions to `haylen.net` once, when the app requires it: an `undefined` reads as `nil`, a timestamp reads as an instant of the `datetime` module of Varn, and an instant that the app sends travels as a timestamp. So the app adds no MessagePack extension of the types `0` and `-1` itself, since a second extension of a type raises an error.
+- **Messages.** A message has a type, a string or a whole number, and a payload that travels as MessagePack through a [codec](https://github.com/haylen-org/haylen/blob/main/docs/lua-api/net.md#netnewmessagepackoptions) of `haylen.net`, which `room:send` writes and `room:onMessage` reads. The head of every message is written with the byte writer of `haylen.collections` and every message leaves as one binary frame of the WebSocket. A request, `room:request`, is a message whose handler on the server answers the client, so the app awaits its result.
+- **Dates and `undefined`.** The server writes a JavaScript `Date` as the timestamp of MessagePack, which reads as a [`MessagePackTimestamp`](https://github.com/haylen-org/haylen/blob/main/docs/lua-api/net.md#messagepacktimestamp) of `haylen.net` with its `seconds` and `nanoseconds`, and a timestamp that the app makes with `net.messagePackTimestamp` reaches the server as a `Date`. The server writes an `undefined` as the MessagePack extension of type `0`, which reads as `nil`. The codec of the plugin is its own, so the app and other plugins give the same types to extensions of theirs.
 - **Reconnection.** A connection that drops with one of the codes of a drop, `1001`, `1005`, `1006` or `4010`, calls the listeners of `room:onDrop` and reconnects with the reconnection token of the room after a delay that grows with each attempt, while the messages that `room:send` sends meanwhile wait, up to `maxEnqueuedMessages`, and leave once the connection is back. A room that joined less than `minUptime` milliseconds before the drop leaves instead, since its server most likely refused it. Every other close leaves the room and calls the listeners of `room:onLeave`. The settings and the state of the reconnection live in `room.reconnection`, as in the SDK.
 - **Inputs and the clock.** A room whose server declares an input schema with `defineInput` describes it in the welcome, and `room:input()` returns its handle. The app writes the fields of `input.data` and calls `input:send()` once a step, which sends only the fields that changed, numbered from 1. The server stamps its messages with its time and the number of the last input that it processed, which the plugin reads to measure the round trip of each input and to estimate the time of the server in `room.clock`.
 - **Owners and time.** Every time of the plugin is in milliseconds, as in the SDK. Every call that waits returns a promise and takes, after the arguments of the SDK, a table with an `owner`, a `cancel` and a `timeout`, and fails with the code `cancelled` when its owner ends or its cancellation cancels first, and with the code `timeout` when its time runs out. Every listener takes an `owner` and ends with it. The client and each room are born with an owner: a room belongs to the `owner` of its join, or to the [default owner](https://github.com/haylen-org/haylen/blob/main/docs/lua-api/events.md#owners) without one, and leaves with consent once that owner ends, and a client ends with the `owner` of `colyseus.Client.new`, or with the default owner without one. Every listener of a room ends once the room leaves, however it leaves. The waits of the plugin count real time, so the pause of the app and its time scale never stop a reconnection or a request.
@@ -87,7 +87,7 @@ The API keeps every name of the SDK. These are the changes of form that Lua and 
 | `room.onStateChange.clear()` | `room:removeAllListeners()`. |
 | `room.connection.isOpen` | `room.connected`. |
 | A time in milliseconds | A time in milliseconds, everywhere. |
-| A `Date` in a message | An instant of the `datetime` module of Varn. |
+| A `Date` in a message | A `MessagePackTimestamp` of `haylen.net`, which `net.messagePackTimestamp(seconds, nanoseconds)` makes. |
 | `rootSchema` of a join | None, since the state always decodes from the description that the server sends. |
 | `fetchFn` of the client options | None, since the requests go through the `http` module of Varn. |
 | `onDisposed` of a rollback, `dispose()`, `dead` | The same, with `controller:onDisposed(hook)`. |
@@ -446,6 +446,15 @@ Calls `listener(state)` after every state and every patch that the room receives
 #### room:onMessage(messageType, listener, options)
 
 Calls `listener(payload)` for every message of the type that the server sends, and returns its [`Listener`](#listener). The type `'*'` calls `listener(messageType, payload)` for every message that no listener of its own type hears. A message that no listener hears writes a warning to the log once for its type, unless its type starts with `__`. The options hold an `owner` and `once`.
+
+```lua
+local datetime = require('datetime')
+
+-- The server sends `{ endsAt: new Date(...) }`.
+room:onMessage('round', function(round)
+    print('The round ends at ' .. datetime.fromUnix(round.endsAt.seconds):iso())
+end)
+```
 
 #### room:send(messageType, payload, callback)
 

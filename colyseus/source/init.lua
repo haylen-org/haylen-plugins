@@ -1,7 +1,6 @@
 -- Lua API of the Colyseus plugin, which an app loads with `require('colyseus')`, with the names and the signatures of the official SDK. It joins the rooms of a Colyseus server, decodes their state from the binary form of its schemas, with no copy of the schemas of the server, and calls the listeners of its changes. Every call that waits returns a promise that a task awaits with `:await()`, and every time is in milliseconds.
 local async = require('async')
 local Client = require('colyseus.client')
-local MessagePack = require('colyseus.message-pack')
 local Protocol = require('colyseus.protocol')
 local Room = require('colyseus.room')
 local Reflection = require('colyseus.schema.reflection')
@@ -116,7 +115,5 @@ function colyseus.callbacksOf(source, name, level)
     end
     return decoder.callbacks
 end
-
-MessagePack.install()
 
 return colyseus
