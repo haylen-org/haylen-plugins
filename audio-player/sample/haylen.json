@@ -22,7 +22,7 @@
         "background": "#FF101418"
     },
     "audio": {
-        "iosSession": "playback"
+        "session": "playback"
     },
     "plugins": {
         "audio-player": {"path": ".."}
