@@ -425,7 +425,11 @@ function MixerQueue:finish()
 end
 
 function MixerQueue:preload()
-    local slot = self.repeatMode == 'one' and nil or self:following()
+    if self.repeatMode == 'one' then
+        return
+    end
+
+    local slot = self:following()
     if not slot or (self.preloaded and self.preloaded.slot == slot) then
         return
     end
