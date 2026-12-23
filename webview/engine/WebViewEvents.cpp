@@ -27,6 +27,14 @@ void WebViewEvents::fail(std::string_view message) const {
     report(HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FAILED, {}, {}, message);
 }
 
+void WebViewEvents::focused() const {
+    report(HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FOCUSED, {}, {}, {});
+}
+
+void WebViewEvents::blurred() const {
+    report(HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_BLURRED, {}, {}, {});
+}
+
 void WebViewEvents::focusLeft(bool forward) const {
     report(forward ? HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FOCUS_NEXT : HAYLEN_PLATFORM_NATIVE_VIEWS_EVENT_KIND_FOCUS_PREVIOUS, {}, {}, {});
 }

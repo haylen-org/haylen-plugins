@@ -221,6 +221,18 @@ struct WebViewPage::State : std::enable_shared_from_this<State> {
             }
             return S_OK;
         }).Get(), &token);
+        controller->add_GotFocus(Callback<ICoreWebView2FocusChangedEventHandler>([weak](ICoreWebView2Controller*, IUnknown*) -> HRESULT {
+            if (const std::shared_ptr<State> state = weak.lock()) {
+                state->events->focused();
+            }
+            return S_OK;
+        }).Get(), &token);
+        controller->add_LostFocus(Callback<ICoreWebView2FocusChangedEventHandler>([weak](ICoreWebView2Controller*, IUnknown*) -> HRESULT {
+            if (const std::shared_ptr<State> state = weak.lock()) {
+                state->events->blurred();
+            }
+            return S_OK;
+        }).Get(), &token);
         controller->add_MoveFocusRequested(Callback<ICoreWebView2MoveFocusRequestedEventHandler>([weak](ICoreWebView2Controller*, ICoreWebView2MoveFocusRequestedEventArgs* args) -> HRESULT {
             if (const std::shared_ptr<State> state = weak.lock()) {
                 state->focusLeft(args);
@@ -361,10 +373,12 @@ struct WebViewPage::State : std::enable_shared_from_this<State> {
         waiting.erase(found);
     }
 
+    // Gives the keyboard back to the window of the app before the node hears that the focus left past a control of the page.
     void focusLeft(ICoreWebView2MoveFocusRequestedEventArgs* args) const {
         COREWEBVIEW2_MOVE_FOCUS_REASON reason = COREWEBVIEW2_MOVE_FOCUS_REASON_NEXT;
         args->get_Reason(&reason);
         args->put_Handled(TRUE);
+        SetFocus(GetParent(window));
         events->focusLeft(reason != COREWEBVIEW2_MOVE_FOCUS_REASON_PREVIOUS);
     }
 

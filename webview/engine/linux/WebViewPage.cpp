@@ -4,6 +4,8 @@
 #include <gtk/gtkx.h>
 #include <webkit2/webkit2.h>
 
+#include <X11/extensions/XInput2.h>
+
 #include <map>
 #include <string>
 #include <utility>
@@ -22,12 +24,15 @@ struct WebViewPage::State {
     std::uint64_t id = 0;
     WebViewSettings settings;
     std::unique_ptr<WebViewEvents> events;
+    Window parent = 0;
     GtkWidget* plug = nullptr;
     WebKitWebView* web = nullptr;
     AtkObject* accessible = nullptr;
     GCancellable* cancellable = nullptr;
     std::map<int, WebKitURISchemeRequest*> waiting;
     int next = 0;
+    // Whether the view takes the keyboard once its window shows, since the X server focuses no hidden window.
+    bool awaitsFocus = false;
 
     State(std::uint64_t value, const WebViewSettings& given, std::unique_ptr<WebViewEvents> sink) : id(value), settings(given), events(std::move(sink)) {}
 
@@ -47,7 +52,7 @@ struct WebViewPage::State {
         webkit_security_manager_register_uri_scheme_as_cors_enabled(security, kScheme.data());
     }
 
-    void open(unsigned long parent) {
+    void open(Window appWindow) {
         if (settings.transparent) {
             throw WebViewFailure("A web view shows no transparent background on Linux, where the X server paints the window of the view with its own pixels over the window of the app.", "unsupported");
         }
@@ -71,14 +76,95 @@ struct WebViewPage::State {
         g_signal_connect(web, "notify::title", G_CALLBACK(&State::titleChanged), this);
         g_signal_connect(webkit_web_view_get_back_forward_list(web), "changed", G_CALLBACK(&State::historyChanged), this);
 
-        plug = gtk_plug_new(static_cast<Window>(parent));
+        parent = appWindow;
+        plug = gtk_plug_new(parent);
         gtk_container_add(GTK_CONTAINER(plug), GTK_WIDGET(web));
+        g_signal_connect(web, "button-press-event", G_CALLBACK(&State::pressed), this);
+        g_signal_connect(plug, "map-event", G_CALLBACK(&State::mapped), this);
+        g_signal_connect(plug, "focus", G_CALLBACK(&State::focusLeft), this);
+        gtk_widget_add_events(plug, GDK_FOCUS_CHANGE_MASK);
         gtk_widget_show_all(plug);
+        gdk_window_add_filter(gtk_widget_get_window(plug), &State::filtered, this);
+        selectKeys(false);
         accessible = atk_plug_new();
         atk_plug_set_child(ATK_PLUG(accessible), gtk_widget_get_accessible(GTK_WIDGET(web)));
 
         events->send("attached", {{"view", id}});
         events->ready();
+        load(settings.page);
+    }
+
+    // Moves the keyboard from the window of the app to the page. A plug waits for its embedder to hand it the focus and its keys, as XEMBED describes, while the window of the app embeds nothing, so the view takes the focus of the X server itself.
+    void takeFocus() {
+        GdkWindow* window = gtk_widget_get_window(plug);
+        XWindowAttributes attributes{};
+        XGetWindowAttributes(GDK_WINDOW_XDISPLAY(window), GDK_WINDOW_XID(window), &attributes);
+        awaitsFocus = attributes.map_state != IsViewable;
+        if (awaitsFocus) {
+            return;
+        }
+        gtk_widget_grab_focus(GTK_WIDGET(web));
+        XSetInputFocus(GDK_WINDOW_XDISPLAY(window), GDK_WINDOW_XID(window), RevertToParent, CurrentTime);
+    }
+
+    static gboolean pressed(GtkWidget*, GdkEventButton*, gpointer user) {
+        static_cast<State*>(user)->takeFocus();
+        return FALSE;
+    }
+
+    static gboolean mapped(GtkWidget*, GdkEventAny*, gpointer user) {
+        auto* state = static_cast<State*>(user);
+        if (state->awaitsFocus) {
+            state->takeFocus();
+        }
+        return FALSE;
+    }
+
+    // Reads the focus of the plug from the X server, since GDK also counts the focus of the window of the app while the mouse is over the page. A change that a grab makes, such as the one of a menu of the page, gives the focus back when the grab ends.
+    static GdkFilterReturn filtered(GdkXEvent* native, GdkEvent*, gpointer user) {
+        const auto* event = static_cast<const XEvent*>(native);
+        if (event->type != GenericEvent || (event->xcookie.evtype != XI_FocusIn && event->xcookie.evtype != XI_FocusOut)) {
+            return GDK_FILTER_CONTINUE;
+        }
+        const auto* change = static_cast<const XIFocusInEvent*>(event->xcookie.data);
+        const bool onPlug = change->detail == XINotifyAncestor || change->detail == XINotifyInferior || change->detail == XINotifyNonlinear;
+        if (onPlug && change->mode != XINotifyGrab && change->mode != XINotifyUngrab) {
+            static_cast<const State*>(user)->changeFocus(event->xcookie.evtype == XI_FocusIn);
+        }
+        return GDK_FILTER_CONTINUE;
+    }
+
+    // Hands the change to the window class of GTK, whose handler a plug replaces with one that drops it, so the page draws its caret and hears the keys as in any window.
+    void changeFocus(bool focused) const {
+        selectKeys(focused);
+        const GtkWidgetClass* window = GTK_WIDGET_CLASS(g_type_class_peek(GTK_TYPE_WINDOW));
+        GdkEvent* event = gdk_event_new(GDK_FOCUS_CHANGE);
+        event->focus_change.window = GDK_WINDOW(g_object_ref(gtk_widget_get_window(plug)));
+        event->focus_change.in = focused ? 1 : 0;
+        if (focused) {
+            window->focus_in_event(plug, &event->focus_change);
+            events->focused();
+        } else {
+            window->focus_out_event(plug, &event->focus_change);
+            events->blurred();
+        }
+        gdk_event_free(event);
+    }
+
+    // The X server gives the keys of a window to the window under the mouse inside it, so the page asks for keys only while it has the focus, and the app keeps its keys while the mouse is over the page.
+    void selectKeys(bool selected) const {
+        constexpr int kKeys = GDK_KEY_PRESS_MASK | GDK_KEY_RELEASE_MASK;
+        GdkWindow* window = gtk_widget_get_window(plug);
+        const int others = gdk_window_get_events(window) & ~kKeys;
+        gdk_window_set_events(window, static_cast<GdkEventMask>(selected ? others | kKeys : others));
+    }
+
+    // WebKitGTK moves the focus of the window that holds the page once Tab leaves the last control of the page or Shift and Tab leave its first, which gives the keyboard back to the window of the app.
+    static gboolean focusLeft(GtkWidget* plug, GtkDirectionType direction, gpointer user) {
+        const auto* state = static_cast<const State*>(user);
+        XSetInputFocus(GDK_WINDOW_XDISPLAY(gtk_widget_get_window(plug)), state->parent, RevertToParent, CurrentTime);
+        state->events->focusLeft(direction != GTK_DIR_TAB_BACKWARD);
+        return TRUE;
     }
 
     // Answers a request of a page for a file of the package through the Lua of the app.
@@ -221,6 +307,8 @@ struct WebViewPage::State {
         }
         waiting.clear();
         g_signal_handlers_disconnect_by_data(web, this);
+        g_signal_handlers_disconnect_by_data(plug, this);
+        gdk_window_remove_filter(gtk_widget_get_window(plug), &State::filtered, this);
         g_signal_handlers_disconnect_by_data(webkit_web_view_get_back_forward_list(web), this);
         g_signal_handlers_disconnect_by_data(webkit_web_view_get_user_content_manager(web), this);
         g_object_set_data(G_OBJECT(web), kPageKey, nullptr);
@@ -259,7 +347,7 @@ struct WebViewPage::State {
 };
 
 WebViewPage::WebViewPage(std::uint64_t id, const WebViewSettings& settings, std::uint64_t parent, std::unique_ptr<WebViewEvents> events) : state(std::make_shared<State>(id, settings, std::move(events))) {
-    state->open(static_cast<unsigned long>(parent));
+    state->open(static_cast<Window>(parent));
 }
 
 WebViewPage::~WebViewPage() {
@@ -288,7 +376,7 @@ void WebViewPage::setVisible(bool visible) {
 }
 
 void WebViewPage::focus(bool) {
-    gtk_widget_grab_focus(GTK_WIDGET(state->web));
+    state->takeFocus();
 }
 
 void WebViewPage::load(const nlohmann::json& page) {
