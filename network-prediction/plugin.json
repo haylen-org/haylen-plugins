@@ -1,0 +1,24 @@
+{
+    "contract": 262,
+    "id": "network-prediction",
+    "name": "Network Prediction",
+    "version": "1.0.0",
+    "description": "The prediction of the own moves of every player for the matches of haylen.net: a player sees its commands at once whatever the latency, the authority runs the same commands and decides, a player corrects itself without a jump when the two differ, and the authority checks a hit against what the shooter saw.",
+    "platforms": [
+        "ios",
+        "catalyst",
+        "tvos",
+        "visionos",
+        "macos",
+        "android",
+        "web",
+        "windows",
+        "linux"
+    ],
+    "parts": {
+        "lua": {}
+    },
+    "dependencies": {
+        "network-replication": "1.0.0"
+    }
+}

@@ -1,0 +1,14 @@
+{
+    "name": "Haylen Network Prediction Tests",
+    "identifier": "com.haylen.app.networkpredictiontests",
+    "version": "1.0.0",
+    "description": "The tests of the Network Prediction plugin, which play matches of several players over the local network of the engine with latency, jitter and loss, and check that every player moves at once, ends where the authority says and never sees a correction as a jump.",
+    "plugins": {
+        "network-replication": {
+            "path": "../../network-replication"
+        },
+        "network-prediction": {
+            "path": ".."
+        }
+    }
+}

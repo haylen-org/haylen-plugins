@@ -1,0 +1,27 @@
+{
+    "name": "Haylen Network Prediction",
+    "identifier": "com.haylen.app.networkprediction",
+    "version": "1.0.0",
+    "category": "game",
+    "description": "The sample of the Network Prediction plugin, where up to six hovercraft push one ball into two goals over the network: every player steers without waiting for the host, which runs the same commands and decides where everything is.",
+    "window": {
+        "title": "Haylen Network Prediction",
+        "width": 1280,
+        "height": 720,
+        "resizable": true
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "clearColor": "#FF10202E",
+    "plugins": {
+        "network-replication": {
+            "path": "../../network-replication"
+        },
+        "network-prediction": {
+            "path": ".."
+        }
+    }
+}

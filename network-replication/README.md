@@ -375,6 +375,6 @@ haylen app run sample
 
 ## Limits
 
-- A player sees the state of the others a few steps late, and what it does shows once the authority answered.
+- A player sees the state of the others a few steps late, and what it does shows once the authority answered. A game that needs its own character to answer at once takes the [Network Prediction](../network-prediction/README.md) plugin on top of this one.
 - When the authority leaves, the match ends. A game that goes on makes a new session with another player as the authority.
 - The page of a browser hosts no match of the sample, since it accepts no connections, and it joins one that an app on another platform hosts.
