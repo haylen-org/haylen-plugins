@@ -179,7 +179,7 @@ A web view inside an app takes one of two shapes in the engines and the app fram
 
 ## Sample
 
-The app in `sample/` references the plugin with `"path": ".."`. Its page of the package tells the app that it is ready, sends the taps of its button and answers every message of the app, its link opens a page of the web whose own links to other sites open in the browser, and its buttons send messages, run a script, go back and clear the data. Its UI tests check the messages both ways, the scripts and the back button in `sample/ui-tests/apple/` and `sample/ui-tests/android/`.
+The app in `sample/` references the plugin with `"path": ".."`. Its page of the package tells the app that it is ready, sends the taps of its button and answers every message of the app, its link opens a page of the web whose own links to other sites open in the browser, and its buttons send messages, run a script, go back and clear the data. Its UI tests check the messages both ways, the scripts, the keyboard that moves between the page and the app and the way back from a page of the web, in the folder of each system in `sample/ui-tests/`.
 
 ```sh
 haylen app run sample --target ios-simulator
@@ -187,6 +187,9 @@ haylen app run sample --target android
 haylen app run sample --target web
 haylen app test sample --target ios-simulator
 haylen app test sample --target android
+haylen app test sample --target web
+haylen app test sample --target windows
+haylen app test sample --target linux
 ```
 
 ## Native API
