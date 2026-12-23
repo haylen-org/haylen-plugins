@@ -7,19 +7,39 @@ enum CarDisplayFailure: Error {
     case depth(Int)
     case nothingToShow(String)
     case unsupported(String)
+    case refused(String)
+
+    var message: String {
+        switch self {
+        case let .invalid(message), let .nothingToShow(message), let .unsupported(message):
+            message
+        case let .unknownTemplate(id):
+            "The car shows no template of the id \"\(id)\". Show it with \"setRootAsync\" or \"pushAsync\" first."
+        case let .depth(depth):
+            "The car shows \(depth) templates already, the most that the category of the app allows. Pop one first."
+        case let .refused(reason):
+            "CarPlay did not take the change: \(reason)"
+        }
+    }
+
+    var code: String {
+        switch self {
+        case .invalid:
+            "invalidParams"
+        case .unknownTemplate:
+            "unknownTemplate"
+        case .depth:
+            "depth"
+        case .nothingToShow:
+            "nothingToShow"
+        case .unsupported:
+            "unsupported"
+        case .refused:
+            "failed"
+        }
+    }
 
     var payload: [String: Any] {
-        switch self {
-        case let .invalid(message):
-            ["message": message, "code": "invalidParams"]
-        case let .unknownTemplate(id):
-            ["message": "The car shows no template of the id \"\(id)\". Show it with \"setRootAsync\" or \"pushAsync\" first.", "code": "unknownTemplate"]
-        case let .depth(depth):
-            ["message": "The car shows \(depth) templates already, the most that the category of the app allows. Pop one first.", "code": "depth"]
-        case let .nothingToShow(message):
-            ["message": message, "code": "nothingToShow"]
-        case let .unsupported(message):
-            ["message": message, "code": "unsupported"]
-        }
+        ["message": message, "code": code]
     }
 }

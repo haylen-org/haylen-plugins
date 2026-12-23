@@ -98,7 +98,7 @@ The voice control template shows the state that `state` names, at most 5 states,
 | `charging`, `fueling`, `parking`, `quickOrdering`, `drivingTask`, `voiceConversation` | `information`, `pointsOfInterest`, `tabs`, `list`, `grid`, `voiceControl`, `actionSheet`, `alert` | None |
 | `publicSafety` | `information`, `nowPlaying`, `pointsOfInterest`, `search`, `tabs`, `list`, `grid`, `voiceControl`, `actionSheet`, `alert` | None |
 
-The car shows at most 5 templates at once, the root included, or 3 for `fueling` and `voiceConversation` and 2 for `quickOrdering` and `drivingTask`. The map of CarPlay shows only buttons over the map, so its list or information is a template pushed over it. On Android a map without `content` is the navigation template of a navigation app, which needs at least one action.
+The car shows at most 5 templates at once, the root included, or 3 for `fueling`, `voiceConversation`, `quickOrdering` and `drivingTask`, the last two of which show 2 before iOS 26.4. Tabs show only as the root, since CarPlay adds them to no other templates, and they hold 2 to 4 tabs on Android. The map of CarPlay shows only buttons over the map, so its list or information is a template pushed over it. On Android a map without `content` is the navigation template of a navigation app, which needs at least one action.
 
 ## The map
 
@@ -166,12 +166,13 @@ scene.push(Parking)
 | --- | --- | --- |
 | `carDisplay.available` | Boolean | Whether the native part runs on this platform, which is iOS and Android. |
 | `carDisplay.category` | Text or `nil` | The category of the app on this platform, such as `navigation`. |
+| `carDisplay.templates` | List or `nil` | The types of the templates that the category allows on this platform, such as `list` and `map`, for the app to read. |
 | `carDisplay.displays` | Table | The ids of the displays of the map, `carplay`, `dashboard`, `cluster` and `android`. |
 | `carDisplay.connection()` | Text | `none`, `projection` while a phone shows the app on the car display, or `native` while the car runs it, as Android Automotive OS does. |
 | `carDisplay.drivingState()` | Text | `parked`, `moving`, or `unknown` where the system does not tell, which is CarPlay, Android Auto and every place without a car. |
 | `carDisplay.limits()` | Table | `listItems` and `gridItems`, the items that a list and a grid show at most, `depth`, the templates that show at once, on CarPlay `keyboard` and `lists`, true while the car limits the keyboard and the length of lists, and `scale`, the scale of its images. |
 | `carDisplay.setRootAsync(template, {owner, cancel})` | Promise of `{connection}` | Replaces every template with `template`, which shows at once and every time a car connects again. |
-| `carDisplay.pushAsync(template, {owner, cancel})` | Promise of `{connection}` | Shows `template` over the others, within the depth of the category. |
+| `carDisplay.pushAsync(template, {owner, cancel})` | Promise of `{connection}` | Shows `template` over the others, within the depth of the category. Tabs show with `setRootAsync` alone. |
 | `carDisplay.updateAsync(template, {owner, cancel})` | Promise of `{connection}` | Changes the template of the same id wherever it shows, a tab or the results of a search included. |
 | `carDisplay.popAsync({owner, cancel})` | Promise of `{connection}` | Takes the template on top away. |
 | `carDisplay.popToRootAsync({owner, cancel})` | Promise of `{connection}` | Takes every template but the root away. |
@@ -205,19 +206,37 @@ A wrong template raises a sentence at the call, such as `The field "text" of the
 | `cancelled` | The cancellation of the call came first. |
 | `unsupported` | The platform has no car display, or the app names no category for it, the platform has no Dashboard, or the system of the phone is older than a field of the voice control template needs. |
 | `invalidParams` | The native part refused a value of the call. |
+| `failed` | CarPlay did not take the change, with its reason. |
 | `depth` | The car shows the most templates that the category allows. |
 | `unknownTemplate` | `updateAsync` names a template that the car does not show. |
 | `nothingToShow` | `popAsync`, `popToRootAsync`, `pushAsync` or `dismissAsync` has nothing to act on. |
 
 ## Sample
 
-The app in `sample/` references the plugin with `"path": ".."` as a navigation app. It shows a map with a button that lists three places, an information card for each and an alert, draws its map on every car display it gets and logs every event. Its UI tests in `sample/ui-tests/` check the phone side on iOS and Android, since the car display of the simulators and of the Desktop Head Unit opens only from their own menus.
+The app in `sample/` references the plugin with `"path": ".."`. It draws its map on every car display it gets, shows a list that opens an example of every template that its category allows and an alert, and logs every event. Its phone screen has buttons that try a wrong template and one that the category forbids, whose sentences the log shows. The app is a navigation app, and its build profiles give it the other categories:
+
+| Profile | CarPlay | Android |
+| --- | --- | --- |
+| None | `navigation` | `navigation` |
+| `pointsOfInterest` | `parking` | `pointsOfInterest` |
+| `iot` | `drivingTask` | `iot` |
+| `weather` | `publicSafety` | `weather` |
+| `audio` | `audio` | `navigation`, as without a profile |
+| `communication` | `communication` | `navigation`, as without a profile |
 
 ```sh
 haylen app run sample --target ios-simulator
 haylen app run sample --target android
-haylen app test sample --target ios-simulator
-haylen app test sample --target android
+haylen app run sample --target android --profile weather
+```
+
+The UI tests in `sample/ui-tests/` check the phone side in `CarDisplayTests`, which expects the app without a profile. `CarTemplatesTests` opens the car display on the emulator of Android Automotive OS and checks the map that the app draws and every template of the category, and `CarPlayTests` checks the same on the CarPlay display of an iOS simulator, which the Simulator app attaches with its menu `I/O`, `External Displays`, `CarPlay`. Both follow the category of the profile, and skip without a car.
+
+```sh
+haylen app test sample --target ios-simulator --ui-test CarDisplayTests
+haylen app test sample --target android --ui-test CarDisplayTests
+haylen app test sample --target android --profile weather --ui-test CarTemplatesTests
+haylen app test sample --target ios-simulator --profile audio --ui-test CarPlayTests
 ```
 
 ## Native API

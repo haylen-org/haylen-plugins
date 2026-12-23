@@ -4,6 +4,9 @@ import UIKit
 // The car display of CarPlay for the Car Display plugin: the stack of the descriptions that the app shows, the templates of CarPlay built from them while a car shows the app, the events of those templates, the map of a navigation app as a display of the engine, and what the car limits. Everything runs on the main thread.
 @MainActor
 final class CarDisplayInterface: NSObject, CPInterfaceControllerDelegate, CPSessionConfigurationDelegate {
+    // Hears whether CarPlay took a change of the templates, with the failure or nil.
+    typealias Completion = @MainActor (CarDisplayFailure?) -> Void
+
     static let shared = CarDisplayInterface()
 
     // The step that one press of the arrows of the panning interface or of the knob moves the map, in points.
@@ -82,20 +85,41 @@ final class CarDisplayInterface: NSObject, CPInterfaceControllerDelegate, CPSess
         emit("connectionChanged", report)
     }
 
-    func setRoot(_ template: CarDisplayTemplate) {
+    // CarPlay raises an exception for a failure that no completion hears, so every change of its templates hands it one, which answers the call of the app.
+    private func answer(_ completion: @escaping Completion, undo: @escaping @MainActor () -> Void = {}) -> @MainActor (Bool, (any Error)?) -> Void {
+        { succeeded, error in
+            if succeeded {
+                completion(nil)
+                return
+            }
+
+            undo()
+            completion(.refused(error?.localizedDescription ?? "It gives no reason."))
+        }
+    }
+
+    // Logs the failure of a change that no call of the app asked for.
+    private static func log(_ failure: CarDisplayFailure?) {
+        if let failure {
+            NSLog("The plugin \"car-display\" could not change the car display: %@", failure.message)
+        }
+    }
+
+    func setRoot(_ template: CarDisplayTemplate, completion: @escaping Completion) {
         stack = [template]
         presented = nil
         guard let controller else {
+            completion(nil)
             return
         }
 
         let root = build(template)
         built = [root]
         builtPresented = nil
-        controller.setRootTemplate(root, animated: true, completion: nil)
+        controller.setRootTemplate(root, animated: true, completion: answer(completion))
     }
 
-    func push(_ template: CarDisplayTemplate, depth: Int) throws(CarDisplayFailure) {
+    func push(_ template: CarDisplayTemplate, depth: Int, completion: @escaping Completion) throws(CarDisplayFailure) {
         guard !stack.isEmpty else {
             throw CarDisplayFailure.nothingToShow("The car shows no root template yet. Show one with \"setRootAsync\" first.")
         }
@@ -105,70 +129,110 @@ final class CarDisplayInterface: NSObject, CPInterfaceControllerDelegate, CPSess
 
         stack.append(template)
         guard let controller else {
+            completion(nil)
             return
         }
 
         let pushed = build(template)
         built.append(pushed)
-        controller.pushTemplate(pushed, animated: true, completion: nil)
+        controller.pushTemplate(pushed, animated: true, completion: answer(completion) { [self] in
+            if built.last === pushed {
+                built.removeLast()
+                stack.removeLast()
+            }
+        })
     }
 
-    func pop() throws(CarDisplayFailure) {
+    func pop(completion: @escaping Completion) throws(CarDisplayFailure) {
         guard stack.count > 1 else {
             throw CarDisplayFailure.nothingToShow("The car shows the root template alone, which stays.")
         }
 
         stack.removeLast()
         guard let controller else {
+            completion(nil)
             return
         }
 
         built.removeLast()
-        controller.popTemplate(animated: true, completion: nil)
+        controller.popTemplate(animated: true, completion: answer(completion))
     }
 
-    func popToRoot() throws(CarDisplayFailure) {
+    func popToRoot(completion: @escaping Completion) throws(CarDisplayFailure) {
         guard !stack.isEmpty else {
             throw CarDisplayFailure.nothingToShow("The car shows no root template yet. Show one with \"setRootAsync\" first.")
         }
 
         stack.removeSubrange(1...)
         guard let controller else {
+            completion(nil)
             return
         }
 
         built.removeSubrange(1...)
-        controller.popToRootTemplate(animated: true, completion: nil)
+        controller.popToRootTemplate(animated: true, completion: answer(completion))
     }
 
-    // Shows a template over every other, in place of the one that shows there.
-    func show(_ template: CarDisplayTemplate) {
+    // Shows a template over every other, in place of the one that shows there, which CarPlay takes away first, since it shows one at a time.
+    func show(_ template: CarDisplayTemplate, completion: @escaping Completion = CarDisplayInterface.log) {
         let replaced = builtPresented != nil
         presented = template
         guard let controller else {
+            completion(nil)
             return
         }
 
         let shown = build(template)
         builtPresented = shown
-        if replaced {
-            controller.dismissTemplate(animated: false, completion: nil)
+        let answered = answer(completion) { [self] in
+            if builtPresented === shown {
+                builtPresented = nil
+                presented = nil
+            }
         }
-        controller.presentTemplate(shown, animated: true, completion: nil)
+        let shownAnswer: @MainActor (Bool, (any Error)?) -> Void = { [self] succeeded, error in
+            activateVoiceState(of: shown)
+            answered(succeeded, error)
+        }
+        guard replaced else {
+            controller.presentTemplate(shown, animated: true, completion: shownAnswer)
+            return
+        }
+
+        controller.dismissTemplate(animated: false) { succeeded, error in
+            guard succeeded else {
+                shownAnswer(false, error)
+                return
+            }
+
+            controller.presentTemplate(shown, animated: true, completion: shownAnswer)
+        }
     }
 
-    func dismiss() throws(CarDisplayFailure) {
+    // CarPlay takes the state of a voice control template only once the template shows.
+    private func activateVoiceState(of shown: CPTemplate) {
+        if let voice = shown as? CPVoiceControlTemplate, builtPresented === voice {
+            voice.activateVoiceControlState(withIdentifier: presented?.fields["state"] as? String ?? "")
+        }
+    }
+
+    func dismiss(completion: @escaping Completion) throws(CarDisplayFailure) {
         guard presented != nil else {
             throw CarDisplayFailure.nothingToShow("The car shows no template over the others.")
         }
 
-        takePresentedAway()
+        takePresentedAway(completion: completion)
     }
 
-    func takePresentedAway() {
+    func takePresentedAway(completion: @escaping Completion = CarDisplayInterface.log) {
         presented = nil
         builtPresented = nil
-        controller?.dismissTemplate(animated: true, completion: nil)
+        guard let controller else {
+            completion(nil)
+            return
+        }
+
+        controller.dismissTemplate(animated: true, completion: answer(completion))
     }
 
     // Changes the template of the same id in place, in the stack, inside its tabs or over the others.
@@ -208,14 +272,18 @@ final class CarDisplayInterface: NSObject, CPInterfaceControllerDelegate, CPSess
         }
 
         built = stack.map(build)
-        controller.setRootTemplate(built[0], animated: false, completion: nil)
+        controller.setRootTemplate(built[0], animated: false, completion: answer(Self.log))
         for template in built.dropFirst() {
-            controller.pushTemplate(template, animated: false, completion: nil)
+            controller.pushTemplate(template, animated: false, completion: answer(Self.log))
         }
         if let presented {
             let shown = build(presented)
             builtPresented = shown
-            controller.presentTemplate(shown, animated: false, completion: nil)
+            let answered = answer(Self.log)
+            controller.presentTemplate(shown, animated: false) { [self] succeeded, error in
+                activateVoiceState(of: shown)
+                answered(succeeded, error)
+            }
         }
     }
 

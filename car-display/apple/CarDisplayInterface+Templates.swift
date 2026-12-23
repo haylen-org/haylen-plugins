@@ -252,7 +252,6 @@ extension CarDisplayInterface: CPTabBarTemplateDelegate, CPMapTemplateDelegate, 
         if #available(iOS 26.4, *) {
             fill(template, with: description, id: id)
         }
-        template.activateVoiceControlState(withIdentifier: description["state"] as? String ?? "")
         return template
     }
 

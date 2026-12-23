@@ -2,6 +2,7 @@
 local async = require('async')
 local bridge = require('haylen.bridge')
 local haylen = require('haylen')
+local system = require('haylen.system')
 
 local Templates = require('car-display.templates')
 
@@ -38,6 +39,9 @@ carDisplay.available = handle.native
 -- The category of the app on the platform that runs, such as `navigation`, which the parameter `carPlayEntitlement` names on iOS and `androidCategory` on Android, or nil.
 carDisplay.category = Templates.category(haylen.platform, handle.parameters)
 
+-- The types of the templates that the category allows on this platform, such as `list` and `map`, or nil without a category.
+carDisplay.templates = select(3, Templates.category(haylen.platform, handle.parameters))
+
 -- The instrument cluster of Android shows the map of a navigation app alone, so an app of another category that asks for it names a mistake in `haylen.json`.
 if haylen.platform == 'android' and handle.parameters.androidCluster and carDisplay.category ~= 'navigation' then
     error('The parameter "androidCluster" of the plugin "car-display" shows the map of a navigation app in the instrument cluster, while "androidCategory" names another category. Set "androidCluster" to false, or "androidCategory" to "androidx.car.app.category.NAVIGATION".', 2)
@@ -45,6 +49,11 @@ end
 
 -- The ids of the displays of the engine that show the map of a navigation app while a car shows them: the base view of the map template of CarPlay, the Dashboard of CarPlay, the instrument cluster of CarPlay and of Android, and the surface of the map templates of Android Auto and Android Automotive OS.
 carDisplay.displays = {carplay = 'car-display.carplay', dashboard = 'car-display.dashboard', cluster = 'car-display.cluster', android = 'car-display.android'}
+
+-- The most templates that the car shows at once for the category of the app.
+function State.depth()
+    return Templates.depth(carDisplay.category, system.info().osVersion)
+end
 
 function State.options(options)
     if options == nil then
@@ -126,7 +135,7 @@ function carDisplay.limits()
     for key, value in pairs(State.limits) do
         copy[key] = value
     end
-    copy.depth = Templates.depth(carDisplay.category)
+    copy.depth = State.depth()
     return copy
 end
 
@@ -137,17 +146,20 @@ function carDisplay.setRootAsync(template, options)
     if Templates.kModal[template.type] then
         error(string.format('The template "%s" of the type "%s" shows over the others with "presentAsync".', template.id, template.type), 2)
     end
-    return State.call('setRoot', {template = State.payload(template), depth = Templates.depth(carDisplay.category)}, options)
+    return State.call('setRoot', {template = State.payload(template), depth = State.depth()}, options)
 end
 
--- Shows `template` over the templates that the car shows, as long as the category allows one more. Answers `{connection}`.
+-- Shows `template` over the templates that the car shows, as long as the category allows one more. Tabs show only as the root, since CarPlay adds them to no other templates. Answers `{connection}`.
 function carDisplay.pushAsync(template, options)
     State.check(template)
     options = State.options(options)
     if Templates.kModal[template.type] then
         error(string.format('The template "%s" of the type "%s" shows over the others with "presentAsync".', template.id, template.type), 2)
     end
-    return State.call('push', {template = State.payload(template), depth = Templates.depth(carDisplay.category)}, options)
+    if template.type == 'tabs' then
+        error(string.format('The template "%s" of the type "tabs" shows with "setRootAsync", since the car shows tabs only as the root.', template.id), 2)
+    end
+    return State.call('push', {template = State.payload(template), depth = State.depth()}, options)
 end
 
 -- Replaces the template of the same id, wherever it shows, with `template`, such as the new results of a search or the item that plays. Answers `{connection}`.

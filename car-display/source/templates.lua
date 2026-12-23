@@ -53,8 +53,9 @@ Templates.kAndroid = {
     weather = {'map', 'information', 'search', 'tabs', 'list', 'grid', 'actionSheet', 'alert'},
 }
 
--- The templates that the car shows at most at once, the root included, which CarPlay lowers for some categories.
-Templates.kDepths = {fueling = 3, quickOrdering = 2, drivingTask = 2, voiceConversation = 3}
+-- The templates that the car shows at most at once, the root included, which CarPlay lowers for some categories, and for two of them more before iOS 26.4.
+Templates.kDepths = {fueling = 3, quickOrdering = 3, drivingTask = 3, voiceConversation = 3}
+Templates.kOlderDepths = {quickOrdering = 2, drivingTask = 2}
 Templates.kDepth = 5
 
 function Templates.contains(list, value)
@@ -79,8 +80,11 @@ function Templates.category(platform, parameters)
     return nil, nil, nil
 end
 
-function Templates.depth(category)
-    return Templates.kDepths[category] or Templates.kDepth
+-- The most templates that the car shows at once for a category on the version of the system, such as "26.4".
+function Templates.depth(category, version)
+    local major, minor = string.match(version or '', '^(%d+)%.?(%d*)')
+    local number = (tonumber(major) or 0) * 100 + (tonumber(minor) or 0)
+    return number < 2604 and Templates.kOlderDepths[category] or Templates.kDepths[category] or Templates.kDepth
 end
 
 -- Raises the sentence of a mistake, which the functions of the module raise again at the place of the call of the app.

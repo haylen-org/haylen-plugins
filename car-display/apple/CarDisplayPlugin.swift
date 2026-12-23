@@ -11,33 +11,27 @@ final class CarDisplayPlugin: NSObject, HaylenPlugin {
         let interface = CarDisplayInterface.shared
 
         add(context, "attach") { _ in interface.report }
-        add(context, "setRoot") { params throws(CarDisplayFailure) in
-            interface.setRoot(try Self.template(params))
-            return interface.connection
-        }
-        add(context, "push") { params throws(CarDisplayFailure) in
-            try interface.push(Self.template(params), depth: Self.depth(params))
-            return interface.connection
-        }
         add(context, "update") { params throws(CarDisplayFailure) in
             try interface.update(Self.template(params))
             return interface.connection
         }
-        add(context, "pop") { _ throws(CarDisplayFailure) in
-            try interface.pop()
-            return interface.connection
+        addChange(context, "setRoot") { params, completion throws(CarDisplayFailure) in
+            interface.setRoot(try Self.template(params), completion: completion)
         }
-        add(context, "popToRoot") { _ throws(CarDisplayFailure) in
-            try interface.popToRoot()
-            return interface.connection
+        addChange(context, "push") { params, completion throws(CarDisplayFailure) in
+            try interface.push(Self.template(params), depth: Self.depth(params), completion: completion)
         }
-        add(context, "present") { params throws(CarDisplayFailure) in
-            interface.show(try Self.template(params))
-            return interface.connection
+        addChange(context, "pop") { _, completion throws(CarDisplayFailure) in
+            try interface.pop(completion: completion)
         }
-        add(context, "dismiss") { _ throws(CarDisplayFailure) in
-            try interface.dismiss()
-            return interface.connection
+        addChange(context, "popToRoot") { _, completion throws(CarDisplayFailure) in
+            try interface.popToRoot(completion: completion)
+        }
+        addChange(context, "present") { params, completion throws(CarDisplayFailure) in
+            interface.show(try Self.template(params), completion: completion)
+        }
+        addChange(context, "dismiss") { _, completion throws(CarDisplayFailure) in
+            try interface.dismiss(completion: completion)
         }
         add(context, "setDashboard") { params throws(CarDisplayFailure) in
             try interface.dashboard.set(buttons: params["buttons"] as? [[String: Any]] ?? [], clusterText: params["clusterText"] as? [String] ?? [])
@@ -51,6 +45,25 @@ final class CarDisplayPlugin: NSObject, HaylenPlugin {
                 reply(true, try handle(params as? [String: Any] ?? [:]))
             } catch {
                 reply(false, error.payload)
+            }
+            return nil
+        }
+    }
+
+    // Adds a method that changes the templates of the car, which answers once CarPlay took the change or refused it.
+    private func addChange(_ context: HaylenPluginContext, _ method: String, _ change: @escaping @MainActor ([String: Any], @escaping CarDisplayInterface.Completion) throws(CarDisplayFailure) -> Void) {
+        context.addHandler(method) { params, reply in
+            let completion: CarDisplayInterface.Completion = { failure in
+                if let failure {
+                    reply(false, failure.payload)
+                } else {
+                    reply(true, CarDisplayInterface.shared.connection)
+                }
+            }
+            do throws(CarDisplayFailure) {
+                try change(params as? [String: Any] ?? [:], completion)
+            } catch {
+                completion(error)
             }
             return nil
         }
