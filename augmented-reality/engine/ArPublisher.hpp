@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -49,6 +50,16 @@ class ArPublisher final {
         std::optional<ArHarmonics::Coefficients> harmonics;
     };
 
+    // A joint of the body of a person, turned from the pose of a T that looks along the negative z axis, or one that the system does not follow now.
+    struct Joint {
+        ArPose pose;
+        bool tracked = false;
+    };
+
+    // The joints of a body and the weights of the expressions of a face, in the order of `setBody` and `setFace` of the contract.
+    static constexpr std::size_t kJoints = 22;
+    static constexpr std::size_t kExpressions = 52;
+
     // The illuminance in lux under which the camera shows a white surface as white, whatever its automatic exposure, since both systems measure the light of the room by that exposure. The exposure `math.pi / 500` of the camera of the app shows the surfaces of the app under it the same way.
     static constexpr float kWhiteIlluminance = 500.0F;
 
@@ -79,9 +90,17 @@ class ArPublisher final {
     // Copies the distances along the axis of the view, in the unit of `HaylenXrTrackingDepthUnit`.
     void setDepth(const Terms& terms, const Pixels& pixels, std::uint32_t unit);
     void removeDepth();
+    void setBody(const std::array<Joint, kJoints>& joints);
+    void removeBody();
+
+    // Publishes a face, whose head looks upright along the negative z axis without a turn.
+    void setFace(const ArPose& head, const std::array<float, kExpressions>& weights);
+    void removeFace();
 
   private:
     template <typename Call> HaylenResult ask(std::initializer_list<HaylenResult> accepted, Call&& call) const;
+    // The location of a pose of the system in the space of the session.
+    [[nodiscard]] HaylenXrSessionLocation locate(const ArPose& pose, bool tracked) const noexcept;
     [[nodiscard]] const HaylenXrTrackingTable& getTable() const noexcept {
         return *static_cast<const HaylenXrTrackingTable*>(tracking.table);
     }
@@ -92,6 +111,8 @@ class ArPublisher final {
     std::vector<std::uint64_t> meshes;
     bool lit = false;
     bool deep = false;
+    bool embodied = false;
+    bool faced = false;
 };
 
 } // namespace augmented_reality

@@ -17,8 +17,12 @@
 namespace augmented_reality {
 
 ArKitTracker::ArKitTracker(HaylenObject windowHandles, ArFeatures& asked) : handles(windowHandles) {
-    ARWorldTrackingConfiguration* configuration = configure(asked);
+    ARConfiguration* configuration = configure(asked);
     features = asked;
+    if (features.has(ArFeatures::kBody)) {
+        skeleton = readSkeleton();
+    }
+
     delegate = [[HaylenArSessionDelegate alloc] init];
     session = [[ARSession alloc] init];
     session.delegate = delegate;
@@ -30,13 +34,74 @@ ArKitTracker::~ArKitTracker() {
     [session pause];
 }
 
-// The planes are found for every session, since the spaces on the floor and the hit tests need them, and reach the app only with their feature.
-ARWorldTrackingConfiguration* ArKitTracker::configure(ArFeatures& asked) {
-    ARWorldTrackingConfiguration* configuration = [[ARWorldTrackingConfiguration alloc] init];
+// ARKit follows a body, a face before the front camera or the room, each with a configuration of its own, so the features that the chosen one lacks leave the session.
+ARConfiguration* ArKitTracker::configure(ArFeatures& asked) {
+    if (asked.has(ArFeatures::kBody) && !ARBodyTrackingConfiguration.isSupported) {
+        asked.refuse(ArFeatures::kBody, "This device follows no body of a person, which takes an iPhone or an iPad with an A12 processor or a later one.");
+    }
+
+    asked.separate(ArFeatures::kBody, ArFeatures::kFace, "ARKit follows the body of a person or a face in one session, not both.");
+    asked.separate(ArFeatures::kBody, ArFeatures::kMeshes, "ARKit builds no meshes of the room in a session that follows the body of a person.");
+    if (![ARBodyTrackingConfiguration supportsFrameSemantics:ARFrameSemanticBodyDetection | ARFrameSemanticSmoothedSceneDepth]) {
+        asked.separate(ArFeatures::kBody, ArFeatures::kDepth, "This device measures no depth of the room in a session that follows the body of a person.");
+    }
+
+    if (facesPerson(asked) && !ARFaceTrackingConfiguration.isSupported) {
+        asked.refuse(ArFeatures::kFace, "This device follows no face, which takes an iPhone or an iPad with the Apple Neural Engine.");
+    } else if (asked.has(ArFeatures::kFace) && !facesPerson(asked) && !ARWorldTrackingConfiguration.supportsUserFaceTracking) {
+        asked.refuse(ArFeatures::kFace, "This device does not follow the face of the person while it shows the room. A session that asks for \"faceTracking\" without hit tests, planes, meshes and depth shows the front camera instead.");
+    }
+
+    ARConfiguration* configuration = nil;
+    if (asked.has(ArFeatures::kBody)) {
+        configuration = makeBody();
+    } else if (facesPerson(asked)) {
+        configuration = makeFace();
+    } else {
+        configuration = makeRoom(asked);
+    }
+
     configuration.worldAlignment = ARWorldAlignmentGravity;
+    configuration.lightEstimationEnabled = asked.has(ArFeatures::kLight);
+    if (asked.has(ArFeatures::kDepth)) {
+        const ARFrameSemantics semantics = configuration.frameSemantics | ARFrameSemanticSmoothedSceneDepth;
+        if ([configuration.class supportsFrameSemantics:semantics]) {
+            configuration.frameSemantics = semantics;
+        } else {
+            asked.refuse(ArFeatures::kDepth, "This device measures no depth of the room, which takes an iPhone or an iPad with a LiDAR scanner.");
+        }
+    }
+
+    return configuration;
+}
+
+bool ArKitTracker::facesPerson(const ArFeatures& asked) noexcept {
+    const bool room = asked.has(ArFeatures::kHitTest) || asked.has(ArFeatures::kPlanes) || asked.has(ArFeatures::kMeshes) || asked.has(ArFeatures::kDepth);
+    return asked.has(ArFeatures::kFace) && !room;
+}
+
+// The size of the person tells how far away they stand, which ARKit otherwise reads as if every person were as tall as its skeleton.
+ARBodyTrackingConfiguration* ArKitTracker::makeBody() {
+    ARBodyTrackingConfiguration* configuration = [[ARBodyTrackingConfiguration alloc] init];
     configuration.planeDetection = ARPlaneDetectionHorizontal | ARPlaneDetectionVertical;
     configuration.environmentTexturing = AREnvironmentTexturingNone;
-    configuration.lightEstimationEnabled = asked.has(ArFeatures::kLight);
+    configuration.automaticSkeletonScaleEstimationEnabled = YES;
+    return configuration;
+}
+
+// The back camera follows the device in the room where it runs next to the front one, so the anchors of the app stay in their place.
+ARFaceTrackingConfiguration* ArKitTracker::makeFace() {
+    ARFaceTrackingConfiguration* configuration = [[ARFaceTrackingConfiguration alloc] init];
+    configuration.worldTrackingEnabled = ARFaceTrackingConfiguration.supportsWorldTracking;
+    return configuration;
+}
+
+// The planes are found for every session, since the spaces on the floor and the hit tests need them, and reach the app only with their feature.
+ARWorldTrackingConfiguration* ArKitTracker::makeRoom(ArFeatures& asked) {
+    ARWorldTrackingConfiguration* configuration = [[ARWorldTrackingConfiguration alloc] init];
+    configuration.planeDetection = ARPlaneDetectionHorizontal | ARPlaneDetectionVertical;
+    configuration.environmentTexturing = AREnvironmentTexturingNone;
+    configuration.userFaceTrackingEnabled = asked.has(ArFeatures::kFace);
 
     if (asked.has(ArFeatures::kMeshes)) {
         if ([ARWorldTrackingConfiguration supportsSceneReconstruction:ARSceneReconstructionMesh]) {
@@ -46,15 +111,25 @@ ARWorldTrackingConfiguration* ArKitTracker::configure(ArFeatures& asked) {
         }
     }
 
-    if (asked.has(ArFeatures::kDepth)) {
-        if ([ARWorldTrackingConfiguration supportsFrameSemantics:ARFrameSemanticSmoothedSceneDepth]) {
-            configuration.frameSemantics = ARFrameSemanticSmoothedSceneDepth;
-        } else {
-            asked.refuse(ArFeatures::kDepth, "This device measures no depth of the room, which takes an iPhone or an iPad with a LiDAR scanner.");
+    return configuration;
+}
+
+// The skeleton of ARKit rests in a T that looks along the positive z axis.
+std::array<ArKitTracker::Bone, ArPublisher::kJoints> ArKitTracker::readSkeleton() {
+    ARSkeletonDefinition* definition = ARSkeletonDefinition.defaultBody3DSkeletonDefinition;
+    ARSkeleton3D* neutral = definition.neutralBodySkeleton3D;
+    std::array<Bone, ArPublisher::kJoints> bones{};
+    for (std::size_t joint = 0; joint < bones.size(); ++joint) {
+        const std::string name(kJointNames[joint]);
+        const NSUInteger index = [definition indexForJointName:@(name.c_str())];
+        if (neutral == nil || index == static_cast<NSUInteger>(NSNotFound)) {
+            throw ArFailure(HAYLEN_RESULT_FAILED, "The body that ARKit follows on this version of the system has no joint \"" + name + "\". Open the session without the feature \"bodyTracking\".");
         }
+
+        bones[joint] = {.index = index, .rest = toPose(neutral.jointModelTransforms[index])};
     }
 
-    return configuration;
+    return bones;
 }
 
 // The pose of a frame is the one of the sensor, whose x axis runs along the long side of the device, while the matrix of a view turns with the screen.
@@ -114,6 +189,9 @@ void ArKitTracker::publish(ArPublisher& publisher, bool everything) {
         for (const Known& known : anchors) {
             publishAnchor(publisher, known);
         }
+
+        publishBody(publisher);
+        publishFace(publisher);
     }
 
     for (const std::uint64_t id : placed) {
@@ -141,6 +219,14 @@ void ArKitTracker::publish(ArPublisher& publisher, bool everything) {
 // The anchors that the app places in its session of ARKit through `getNative`, such as the ones of images, stay its own.
 void ArKitTracker::takeAnchors(ArPublisher& publisher) {
     for (NSUUID* identifier in [delegate takeRemoved]) {
+        if ([body.identifier isEqual:identifier]) {
+            body = nil;
+            publishBody(publisher);
+        } else if ([face.identifier isEqual:identifier]) {
+            face = nil;
+            publishFace(publisher);
+        }
+
         const Known* known = find(identifier);
         if (known == nullptr || std::ranges::find(placed, known->id) != placed.end()) {
             continue;
@@ -153,6 +239,18 @@ void ArKitTracker::takeAnchors(ArPublisher& publisher) {
     }
 
     for (ARAnchor* anchor in [delegate takeChanged].allValues) {
+        if ([anchor isKindOfClass:ARBodyAnchor.class]) {
+            body = static_cast<ARBodyAnchor*>(anchor);
+            publishBody(publisher);
+            continue;
+        }
+
+        if ([anchor isKindOfClass:ARFaceAnchor.class]) {
+            face = static_cast<ARFaceAnchor*>(anchor);
+            publishFace(publisher);
+            continue;
+        }
+
         Known* known = find(anchor.identifier);
         if (known == nullptr) {
             if (![anchor isKindOfClass:ARPlaneAnchor.class] && ![anchor isKindOfClass:ARMeshAnchor.class]) {
@@ -214,6 +312,62 @@ void ArKitTracker::publishMesh(ArPublisher& publisher, std::uint64_t id, ARMeshA
     }
 
     publisher.setMesh(id, toPose(mesh.transform), vertices, indices);
+}
+
+// The skeleton has the size of its own person, so its joints move out from the hips by the size that ARKit estimates of the one it sees.
+void ArKitTracker::publishBody(ArPublisher& publisher) const {
+    if (body == nil || !body.isTracked) {
+        publisher.removeBody();
+        return;
+    }
+
+    const ArPose hips = toPose(body.transform);
+    const auto size = static_cast<float>(body.estimatedScaleFactor);
+    ARSkeleton3D* seen = body.skeleton;
+    std::array<ArPublisher::Joint, ArPublisher::kJoints> joints{};
+    for (std::size_t joint = 0; joint < joints.size(); ++joint) {
+        const Bone& bone = skeleton[joint];
+        const ArPose place = toPose(seen.jointModelTransforms[bone.index]);
+        const ArPose scaled(ArPose::scale(place.getPosition(), size), place.getOrientation());
+        joints[joint] = {.pose = hips.compose(scaled).turnFrom(bone.rest).turnAround(), .tracked = static_cast<bool>([seen isJointTracked:static_cast<NSInteger>(bone.index)])};
+    }
+
+    publisher.setBody(joints);
+}
+
+// The face of ARKit looks along the positive z axis.
+void ArKitTracker::publishFace(ArPublisher& publisher) const {
+    if (face == nil || !face.isTracked) {
+        publisher.removeFace();
+        return;
+    }
+
+    // clang-format off
+    const std::array<ARBlendShapeLocation, ArPublisher::kExpressions> names{
+        ARBlendShapeLocationEyeBlinkLeft, ARBlendShapeLocationEyeLookDownLeft, ARBlendShapeLocationEyeLookInLeft, ARBlendShapeLocationEyeLookOutLeft,
+        ARBlendShapeLocationEyeLookUpLeft, ARBlendShapeLocationEyeSquintLeft, ARBlendShapeLocationEyeWideLeft,
+        ARBlendShapeLocationEyeBlinkRight, ARBlendShapeLocationEyeLookDownRight, ARBlendShapeLocationEyeLookInRight, ARBlendShapeLocationEyeLookOutRight,
+        ARBlendShapeLocationEyeLookUpRight, ARBlendShapeLocationEyeSquintRight, ARBlendShapeLocationEyeWideRight,
+        ARBlendShapeLocationJawForward, ARBlendShapeLocationJawLeft, ARBlendShapeLocationJawRight, ARBlendShapeLocationJawOpen,
+        ARBlendShapeLocationMouthClose, ARBlendShapeLocationMouthFunnel, ARBlendShapeLocationMouthPucker, ARBlendShapeLocationMouthLeft, ARBlendShapeLocationMouthRight,
+        ARBlendShapeLocationMouthSmileLeft, ARBlendShapeLocationMouthSmileRight, ARBlendShapeLocationMouthFrownLeft, ARBlendShapeLocationMouthFrownRight,
+        ARBlendShapeLocationMouthDimpleLeft, ARBlendShapeLocationMouthDimpleRight, ARBlendShapeLocationMouthStretchLeft, ARBlendShapeLocationMouthStretchRight,
+        ARBlendShapeLocationMouthRollLower, ARBlendShapeLocationMouthRollUpper, ARBlendShapeLocationMouthShrugLower, ARBlendShapeLocationMouthShrugUpper,
+        ARBlendShapeLocationMouthPressLeft, ARBlendShapeLocationMouthPressRight, ARBlendShapeLocationMouthLowerDownLeft, ARBlendShapeLocationMouthLowerDownRight,
+        ARBlendShapeLocationMouthUpperUpLeft, ARBlendShapeLocationMouthUpperUpRight,
+        ARBlendShapeLocationBrowDownLeft, ARBlendShapeLocationBrowDownRight, ARBlendShapeLocationBrowInnerUp, ARBlendShapeLocationBrowOuterUpLeft, ARBlendShapeLocationBrowOuterUpRight,
+        ARBlendShapeLocationCheekPuff, ARBlendShapeLocationCheekSquintLeft, ARBlendShapeLocationCheekSquintRight,
+        ARBlendShapeLocationNoseSneerLeft, ARBlendShapeLocationNoseSneerRight, ARBlendShapeLocationTongueOut,
+    };
+    // clang-format on
+
+    NSDictionary<ARBlendShapeLocation, NSNumber*>* shapes = face.blendShapes;
+    std::array<float, ArPublisher::kExpressions> weights{};
+    for (std::size_t expression = 0; expression < weights.size(); ++expression) {
+        weights[expression] = shapes[names[expression]].floatValue;
+    }
+
+    publisher.setFace(toPose(face.transform).turnAround(), weights);
 }
 
 // The engine reads the image on the GPU, and ARKit gets it back once that is done.

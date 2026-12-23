@@ -9,7 +9,7 @@ This folder is the Augmented Reality plugin of Haylen, the runtime of `haylen.xr
 - The class `ArSession` holds the states, the spaces and the hit tests of a session once for both systems. An `ArTracker` follows the device and the room in the world of its system and knows nothing of the spaces, and an `ArPlatform` makes it and answers whether it may run through an `ArInquiry`, which the session polls in each frame.
 - Everything of a session runs on the frame thread, in the hook of the stage `haylen.stage.platform` before the one of `haylen.xr`, so the engine reads a frame that the tracker took in the same frame.
 - The plugin owns no permission. It depends on `camera`, which owns the permission `camera`, and asks for it through AVFoundation on iOS and through `Permissions.state` and `Permissions.request` of `com.haylen.plugins.permissions` on Android.
-- A feature that a system lacks is left out of the session, or refuses the session that requires it, with the sentence that says why. The plugin never imitates a feature, and the README lists what each system lacks.
+- A feature that a system lacks is left out of the session, or refuses the session that requires it, with the sentence that says why. The class `ArFeatures` decides between two features that a system does not run together, for the one that the app requires. The plugin never imitates a feature, and the README lists what each system lacks.
 - ARCore stays at its latest release: the version and the hashes of `engine/CMakeLists.txt`, the dependency of `android/build.gradle.kts` and its `verification-metadata.xml` change together.
 - Every change updates `README.md`, both systems and the sample in the same change.
 

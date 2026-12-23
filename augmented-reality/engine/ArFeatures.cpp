@@ -27,11 +27,21 @@ void ArFeatures::add(std::string_view name, bool required) {
 }
 
 void ArFeatures::refuse(std::string_view name, std::string_view reason) {
-    if (std::ranges::find(needed, name) != needed.end()) {
+    if (needs(name)) {
         throw ArFailure(HAYLEN_RESULT_UNSUPPORTED, std::string(reason));
     }
 
     std::erase(enabled, name);
+}
+
+void ArFeatures::separate(std::string_view first, std::string_view second, std::string_view reason) {
+    if (has(first) && has(second)) {
+        refuse(needs(second) && !needs(first) ? first : second, reason);
+    }
+}
+
+bool ArFeatures::needs(std::string_view name) const noexcept {
+    return std::ranges::find(needed, name) != needed.end();
 }
 
 bool ArFeatures::has(std::string_view name) const noexcept {

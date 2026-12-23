@@ -3,7 +3,7 @@
     "identifier": "com.haylen.app.room",
     "version": "1.0.0",
     "category": "utility",
-    "description": "Places blocks in the room of the person through a session of augmented reality of the Augmented Reality plugin.",
+    "description": "Places blocks in the room of the person and follows a body or a face through sessions of augmented reality of the Augmented Reality plugin.",
     "orientation": "any",
     "window": {
         "title": "Haylen Room",
@@ -34,7 +34,7 @@
         "camera": {
             "path": "../../camera",
             "parameters": {
-                "cameraUsage": "The app shows your room and places blocks in it."
+                "cameraUsage": "The app shows your room, places blocks in it and follows a person whom the camera sees."
             }
         },
         "augmented-reality": {

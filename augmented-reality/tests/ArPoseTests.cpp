@@ -60,6 +60,20 @@ TEST_F(ArPoseTest, UndoesItselfWithItsInverse) {
     expectNear(same.rotate({1.0F, 2.0F, 3.0F}), {1.0F, 2.0F, 3.0F});
 }
 
+// The skeleton of a system rests in a T that looks along the positive z axis, with bones whose axes point anywhere, and a person in that pose who looks along the negative one has no turn.
+TEST_F(ArPoseTest, CountsTheTurnOfAJointFromItsPoseInATee) {
+    const ArPose rest({0.2F, 0.4F, 0.0F}, turn({0.3F, -1.0F, 0.6F}, 2.1F).getOrientation());
+    const ArPose hips({1.0F, 0.9F, -2.0F}, turn({0.0F, 1.0F, 0.0F}, std::numbers::pi_v<float>).getOrientation());
+    const ArPose still = hips.compose(rest).turnFrom(rest).turnAround();
+    expectNear(still.getPosition(), {0.8F, 1.3F, -2.0F});
+    expectNear(still.rotate({1.0F, 2.0F, 3.0F}), {1.0F, 2.0F, 3.0F});
+
+    const ArPose raised = turn({0.0F, 0.0F, 1.0F}, 0.9F);
+    const ArPose lifted = raised.compose(hips.compose(rest)).turnFrom(rest).turnAround();
+    expectNear(lifted.rotate({1.0F, 0.0F, 0.0F}), raised.rotate({1.0F, 0.0F, 0.0F}));
+    expectNear(lifted.rotate({0.0F, 0.0F, 1.0F}), raised.rotate({0.0F, 0.0F, 1.0F}));
+}
+
 // A device that lies flat looks at the table, and its upper edge says which way it points.
 TEST_F(ArPoseTest, StandsUprightTheWayTheDeviceLooks) {
     const float quarter = std::numbers::pi_v<float> * 0.5F;

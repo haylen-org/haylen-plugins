@@ -54,6 +54,14 @@ ArPose ArPose::upright() const noexcept {
     return {position, {0.0F, std::sin(yaw * 0.5F), 0.0F, std::cos(yaw * 0.5F)}};
 }
 
+ArPose ArPose::turnFrom(const ArPose& rest) const noexcept {
+    return {position, multiply(orientation, conjugate(rest.orientation))};
+}
+
+ArPose ArPose::turnAround() const noexcept {
+    return {position, multiply(orientation, {0.0F, 1.0F, 0.0F, 0.0F})};
+}
+
 ArPose ArPose::compose(const ArPose& child) const noexcept {
     return {apply(child.position), multiply(orientation, child.orientation)};
 }

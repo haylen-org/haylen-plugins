@@ -51,6 +51,14 @@ void ArCoreTracker::configure(ArFeatures& asked) {
         asked.refuse(ArFeatures::kMeshes, "ARCore builds no meshes of the room.");
     }
 
+    if (asked.has(ArFeatures::kBody)) {
+        asked.refuse(ArFeatures::kBody, "ARCore follows no body of a person.");
+    }
+
+    if (asked.has(ArFeatures::kFace)) {
+        asked.refuse(ArFeatures::kFace, "ARCore reads no expressions of a face.");
+    }
+
     if (asked.has(ArFeatures::kDepth)) {
         std::int32_t supported = 0;
         ArSession_isDepthModeSupported(session.get(), AR_DEPTH_MODE_AUTOMATIC, &supported);

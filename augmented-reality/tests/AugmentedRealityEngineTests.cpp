@@ -433,6 +433,53 @@ TEST_F(AugmentedRealityEngineTest, PublishesPlanesAndLightInTheSpaceOfTheSession
     EXPECT_EQ(std::ranges::count(tracking.calls, "removePlane"), 0);
 }
 
+// The engine hears once that a person left, however often the tracker finds nobody.
+TEST_F(AugmentedRealityEngineTest, PublishesABodyAndAFaceUntilThePersonLeaves) {
+    std::vector<HaylenXrTrackingBodyJoint> joints;
+    Tracking::Face face;
+    std::vector<float> weights;
+    bool present = true;
+    // clang-format off
+    tracking.answers.setBody = [&joints](std::span<const HaylenXrTrackingBodyJoint> body) { joints.assign(body.begin(), body.end()); };
+    tracking.answers.setFace = [&](const Tracking::Face& value, std::span<const float> expressions) {
+        face = value;
+        weights.assign(expressions.begin(), expressions.end());
+    };
+    scene.publish = [&present](ArPublisher& publisher, bool) {
+        if (!present) {
+            publisher.removeBody();
+            publisher.removeFace();
+            return;
+        }
+
+        std::array<ArPublisher::Joint, ArPublisher::kJoints> body{};
+        body[5] = {.pose = ArPose({-3.0F, 0.0F, 0.0F}, {0.0F, 0.0F, 0.0F, 1.0F}), .tracked = true};
+        publisher.setBody(body);
+        std::array<float, ArPublisher::kExpressions> expressions{};
+        expressions[17] = 0.75F;
+        publisher.setFace(body[5].pose, expressions);
+    };
+    // clang-format on
+
+    const float half = std::numbers::pi_v<float> * 0.25F;
+    scene.sight.viewer = ArPose({-1.0F, 0.0F, 0.0F}, {0.0F, std::sin(half), 0.0F, std::cos(half)});
+    run();
+    ASSERT_EQ(joints.size(), 22U);
+    EXPECT_NEAR(joints[5].location.pose.position.z, -2.0F, kNear);
+    EXPECT_FLOAT_EQ(joints[5].confidence, 1.0F);
+    EXPECT_FALSE(joints[0].location.tracked);
+    EXPECT_FLOAT_EQ(joints[0].confidence, 0.0F);
+    EXPECT_NEAR(face.location.pose.position.z, -2.0F, kNear);
+    EXPECT_FLOAT_EQ(face.upperConfidence, 1.0F);
+    ASSERT_EQ(weights.size(), 52U);
+    EXPECT_FLOAT_EQ(weights[17], 0.75F);
+
+    present = false;
+    step(2);
+    EXPECT_EQ(std::ranges::count(tracking.calls, "removeBody"), 1);
+    EXPECT_EQ(std::ranges::count(tracking.calls, "removeFace"), 1);
+}
+
 TEST_F(AugmentedRealityEngineTest, HandsOutTheObjectsOfTheSystemByName) {
     run();
     EXPECT_EQ(session.getNative("session"), 77U);

@@ -22,6 +22,12 @@ class ArPose final {
     // The pose at the same place that looks the same way along the ground and stands upright, as the spaces of a session do.
     [[nodiscard]] ArPose upright() const noexcept;
 
+    // The pose at the same place whose turn counts from the one of `rest`, so a pose that is turned as `rest` has no turn.
+    [[nodiscard]] ArPose turnFrom(const ArPose& rest) const noexcept;
+
+    // The pose at the same place that looks the other way, half a turn around its own up axis.
+    [[nodiscard]] ArPose turnAround() const noexcept;
+
     [[nodiscard]] HaylenVec3 getPosition() const noexcept {
         return position;
     }

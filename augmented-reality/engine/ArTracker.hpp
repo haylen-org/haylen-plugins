@@ -42,7 +42,7 @@ class ArTracker {
     // The height of the floor, the lowest level surface that the system found, or nothing before it found one.
     [[nodiscard]] virtual std::optional<float> getFloor() const = 0;
 
-    // Publishes the frame of `read`: the image of the camera, the light and the depth where they changed, the planes and the meshes that changed, or every one with `everything`, and every anchor.
+    // Publishes the frame of `read`: the image of the camera, the light and the depth where they changed, the planes, the meshes, the body and the face that changed, or every one with `everything`, and every anchor.
     virtual void publish(ArPublisher& publisher, bool everything) = 0;
 
     // Adds where a ray along a direction of length 1 meets the world, by the kinds of `HaylenXrSessionHitKind`, one bit each.

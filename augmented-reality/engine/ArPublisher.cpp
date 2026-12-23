@@ -66,9 +66,7 @@ void ArPublisher::setAnchor(std::uint64_t id, const ArPose& pose, bool tracked) 
     HaylenXrTrackingAnchor anchor{};
     anchor.header.type = HAYLEN_XR_TRACKING_ANCHOR_TYPE;
     anchor.id = id;
-    anchor.location.header.type = HAYLEN_XR_SESSION_LOCATION_TYPE;
-    anchor.location.tracked = tracked;
-    anchor.location.pose = toSession.compose(pose).toPose();
+    anchor.location = locate(pose, tracked);
     anchor.persistentId = Contract::text({});
     anchor.label = Contract::text({});
     ask({HAYLEN_RESULT_OK}, [&](HaylenError* error) { return getTable().setAnchor(tracking.self, &anchor, error); });
@@ -140,6 +138,49 @@ void ArPublisher::removeDepth() {
     if (std::exchange(deep, false)) {
         ask({HAYLEN_RESULT_OK}, [&](HaylenError* error) { return getTable().removeDepth(tracking.self, 0, error); });
     }
+}
+
+// Neither system tells how sure it is of a joint, so each one that it follows has the confidence 1.
+void ArPublisher::setBody(const std::array<Joint, kJoints>& joints) {
+    std::array<HaylenXrTrackingBodyJoint, kJoints> body{};
+    for (std::size_t index = 0; index < kJoints; ++index) {
+        body[index].header.type = HAYLEN_XR_TRACKING_BODY_JOINT_TYPE;
+        body[index].location = locate(joints[index].pose, joints[index].tracked);
+        body[index].confidence = joints[index].tracked ? 1.0F : 0.0F;
+    }
+
+    ask({HAYLEN_RESULT_OK}, [&](HaylenError* error) { return getTable().setBody(tracking.self, body.data(), body.size(), error); });
+    embodied = true;
+}
+
+void ArPublisher::removeBody() {
+    if (std::exchange(embodied, false)) {
+        getTable().removeBody(tracking.self);
+    }
+}
+
+void ArPublisher::setFace(const ArPose& head, const std::array<float, kExpressions>& weights) {
+    HaylenXrTrackingFace face{};
+    face.header.type = HAYLEN_XR_TRACKING_FACE_TYPE;
+    face.location = locate(head, true);
+    face.upperConfidence = 1.0F;
+    face.lowerConfidence = 1.0F;
+    ask({HAYLEN_RESULT_OK}, [&](HaylenError* error) { return getTable().setFace(tracking.self, &face, weights.data(), weights.size(), error); });
+    faced = true;
+}
+
+void ArPublisher::removeFace() {
+    if (std::exchange(faced, false)) {
+        getTable().removeFace(tracking.self);
+    }
+}
+
+HaylenXrSessionLocation ArPublisher::locate(const ArPose& pose, bool tracked) const noexcept {
+    HaylenXrSessionLocation location{};
+    location.header.type = HAYLEN_XR_SESSION_LOCATION_TYPE;
+    location.tracked = tracked;
+    location.pose = toSession.compose(pose).toPose();
+    return location;
 }
 
 } // namespace augmented_reality

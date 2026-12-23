@@ -4,7 +4,7 @@ The Augmented Reality plugin for [Haylen](https://github.com/haylen-org/haylen) 
 
 | Platform | Native part | Runtime |
 | --- | --- | --- |
-| iPhone and iPad | The engine part of `engine/`, C++ and Objective-C++ | `arKit`, over the world tracking of ARKit. |
+| iPhone and iPad | The engine part of `engine/`, C++ and Objective-C++ | `arKit`, over the world, the body and the face tracking of ARKit. |
 | Android | The engine part of `engine/`, C++, and the library module in `android/`, Kotlin | `arCore`, over ARCore, on the devices that Google certified for it. |
 
 ## Installation
@@ -115,8 +115,45 @@ An app names the features that it needs in `required` and the ones that it uses 
 | `meshDetection` | `session.sceneMeshes`. | Devices with a LiDAR scanner. | Never, since ARCore builds no meshes of the room. |
 | `lightEstimation` | `session.light`. | The illuminance and the color of the light from every side. ARKit estimates no harmonics and no strongest light. | The harmonics and the strongest light with its direction. |
 | `depthSensing` | `session.depths` and `session:depthAt`. | Devices with a LiDAR scanner. | The devices that ARCore measures depth on, most from the motion of the camera. |
+| `bodyTracking` | `session.body`. | Devices with an A12 processor or a later one. | Never, since ARCore follows no body. |
+| `faceTracking` | `session.face`. | Devices with the Apple Neural Engine. | Never, since ARCore gives the pose and the mesh of a face and no expressions. |
 
 The runtime shows the images of the camera and finds planes for the floor and the hit tests in every session, whatever its features, and the feature `planeDetection` alone puts the planes into `session.planes`.
+
+### The body and the face of a person
+
+On iOS and iPadOS, a session with the feature `bodyTracking` follows the body of one person before the back camera and one with `faceTracking` follows a face. The app reads them in `session.body` and `session.face`, or moves an avatar with the skeleton modifiers `trackedBody` and `trackedFace`, as the [guide of the input of XR](https://github.com/haylen-org/haylen/blob/main/docs/xr/input.md#the-body-and-the-face) explains.
+
+```lua
+local async = require('async')
+local events = require('haylen.events')
+local xr = require('haylen.xr')
+
+events.on('xrFaceChanged', function(event)
+    print(event.tracked and 'The camera sees a face.' or 'The face left.')
+end)
+
+async.spawn(function()
+    local session, message = xr.requestSessionAsync({mode = 'immersiveAr', required = {'faceTracking'}, optional = {'lightEstimation'}}):await()
+    if not session then
+        print(message)
+    end
+end)
+```
+
+ARKit runs one kind of session at a time, so the features that the app asks for decide what the camera shows and what else the session has:
+
+| The app asks for | The camera | What the session lacks |
+| --- | --- | --- |
+| `bodyTracking` | The back camera, with planes, hit tests and anchors. | `faceTracking` and `meshDetection`, and `depthSensing` on a device that does not measure it along with a body. |
+| `faceTracking` without `hitTest`, `planeDetection`, `meshDetection` and `depthSensing` | The front camera, which shows the person as other people see them and not as a mirror. | The features of the room that the app left out. |
+| `faceTracking` with one of these four features | The back camera, while the front camera reads the face of the person who holds the device. | Nothing. A device that runs only one of its cameras at a time refuses the feature. |
+
+Of two features that ARKit does not run together, the session keeps the one that the app names in `required`. It keeps `bodyTracking` where both are in `optional`, and it refuses an app that requires both.
+
+- **Body.** ARKit follows one person and gives every joint the same trust, so `confidence` is `1`. The joints `spine`, `chest` and `upperChest` are the first, the fourth and the seventh joint of the spine of ARKit.
+- **Face.** ARKit gives the 52 expressions with the head, and both confidences are `1`. A session with the front camera finds no floor, so the space `localFloor` stays 1.4 meters under the device.
+- **The App Store.** Apple requires a privacy policy that tells people how an app uses the data of their face. The engine part of the plugin names the face tracking of ARKit in every app, so the review may ask about it in an app that does not use it.
 
 ### Hit tests
 
@@ -194,7 +231,7 @@ On Mac Catalyst, tvOS, visionOS, macOS, the web, Windows and Linux the plugin ad
 
 ## Sample
 
-The app in `sample/` references the plugin with `"path": ".."`. It says whether the device runs augmented reality, opens the room, places blocks where a ring lies on a surface and lists what the session knows of the room:
+The app in `sample/` references the plugin with `"path": ".."`. It says whether the device runs augmented reality, opens the room, places blocks where a ring lies on a surface and lists what the session knows of the room. On iOS and iPadOS it also puts a hat on a person, with a block on each joint of a body or the strongest expressions of a face:
 
 ```sh
 haylen app run sample --target ios --device <identifier>
@@ -203,7 +240,7 @@ haylen app run sample --target android --device <identifier>
 
 ## Tests
 
-The tests in `tests/` run the engine part against a tracker of their own and the fakes of the test kit of the engine, with no device: the spaces, the hit tests, the light, the images of the camera and every way a session ends. The command builds and runs them:
+The tests in `tests/` run the engine part against a tracker of their own and the fakes of the test kit of the engine, with no device: the spaces, the hit tests, the light, the images of the camera, the body and the face of a person and every way a session ends. The command builds and runs them:
 
 ```sh
 haylen plugin test augmented-reality

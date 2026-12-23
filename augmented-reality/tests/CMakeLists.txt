@@ -5,7 +5,7 @@ project(augmented-reality-tests LANGUAGES CXX)
 find_package(haylen CONFIG REQUIRED)
 include("${CMAKE_CURRENT_SOURCE_DIR}/../engine/shared.cmake")
 
-add_executable(haylen-plugin-augmented-reality-tests ${AUGMENTED_REALITY_SHARED} ArLightTests.cpp ArPoseTests.cpp ArYuvImageTests.cpp AugmentedRealityEngineTests.cpp FakeArPlatform.cpp)
+add_executable(haylen-plugin-augmented-reality-tests ${AUGMENTED_REALITY_SHARED} ArFeaturesTests.cpp ArLightTests.cpp ArPoseTests.cpp ArYuvImageTests.cpp AugmentedRealityEngineTests.cpp FakeArPlatform.cpp)
 target_link_libraries(haylen-plugin-augmented-reality-tests PRIVATE haylen::native haylen::test)
 target_compile_features(haylen-plugin-augmented-reality-tests PRIVATE cxx_std_20)
 set_target_properties(haylen-plugin-augmented-reality-tests PROPERTIES CXX_EXTENSIONS OFF)

@@ -1,10 +1,11 @@
--- The page of the app before a session: whether the device runs augmented reality, the state of the camera and the button that opens the room, which shows in this scene until its session ends.
+-- The page of the app before a session: whether the device runs augmented reality, the state of the camera and the buttons that open the room, the body or the face of a person, whose session shows in this scene until it ends.
 local ar = require('augmented-reality')
 local haylen = require('haylen')
 local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 local xr = require('haylen.xr')
 
+local Person = require('person')
 local Room = require('room')
 
 local Home = haylen.class('Home')
@@ -25,7 +26,9 @@ function Home:enter()
         ui.label{text = 'Augmented reality on "' .. haylen.platform .. '"', font = 'title', wrap = true},
         ui.label{id = 'support', text = 'The app asks the device.', wrap = true},
         ui.label{id = 'camera', text = '', color = 'textMuted', wrap = true},
-        ui.button{id = 'open', text = 'Open the room', variant = 'primary', enabled = false, onClick = function() self:open() end},
+        ui.button{id = 'room', text = 'Open the room', variant = 'primary', enabled = false, onClick = function() self:open(Room, Room.required) end},
+        ui.button{id = 'body', text = 'Follow a body', enabled = false, onClick = function() self:open(Person, {'bodyTracking'}) end},
+        ui.button{id = 'face', text = 'Follow your face', enabled = false, onClick = function() self:open(Person, {'faceTracking'}) end},
         ui.label{id = 'failure', text = '', color = 'textMuted', wrap = true},
     }})
     self:check()
@@ -37,9 +40,9 @@ function Home:check()
         local support = xr.sessionSupportAsync('immersiveAr', {owner = self}):await()
         local opens = support.state == 'granted' or support.state == 'prompt'
         self:say('support', Home.answers[support.state] .. (support.message ~= '' and ' ' .. support.message or ''))
-        self.gui:set('open', {enabled = opens})
+        self:enable(opens)
         if opens then
-            self.gui:command('open', 'focus')
+            self.gui:command('room', 'focus')
         end
 
         local state, message = ar.permission():await()
@@ -47,11 +50,18 @@ function Home:check()
     end)
 end
 
-function Home:open()
-    self.gui:set('open', {enabled = false})
+function Home:enable(opens)
+    for _, button in ipairs({'room', 'body', 'face'}) do
+        self.gui:set(button, {enabled = opens})
+    end
+end
+
+-- Opens a session with the features that the class `viewClass` uses and shows it, or says why the device refuses it.
+function Home:open(viewClass, required)
+    self:enable(false)
     self:say('failure', '')
     scene.spawn(self, function()
-        local session, message = xr.requestSessionAsync({mode = 'immersiveAr', space = 'localFloor', required = {'hitTest'}, optional = Room.features, owner = self}):await()
+        local session, message = xr.requestSessionAsync({mode = 'immersiveAr', space = 'localFloor', required = required, optional = viewClass.optional, owner = self}):await()
         if not session then
             self:say('failure', message)
             self:check()
@@ -59,29 +69,29 @@ function Home:open()
         end
 
         self.gui.visible = false
-        self.room = Room(session, self)
+        self.view = viewClass(session, self)
     end)
 end
 
 function Home:update()
-    if not self.room then
+    if not self.view then
         return
     end
 
-    if self.room:isOver() then
-        self.room:close()
-        self.room = nil
+    if self.view:isOver() then
+        self.view:close()
+        self.view = nil
         self.gui.visible = true
         self:check()
         return
     end
 
-    self.room:update()
+    self.view:update()
 end
 
 function Home:render()
-    if self.room then
-        self.room:render()
+    if self.view then
+        self.view:render()
     end
 end
 
