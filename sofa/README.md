@@ -95,9 +95,13 @@ print(head.value.sampleRate, head.value.length, head.value.directionCount)
 A file that the plugin cannot read fails its load, and `assets.load` raises, or the promise of `assets.loadAsync` rejects, with one of these sentences:
 
 - A damaged file or another format: `The file "<path>" is no SOFA file or is damaged. Save it again as a SOFA file of the convention "SimpleFreeFieldHRIR".`
-- A file of more than two receivers: `The file "<path>" holds <count> receivers, and a set of the responses of a head holds two, the left ear and then the right one.`
-- A rate that the responses cannot reach: `The responses of the file "<path>" cannot be resampled to the <rate> hertz of the audio. Save the file at that rate.`
+- A SOFA file of another convention, or one whose ears, listener or emitter do not lie as the convention says: `The file "<path>" holds no set of head responses that the plugin reads. Save it as a SOFA file of the convention "SimpleFreeFieldHRIR", with the impulse responses of the two ears for each direction.`
+- A file with another count of receivers than two: `The file "<path>" holds <count> receivers, and a set of the responses of a head holds two, the left ear and then the right one.`
+- A rate outside 8000 to 384000 hertz, which the plugin does not resample: `The responses of the file "<path>" cannot be resampled to the <rate> hertz of the audio. Save the file at that rate.`
+- A delay out of range: `A delay of the responses of the file "<path>" is no number of samples between 0 and 65535. Save the file with the delays inside its responses.`
+- A set too large for the memory of a device: `The file "<path>" holds <count> directions with <length> samples for each ear at the rate of the audio, more than a set of head responses can hold. Save it with fewer directions or shorter responses.`
 - A file too large: `The file "<path>" holds <size> bytes, more than the 67108864 bytes of the largest set of head responses that the plugin reads.`
+- A file that changed while it was read: `The file "<path>" ended before its size while it was read. Check that nothing changes it while the app runs.`
 
 ## What each platform answers
 
@@ -118,6 +122,20 @@ The file `sphere.sofa` is a head of 36 directions that `sample/tools/make-head.p
 
 ```sh
 uv run --no-project --with netCDF4 --with numpy python tools/make-head.py
+```
+
+## Tests
+
+The CMake project of `tests/` holds the tests of the engine part, which run it through its entry `haylen_plugin_sofa` with the fakes of the services of the plugin contract from the test kit `haylen::test` of the SDK. They load the files of `tests/data/`, a head of four directions, the same file cut in the middle, a file of another convention and one of three receivers, and check the responses that reach the mixer and the sentence of each file that fails. The command `plugin test` builds them against the desktop SDK of this machine and runs them:
+
+```sh
+haylen plugin test path/to/sofa
+```
+
+The files come from `tests/tools/make-files.py`, which runs from the folder `tests`:
+
+```sh
+uv run --no-project --with netCDF4 --with numpy python tools/make-files.py
 ```
 
 ## Native API

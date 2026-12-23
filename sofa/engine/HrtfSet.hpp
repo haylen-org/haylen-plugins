@@ -35,6 +35,13 @@ class HrtfSet final {
     static constexpr std::uint32_t kVersion = 1;
     static constexpr std::uint32_t kEars = 2;
 
+    // The sample rates of the responses that the plugin resamples, in hertz.
+    static constexpr float kMinRate = 8000.0F;
+    static constexpr float kMaxRate = 384000.0F;
+
+    // The samples of the responses of both ears that a set holds at most, twice the largest set of the engine, so a small file that claims a huge set never takes the memory of the device.
+    static constexpr std::uint64_t kMaxSamples = 128ULL * 1024ULL * 1024ULL;
+
     // Frees a set of libmysofa once the reading ends.
     struct Loaded {
         MYSOFA_HRTF* hrtf = nullptr;
@@ -45,7 +52,11 @@ class HrtfSet final {
         ~Loaded();
     };
 
-    [[nodiscard]] static std::string_view describe(int error) noexcept;
+    [[noreturn]] static void throwDamaged(std::string_view path);
+    static void checkConvention(MYSOFA_HRTF& hrtf, std::string_view path);
+    static void checkArrays(const MYSOFA_HRTF& hrtf, std::string_view path);
+    static void resample(MYSOFA_HRTF& hrtf, std::uint32_t rate, std::string_view path);
+    static void checkSize(std::uint64_t directions, std::uint64_t samples, std::string_view path);
     [[nodiscard]] static float toAzimuth(float degrees) noexcept;
     [[nodiscard]] static std::uint32_t getDelay(const MYSOFA_HRTF& hrtf, std::uint32_t measurement, std::uint32_t ear, std::string_view path);
     void write(const MYSOFA_HRTF& hrtf, std::string_view path);

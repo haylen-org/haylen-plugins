@@ -9,7 +9,6 @@
 #include "haylen/contract/c/HaylenAudio.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-// The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_sofa(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
     static_cast<void>(kernel);
     return sofa::SofaEngine::define(definition);
