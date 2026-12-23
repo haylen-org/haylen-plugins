@@ -21,6 +21,9 @@
         "logo": "logo.png",
         "background": "#FF101418"
     },
+    "platforms": {
+        "android": {"minimumSystemVersion": "29"}
+    },
     "plugins": {
         "car-display": {
             "path": "..",

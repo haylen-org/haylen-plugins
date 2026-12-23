@@ -54,6 +54,7 @@
             }
         },
         {"type": "apple.entitlements", "platforms": ["ios"], "values": {"${carPlayEntitlement}": true}},
+        {"type": "minimumSystemVersion", "platforms": ["android"], "version": "29"},
         {"type": "android.automotiveUses", "platforms": ["android"], "uses": ["template"], "when": {"parameter": "androidCategory"}},
         {
             "type": "android.manifest",
