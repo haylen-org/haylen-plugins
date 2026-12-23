@@ -229,7 +229,7 @@ void ArCoreTracker::publishCamera(ArPublisher& publisher) {
     copyCamera(publisher);
 }
 
-// Hands the buffer of the camera to the engine, and answers whether its graphics API takes the buffer. Vulkan imports the layout of video that Android names, while a camera may give a layout of its own, and OpenGL ES takes none.
+// Hands the buffer of the camera to the engine, and answers whether its graphics API imports the video of Android. ARCore gives every image in a buffer that the GPU samples, in the layout that the camera picks and with no name for its colors, so the driver tells how they convert.
 bool ArCoreTracker::shareCamera(ArPublisher& publisher) const {
     void* handle = nullptr;
     const ArStatus status = ArFrame_getHardwareBuffer(session.get(), frame.get(), &handle);
@@ -241,10 +241,6 @@ bool ArCoreTracker::shareCamera(ArPublisher& publisher) const {
     auto* buffer = static_cast<AHardwareBuffer*>(handle);
     AHardwareBuffer_Desc description{};
     AHardwareBuffer_describe(buffer, &description);
-    if (description.format != AHARDWAREBUFFER_FORMAT_Y8Cb8Cr8_420 || description.layers != 1 || (description.usage & AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE) == 0) {
-        return false;
-    }
-
     HaylenGpuPlatformFrame shared{};
     shared.header.type = HAYLEN_GPU_PLATFORM_FRAME_TYPE;
     shared.kind = HAYLEN_GPU_FRAME_KIND_HARDWARE_BUFFER;
@@ -252,8 +248,8 @@ bool ArCoreTracker::shareCamera(ArPublisher& publisher) const {
     shared.width = description.width;
     shared.height = description.height;
     shared.format = HAYLEN_GPU_FRAME_FORMAT_NV12;
-    shared.matrix = HAYLEN_GPU_COLOR_MATRIX_BT601;
-    shared.range = HAYLEN_GPU_COLOR_RANGE_FULL;
+    shared.matrix = HAYLEN_GPU_COLOR_MATRIX_UNKNOWN;
+    shared.range = HAYLEN_GPU_COLOR_RANGE_UNKNOWN;
     shared.chromaHandle = -1;
     shared.fence = -1;
     AHardwareBuffer_acquire(buffer);

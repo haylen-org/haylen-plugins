@@ -16,7 +16,7 @@
 
 namespace augmented_reality {
 
-// Follows the device and the room with ARCore through its C interface on the frame thread. The image of the camera comes in a buffer of the GPU, which the engine draws without a copy where its graphics API takes the layout that the camera gives it, and is converted from the memory of the process elsewhere.
+// Follows the device and the room with ARCore through its C interface on the frame thread. The image of the camera comes in a buffer of the GPU, which the engine draws without a copy where the driver of its graphics API samples the video of a camera, and is converted from the memory of the process elsewhere.
 class ArCoreTracker final : public ArTracker {
   public:
     ArCoreTracker(std::shared_ptr<ArCoreJava> module, ArFeatures& asked);

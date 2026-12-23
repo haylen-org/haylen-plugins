@@ -20,3 +20,4 @@ This folder is the Augmented Reality plugin of Haylen, the runtime of `haylen.xr
 - Android module: a type check of the Kotlin against the plugin API of the engine, `../system-permissions/android/` and the classes of ARCore, and a build of the sample for Android.
 - Lua: `luac -p source/init.lua sample/source/*.lua`.
 - The sample on a physical iPhone or iPad and on a physical Android phone, with `--target ios` and `--target android` and `--device`, since no simulator runs ARKit and the emulator shows a virtual room alone.
+- The UI tests of `sample/ui-tests`: `haylen app test sample` with `--target ios` or `android` and `--device`, which open and close the room.

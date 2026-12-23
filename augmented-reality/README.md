@@ -120,6 +120,8 @@ An app names the features that it needs in `required` and the ones that it uses 
 
 The runtime shows the images of the camera and finds planes for the floor and the hit tests in every session, whatever its features, and the feature `planeDetection` alone puts the planes into `session.planes`.
 
+The images stay on the GPU, so the camera costs no copy of its pixels on the processor. On Android this needs a driver that samples the video of a camera, through Vulkan with its conversions of YCbCr or through OpenGL ES with its external textures. On a device whose driver lacks them, the plugin converts the image that ARCore gives the processor in each frame.
+
 ### The body and the face of a person
 
 On iOS and iPadOS, a session with the feature `bodyTracking` follows the body of one person before the back camera and one with `faceTracking` follows a face. The app reads them in `session.body` and `session.face`, or moves an avatar with the skeleton modifiers `trackedBody` and `trackedFace`, as the [guide of the input of XR](https://github.com/haylen-org/haylen/blob/main/docs/xr/input.md#the-body-and-the-face) explains.
@@ -244,4 +246,11 @@ The tests in `tests/` run the engine part against a tracker of their own and the
 
 ```sh
 haylen plugin test augmented-reality
+```
+
+The UI tests in `sample/ui-tests` open the room, check that its session gives the hit tests, keep a picture of it and end the session. They run on a physical device, since the simulator and the emulator give the app no augmented reality to check:
+
+```sh
+haylen app test sample --target ios --device <name or UDID>
+haylen app test sample --target android --device <identifier>
 ```
