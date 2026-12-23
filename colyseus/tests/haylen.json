@@ -3,6 +3,14 @@
     "identifier": "com.haylen.app.colyseustests",
     "version": "1.0.0",
     "description": "The tests of the Colyseus plugin, which check its messages with the bytes that the MessagePack of the server writes and play rooms of the real Colyseus server of the folder server, over WebSockets and over WebTransport.",
+    "platforms": {
+        "ios": {"infoPlist": {"NSAppTransportSecurity": {"NSAllowsLocalNetworking": true}}},
+        "catalyst": {"infoPlist": {"NSAppTransportSecurity": {"NSAllowsLocalNetworking": true}}},
+        "tvos": {"infoPlist": {"NSAppTransportSecurity": {"NSAllowsLocalNetworking": true}}},
+        "visionos": {"infoPlist": {"NSAppTransportSecurity": {"NSAllowsLocalNetworking": true}}},
+        "macos": {"infoPlist": {"NSAppTransportSecurity": {"NSAllowsLocalNetworking": true}}},
+        "android": {"manifest": {"applicationAttributes": {"usesCleartextTraffic": "true"}}}
+    },
     "plugins": {
         "colyseus": {
             "path": ".."

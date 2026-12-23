@@ -864,7 +864,7 @@ haylen --json app build tests --target player > build/colyseus-tests.json
 "$sdk/bin/haylen-headless" "$package" -- --only codec,ws,h3
 ```
 
-The variable `sdk` names the folder of the desktop SDK, and `package` the staged package that the result of the build names. The argument `--only` picks the parts, and `codec` alone needs no server. The argument `--server` names the address of a server on another machine, which `haylen app run tests --target <target>` uses for a device.
+The variable `sdk` names the folder of the desktop SDK, and `package` the staged package that the result of the build names. The argument `--only` picks the parts, and `codec` alone needs no server. The argument `--server` names the address of a server on another machine, which `haylen app run tests --target <target>` uses for a device. The app asks for no permission of the local network, which Android 17 and later require for every address but the loopback one, so there the command `adb reverse tcp:2567 tcp:2567` brings the server to the default address of the app, for `--only codec,ws`.
 
 ## Sample
 
