@@ -206,7 +206,7 @@ A wrong template raises a sentence at the call, such as `The field "text" of the
 | `cancelled` | The cancellation of the call came first. |
 | `unsupported` | The platform has no car display, or the app names no category for it, the platform has no Dashboard, or the system of the phone is older than a field of the voice control template needs. |
 | `invalidParams` | The native part refused a value of the call. |
-| `failed` | CarPlay did not take the change, with its reason. |
+| `failed` | CarPlay did not take the change, with its reason. The templates of the plugin then stay the ones that the car shows, unless another call changed them meanwhile. |
 | `depth` | The car shows the most templates that the category allows. |
 | `unknownTemplate` | `updateAsync` names a template that the car does not show. |
 | `nothingToShow` | `popAsync`, `popToRootAsync`, `pushAsync` or `dismissAsync` has nothing to act on. |

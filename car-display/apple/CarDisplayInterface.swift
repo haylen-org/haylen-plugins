@@ -98,6 +98,26 @@ final class CarDisplayInterface: NSObject, CPInterfaceControllerDelegate, CPSess
         }
     }
 
+    // Takes back what a refused change removed from the top of the stack, unless the stack changed since or the car took those templates away meanwhile, as the button of the car does.
+    private func restore(_ descriptions: [CarDisplayTemplate], _ templates: [CPTemplate], over kept: [CPTemplate]) {
+        guard let controller, built.elementsEqual(kept, by: ===), controller.templates.last === templates.last else {
+            return
+        }
+
+        stack += descriptions
+        built += templates
+    }
+
+    // Takes back the template that a refused change took from over the others, unless another one took its place or the car shows it no more.
+    private func restorePresented(_ description: CarDisplayTemplate?, _ template: CPTemplate?) {
+        guard let controller, let template, builtPresented == nil, controller.presentedTemplate === template else {
+            return
+        }
+
+        presented = description
+        builtPresented = template
+    }
+
     // Logs the failure of a change that no call of the app asked for.
     private static func log(_ failure: CarDisplayFailure?) {
         if let failure {
@@ -106,6 +126,8 @@ final class CarDisplayInterface: NSObject, CPInterfaceControllerDelegate, CPSess
     }
 
     func setRoot(_ template: CarDisplayTemplate, completion: @escaping Completion) {
+        let (oldStack, oldBuilt) = (stack, built)
+        let (oldPresented, oldBuiltPresented) = (presented, builtPresented)
         stack = [template]
         presented = nil
         guard let controller else {
@@ -116,7 +138,13 @@ final class CarDisplayInterface: NSObject, CPInterfaceControllerDelegate, CPSess
         let root = build(template)
         built = [root]
         builtPresented = nil
-        controller.setRootTemplate(root, animated: true, completion: answer(completion))
+        controller.setRootTemplate(root, animated: true, completion: answer(completion) { [self] in
+            if built.elementsEqual([root], by: ===), controller.templates.last === oldBuilt.last {
+                stack = oldStack
+                built = oldBuilt
+            }
+            restorePresented(oldPresented, oldBuiltPresented)
+        })
     }
 
     func push(_ template: CarDisplayTemplate, depth: Int, completion: @escaping Completion) throws(CarDisplayFailure) {
@@ -148,14 +176,17 @@ final class CarDisplayInterface: NSObject, CPInterfaceControllerDelegate, CPSess
             throw CarDisplayFailure.nothingToShow("The car shows the root template alone, which stays.")
         }
 
-        stack.removeLast()
+        let description = stack.removeLast()
         guard let controller else {
             completion(nil)
             return
         }
 
-        built.removeLast()
-        controller.popTemplate(animated: true, completion: answer(completion))
+        let popped = built.removeLast()
+        let kept = built
+        controller.popTemplate(animated: true, completion: answer(completion) { [self] in
+            restore([description], [popped], over: kept)
+        })
     }
 
     func popToRoot(completion: @escaping Completion) throws(CarDisplayFailure) {
@@ -163,19 +194,24 @@ final class CarDisplayInterface: NSObject, CPInterfaceControllerDelegate, CPSess
             throw CarDisplayFailure.nothingToShow("The car shows no root template yet. Show one with \"setRootAsync\" first.")
         }
 
+        let descriptions = Array(stack.dropFirst())
         stack.removeSubrange(1...)
         guard let controller else {
             completion(nil)
             return
         }
 
+        let popped = Array(built.dropFirst())
         built.removeSubrange(1...)
-        controller.popToRootTemplate(animated: true, completion: answer(completion))
+        let kept = built
+        controller.popToRootTemplate(animated: true, completion: answer(completion) { [self] in
+            restore(descriptions, popped, over: kept)
+        })
     }
 
     // Shows a template over every other, in place of the one that shows there, which CarPlay takes away first, since it shows one at a time.
     func show(_ template: CarDisplayTemplate, completion: @escaping Completion = CarDisplayInterface.log) {
-        let replaced = builtPresented != nil
+        let (oldPresented, oldBuiltPresented) = (presented, builtPresented)
         presented = template
         guard let controller else {
             completion(nil)
@@ -188,13 +224,16 @@ final class CarDisplayInterface: NSObject, CPInterfaceControllerDelegate, CPSess
             if builtPresented === shown {
                 builtPresented = nil
                 presented = nil
+                restorePresented(oldPresented, oldBuiltPresented)
             }
         }
         let shownAnswer: @MainActor (Bool, (any Error)?) -> Void = { [self] succeeded, error in
-            activateVoiceState(of: shown)
+            if succeeded {
+                activateVoiceState(of: shown)
+            }
             answered(succeeded, error)
         }
-        guard replaced else {
+        guard oldBuiltPresented != nil else {
             controller.presentTemplate(shown, animated: true, completion: shownAnswer)
             return
         }
@@ -225,6 +264,7 @@ final class CarDisplayInterface: NSObject, CPInterfaceControllerDelegate, CPSess
     }
 
     func takePresentedAway(completion: @escaping Completion = CarDisplayInterface.log) {
+        let (oldPresented, oldBuiltPresented) = (presented, builtPresented)
         presented = nil
         builtPresented = nil
         guard let controller else {
@@ -232,7 +272,9 @@ final class CarDisplayInterface: NSObject, CPInterfaceControllerDelegate, CPSess
             return
         }
 
-        controller.dismissTemplate(animated: true, completion: answer(completion))
+        controller.dismissTemplate(animated: true, completion: answer(completion) { [self] in
+            restorePresented(oldPresented, oldBuiltPresented)
+        })
     }
 
     // Changes the template of the same id in place, in the stack, inside its tabs or over the others.
@@ -281,7 +323,9 @@ final class CarDisplayInterface: NSObject, CPInterfaceControllerDelegate, CPSess
             builtPresented = shown
             let answered = answer(Self.log)
             controller.presentTemplate(shown, animated: false) { [self] succeeded, error in
-                activateVoiceState(of: shown)
+                if succeeded {
+                    activateVoiceState(of: shown)
+                }
                 answered(succeeded, error)
             }
         }
