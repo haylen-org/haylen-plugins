@@ -253,11 +253,12 @@ haylen app run sample --target android
 haylen app run sample --target web
 ```
 
-The UI tests in `sample/ui-tests` simulate a place, through the location of the test on Apple platforms and through test providers on Android, answer the prompt of the location, read one fix of that place, ask for the location in the background, which iOS asks for in a second prompt, Android 10 in a dialog and later versions of Android on a page of their settings, and watch the location in the background. They run on the simulators, the emulator and devices:
+The UI tests in `sample/ui-tests` simulate a place, through the location of the test on Apple platforms and through test providers on Android, answer the prompt of the location, read one fix of that place, ask for the location in the background, which iOS asks for in a second prompt, Android 10 in a dialog and later versions of Android on a page of their settings, and watch the location in the background. On the web they simulate the place through the debugging protocol of the browser, read one fix, follow the updates and refuse the location. They run on the simulators, the emulator, devices and in a headless browser:
 
 ```sh
 haylen app test sample --target ios-simulator
 haylen app test sample --target android
+haylen app test sample --target web
 haylen app test sample --target ios --device <name or UDID>
 ```
 

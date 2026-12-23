@@ -13,5 +13,6 @@ The External Links plugin opens a url with the app that the system picks for it,
 ## Verify
 
 - Run the sample on this machine with `haylen app run sample`, and on the iOS simulator, the Android emulator and the web with `--target`.
+- Run the UI tests of `sample/ui-tests` with `haylen app test sample` and `--target ios-simulator`, `android` or `web`.
 - Check the Lua with `luac -p source/init.lua`, the web module with `node --check web/external-links.js` and the Swift with `swiftc -typecheck` against the plugin API of the engine.
 - Build the sample for Windows and Linux with `haylen app build sample --target windows` or `linux`, where the engine part opens urls through the shell and `xdg-open`. The engine part reads and writes its JSON with nlohmann/json, which the target `haylen::native` of the desktop SDK gives it, and never by hand, and it builds against that SDK without warnings with `-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Werror`.

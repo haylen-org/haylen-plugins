@@ -286,18 +286,10 @@ The UI tests of the sample press every button and read every answer of the log. 
 ```sh
 haylen app test sample --target ios-simulator
 haylen app test sample --target android
+haylen app test sample --target web
 ```
 
-On the web, `sample/ui-tests/web/permissions-check.mjs` drives the site in a headless Chrome over its debugging protocol. It presses the buttons of the mirror of the UI that the page keeps for screen readers, reads the log there, and sets the permission of notifications of the site to `prompt`, `denied` and `granted` in turn, as the settings of the site do. Build and serve the site, start Chrome with a debugging port and run the driver with that port and the address of the page:
-
-```sh
-haylen app build sample --target web
-haylen serve <the products folder that the build names> --port 8765
-"<Chrome>" --headless=new --remote-debugging-port=9222 --user-data-dir=<an empty folder> about:blank
-node sample/ui-tests/web/permissions-check.mjs 9222 http://127.0.0.1:8765/
-```
-
-The driver prints every step as JSON and ends with the code 1 when a step did not hold.
+On the web they run in a headless browser and set the permission of notifications of the site to `prompt`, `denied` and `granted` in turn, as the settings of the site do.
 
 ## License
 

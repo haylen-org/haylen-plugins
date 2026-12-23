@@ -144,10 +144,11 @@ haylen app run sample --target web
 haylen app run sample --target windows
 ```
 
-The UI tests in `sample/ui-tests/apple` open the sheet, which is a popover over its button on an iPad, and check the answer of an activity that completes and of a sheet that closes. They run on the iOS simulator, on an iPhone and on an iPad:
+The UI tests in `sample/ui-tests/apple` open the sheet, which is a popover over its button on an iPad, and check the answer of an activity that completes and of a sheet that closes. The tests in `sample/ui-tests/android` close the chooser of a text and of two files and check the answer. They run on the iOS simulator, on an iPhone and on an iPad, and on the Android emulator:
 
 ```sh
 haylen app test sample --target ios-simulator
+haylen app test sample --target android
 ```
 
 ## License

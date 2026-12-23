@@ -92,6 +92,14 @@ haylen app run sample --target android
 haylen app run sample --target web
 ```
 
+The UI tests in `sample/ui-tests` open a web page, which shows in the browser over the app, and on phones an address that no app takes, which fails with its reason. They run on the iOS simulator, on the Android emulator and in a headless browser, and the machine needs the network for the web page:
+
+```sh
+haylen app test sample --target ios-simulator
+haylen app test sample --target android
+haylen app test sample --target web
+```
+
 ## Platforms without the plugin
 
 None. The plugin runs on every platform of Haylen.
