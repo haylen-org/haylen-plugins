@@ -33,7 +33,7 @@ Decoder.kMismatch = setmetatable({}, {__name = 'colyseus.schema.Decoder.mismatch
 
 -- Makes the decoder of a state whose root has the type `rootType`, with the types of the server by their IDs in `types`.
 function Decoder.new(types, rootType)
-    local decoder = setmetatable({types = types, tracker = Tracker.new(), currentRefId = 0, currentRef = nil, resyncVisited = nil, resyncDamaged = false, skipped = false, triggerChanges = nil}, Decoder)
+    local decoder = setmetatable({types = types, tracker = Tracker.new(), currentRefId = 0, currentRef = nil, resyncVisited = nil, resyncDamaged = false, skipped = false, warned = false, triggerChanges = nil}, Decoder)
     decoder.state = rootType:newInstance()
     decoder.tracker:addRef(0, decoder.state, true)
     return decoder
@@ -65,7 +65,8 @@ function Decoder:decode(bytes, first, last)
     if self.resyncVisited ~= nil then
         self:resyncSweep(changes)
     end
-    if self.skipped then
+    if self.skipped and not self.warned then
+        self.warned = true
         log.warning('A state of the Colyseus room named fields or structures that this client does not know, which it skipped. The schemas of the client and the server differ.')
     end
     local listenerError = nil
@@ -292,8 +293,11 @@ function Decoder:decodeKeyValueOperation(ref, reader, changes)
         end
     else
         key = ref:getIndex(index)
-        if key == nil then
-            return operation == Decoder.kDelete and nil or Decoder.kMismatch
+        -- The server also deletes an item that it added and removed between two patches, which the client never heard of.
+        if key == nil and operation == Decoder.kDelete then
+            return nil
+        elseif key == nil then
+            return Decoder.kMismatch
         end
     end
 

@@ -76,7 +76,7 @@ export class TestState extends schema({
         this.beat = 0;
     }
 
-    // Makes in one patch every kind of change that a patch holds: fields, a structure that another replaces, items that come, change, move and go.
+    // Makes in one patch every kind of change that a patch holds: fields, a structure that another replaces, items that come, change, move and go, and an item that goes before a patch ever held it.
     change() {
         this.stage = 2;
         this.text = "changed";
@@ -88,6 +88,8 @@ export class TestState extends schema({
         this.origin.y = 8.5;
         this.items.delete("sword");
         this.items.get("arrow").count = 29;
+        this.items.set("ghost", TestItem.make("Ghost", 1, 13, 23));
+        this.items.delete("ghost");
         this.items.set("bow", TestItem.make("Bow", 1, 12, 22));
         this.line.splice(1, 1);
         this.line.push(TestItem.make("Fourth", 4, 4, 4));
