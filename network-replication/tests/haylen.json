@@ -1,0 +1,11 @@
+{
+    "name": "Haylen Network Replication Tests",
+    "identifier": "com.haylen.app.networkreplicationtests",
+    "version": "1.0.0",
+    "description": "The tests of the Network Replication plugin, which play matches of several players over the local network of the engine with latency, jitter and loss, players that join in the middle, leave, freeze or send damaged packets, and check that every player shows the state of the authority and hears the calls that it should.",
+    "plugins": {
+        "network-replication": {
+            "path": ".."
+        }
+    }
+}

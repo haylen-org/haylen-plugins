@@ -1,0 +1,21 @@
+{
+    "contract": 257,
+    "id": "network-replication",
+    "name": "Network Replication",
+    "version": "1.0.0",
+    "description": "The network model of replicated state for the matches of haylen.net: one player decides the state, such as a dedicated server or the player who hosts the match, every other player shows it smoothly through latency and loss, joins at any moment and exchanges calls with it, on any peer of haylen.net.",
+    "platforms": [
+        "ios",
+        "catalyst",
+        "tvos",
+        "visionos",
+        "macos",
+        "android",
+        "web",
+        "windows",
+        "linux"
+    ],
+    "parts": {
+        "lua": {}
+    }
+}

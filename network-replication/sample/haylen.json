@@ -1,0 +1,24 @@
+{
+    "name": "Haylen Network Replication",
+    "identifier": "com.haylen.app.networkreplication",
+    "version": "1.0.0",
+    "category": "game",
+    "description": "The sample of the Network Replication plugin, where up to eight boats collect the crates of a harbor over the network: one app hosts the match on a WebSocket server and decides its state, and the others join it at any moment by its address, from any platform, the page of a browser included.",
+    "window": {
+        "title": "Haylen Network Replication",
+        "width": 1280,
+        "height": 720,
+        "resizable": true
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "clearColor": "#FF10202E",
+    "plugins": {
+        "network-replication": {
+            "path": ".."
+        }
+    }
+}
