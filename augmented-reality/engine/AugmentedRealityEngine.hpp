@@ -28,7 +28,7 @@ class AugmentedRealityEngine final {
     static HaylenResult start(void* self, const HaylenKernel* kernel, HaylenError* error);
     static void stop(void* self);
     static HaylenResult update(void* self, const HaylenStageContext* context, HaylenError* error);
-    static void follow(void* user, const HaylenStruct* arguments);
+    static HaylenResult follow(void* user, const HaylenStruct* arguments, HaylenError* error);
 
     HaylenResult addRuntime(HaylenError* error);
     HaylenResult listen(HaylenString event, Listener& listener, HaylenError* error);

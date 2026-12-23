@@ -15,7 +15,7 @@ const HaylenXrSessionTable ArSession::kTable{
     &ArSession::getState, &ArSession::beginFrame, &ArSession::getView, &ArSession::getTarget, &ArSession::addLayer, &ArSession::updateLayer, &ArSession::getLayerTarget, &ArSession::removeLayer, &ArSession::locate, &ArSession::getBoundsCount, &ArSession::getBoundsPoint, &ArSession::getInputCount, &ArSession::getInputSource, &ArSession::getInputProfile, &ArSession::pulse, &ArSession::requestModels, &ArSession::getModelCount, &ArSession::getModel, &ArSession::getModelData, &ArSession::getModelNodeName, &ArSession::getModelNode, &ArSession::getActionCount, &ArSession::getActionName, &ArSession::getActionState, &ArSession::getFeatureCount, &ArSession::getFeature, &ArSession::getBlendModeCount, &ArSession::getOfferedBlendMode, &ArSession::getBlendMode, &ArSession::setBlendMode, &ArSession::addAnchor, &ArSession::removeAnchor, &ArSession::addHitTest, &ArSession::removeHitTest, &ArSession::getNative, &ArSession::endFrame, &ArSession::getFrameRateCount, &ArSession::getOfferedFrameRate, &ArSession::getFrameRate, &ArSession::requestFrameRate, &ArSession::requestViewScale, &ArSession::getFoveation, &ArSession::setFoveation, &ArSession::setDepthRange, &ArSession::close, &ArSession::release,
 };
 
-ArSession::ArSession(ArRuntime& owner, HeldCallback reports, HaylenObject published, std::uint32_t frame, ArFeatures asked) : runtime(owner), events(std::move(reports)), publisher(published), sessionSpace(frame), features(std::move(asked)), access(owner.getPlatform().askAccess()) {}
+ArSession::ArSession(ArRuntime& owner, haylen::core::ContractCallback reports, HaylenObject published, std::uint32_t frame, ArFeatures asked) : runtime(owner), events(std::move(reports)), publisher(published), sessionSpace(frame), features(std::move(asked)), access(owner.getPlatform().askAccess()) {}
 
 // A session that failed tells the engine why instead of throwing into its frame.
 void ArSession::update() {
@@ -166,7 +166,7 @@ void ArSession::report(std::uint32_t value) {
     event.header.type = HAYLEN_XR_SESSION_EVENT_TYPE;
     event.kind = HAYLEN_XR_SESSION_EVENT_KIND_STATE_CHANGED;
     event.state = value;
-    events.invoke(event.header);
+    send(event);
 }
 
 // Answers the request of the app with the reason why the session does not open, which ends it.
@@ -177,7 +177,16 @@ void ArSession::refuse(std::uint32_t kind, const std::string& message) {
     event.kind = kind;
     event.state = state;
     event.message = Contract::text(message);
-    events.invoke(event.header);
+    send(event);
+}
+
+// A listener that fails ends no session, so its failure goes to the log.
+void ArSession::send(const HaylenXrSessionEvent& event) const {
+    try {
+        events.invoke(event.header);
+    } catch (const std::exception& failure) {
+        runtime.logError(failure.what());
+    }
 }
 
 // A failure before the session is ready answers the request, and one after that ends a session that the app already shows, whose reason the log tells.

@@ -7,9 +7,9 @@
 
 #include "EosClient.hpp"
 #include "EpicOnlineServicesBridge.hpp"
-#include "HeldCallback.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNet.h"
+#include "haylen/core/ContractCallback.hpp"
 
 namespace epic_online_services {
 
@@ -56,7 +56,7 @@ class EosAccount final {
     EosClient& client;
     EpicOnlineServicesBridge bridge;
     std::uint64_t group = 0;
-    std::shared_ptr<HeldCallback> waiting;
+    std::shared_ptr<haylen::core::ContractCallback> waiting;
     Request request;
     EOS_EpicAccountId epic = nullptr;
     EOS_NotificationId expirations = EOS_INVALID_NOTIFICATIONID;

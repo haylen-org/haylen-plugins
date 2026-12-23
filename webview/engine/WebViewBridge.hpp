@@ -15,6 +15,7 @@ class WebViewBridge final {
     // The services of the process that the engine part hands the bridge once.
     struct Services {
         HaylenObject replies{};
+        HaylenObject log{};
     };
 
     // How the app receives an event: on its own, in the one list of its name in each frame, or kept for the next app while no app runs.
@@ -25,6 +26,9 @@ class WebViewBridge final {
     // Answers a call of the app once, with JSON text that names each buffer as `{"$bytes": <index>}`.
     void resolve(std::uint64_t call, bool ok, std::string_view json, std::span<const HaylenBytes> buffers = {}) const;
     void emit(std::string_view event, std::string_view json, Delivery delivery = Delivery::Single, std::span<const HaylenBytes> buffers = {}) const;
+
+    // Writes a failure that no caller hears to the log of the engine.
+    void logError(std::string_view message) const noexcept;
 
   private:
     [[nodiscard]] static HaylenString text(std::string_view value);

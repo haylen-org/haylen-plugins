@@ -77,7 +77,7 @@ class ArCoreTracker final : public ArTracker {
 
     static void check(ArStatus status);
     static void letGo(void* buffer) noexcept;
-    static void ignore(void* user, const HaylenStruct* arguments) noexcept;
+    static HaylenResult ignore(void* user, const HaylenStruct* arguments, HaylenError* error) noexcept;
 
     std::shared_ptr<ArCoreJava> java;
     ArFeatures features;

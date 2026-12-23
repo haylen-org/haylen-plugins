@@ -4,18 +4,16 @@
 
 #include <nlohmann/json.hpp>
 
+#include "WebViewBridge.hpp"
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractCallback.hpp"
 
 namespace webview {
 
-// The callback of one native view, which tells the node of the view what happens to it on the frame thread: the events of the plugin, that the view shows, a failure and the focus of the keyboard that it takes, loses or lets go past its controls. It releases the callback once with itself.
+// The callback of one native view, which tells the node of the view what happens to it on the frame thread: the events of the plugin, that the view shows, a failure and the focus of the keyboard that it takes, loses or lets go past its controls. The systems of the pages call it from their own code, which carries no exception, so a failure of a listener goes to the log.
 class WebViewEvents final {
   public:
-    explicit WebViewEvents(HaylenCallback value);
-    ~WebViewEvents();
-
-    WebViewEvents(const WebViewEvents&) = delete;
-    WebViewEvents& operator=(const WebViewEvents&) = delete;
+    WebViewEvents(const WebViewBridge& log, HaylenCallback events);
 
     // Sends the event `name` of the plugin with its JSON, which the app hears on the node as `nativeEvent`.
     void send(std::string_view name, const nlohmann::json& data) const;
@@ -30,7 +28,8 @@ class WebViewEvents final {
   private:
     void report(std::uint32_t kind, std::string_view name, std::string_view data, std::string_view text) const;
 
-    HaylenCallback callback;
+    const WebViewBridge& bridge;
+    haylen::core::ContractCallback callback;
 };
 
 } // namespace webview

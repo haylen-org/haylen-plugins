@@ -60,7 +60,7 @@ HaylenString ArRuntime::getName(void* self) noexcept {
 }
 
 HaylenResult ArRuntime::getSupport(void* self, std::uint32_t mode, HaylenCallback done, HaylenError* error) noexcept {
-    HeldCallback held(done);
+    haylen::core::ContractCallback held(done);
     auto* runtime = static_cast<ArRuntime*>(self);
     // clang-format off
     return Contract::guard(error, [&] {
@@ -90,7 +90,7 @@ void ArRuntime::answerQuestions() {
     }
 }
 
-void ArRuntime::answer(const HeldCallback& done, const ArInquiry::Answer& value) {
+void ArRuntime::answer(const haylen::core::ContractCallback& done, const ArInquiry::Answer& value) {
     HaylenXrRuntimeSupport support{};
     support.header.type = HAYLEN_XR_RUNTIME_SUPPORT_TYPE;
     support.reason = Contract::text(value.message);
@@ -125,7 +125,7 @@ HaylenResult ArRuntime::open(void* self, const HaylenXrRuntimeRequest* request, 
 
 // A room has no bounds that a person set up and the views of a phone are not fixed to its screen, so a session takes the spaces that stand in the room.
 void ArRuntime::openSession(const HaylenXrRuntimeRequest& request, HaylenCallback events, HaylenObject tracking, HaylenObject& result) {
-    HeldCallback reports(events);
+    haylen::core::ContractCallback reports(events);
     if (request.mode != HAYLEN_XR_RUNTIME_MODE_IMMERSIVE_AR) {
         throw ArFailure(HAYLEN_RESULT_UNSUPPORTED, "The plugin \"augmented-reality\" opens only sessions of the mode \"immersiveAr\".");
     }

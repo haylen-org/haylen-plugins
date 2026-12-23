@@ -58,7 +58,7 @@ HaylenResult SteamEngine::startProcess(void* self, const HaylenKernel*, HaylenEr
         }
 
         std::string reason;
-        const SteamClient::Start started = part->client.start(values, reason);
+        const SteamClient::Start started = part->client.start(values, reason, [part](std::string_view message) { part->log(HAYLEN_CORE_LOG_LEVEL_ERROR, message); });
         if (started == SteamClient::Start::Relaunch) {
             return static_cast<const HaylenCoreProcessTable*>(part->process.table)->exit(part->process.self, 0, Contract::text(reason), error);
         }

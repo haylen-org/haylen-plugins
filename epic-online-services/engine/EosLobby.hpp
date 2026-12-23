@@ -6,8 +6,8 @@
 
 #include "EosAttributes.hpp"
 #include "EosClient.hpp"
-#include "HeldCallback.hpp"
 #include "haylen/contract/c/HaylenNet.h"
+#include "haylen/core/ContractCallback.hpp"
 
 namespace epic_online_services {
 
@@ -22,7 +22,7 @@ class EosLobby final {
     // The member attribute that holds the name of each member.
     static constexpr const char* kNameKey = "haylen.name";
 
-    EosLobby(EosClient& value, HeldCallback callback);
+    EosLobby(EosClient& value, haylen::core::ContractCallback callback);
     EosLobby(const EosLobby&) = delete;
     EosLobby& operator=(const EosLobby&) = delete;
 
@@ -50,7 +50,7 @@ class EosLobby final {
     static void release(void* self);
 
     EosClient& client;
-    HeldCallback events;
+    haylen::core::ContractCallback events;
     std::uint64_t group = 0;
     std::string id;
     EOS_HLobbyDetails details = nullptr;

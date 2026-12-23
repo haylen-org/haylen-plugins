@@ -23,7 +23,7 @@ void SteamAccount::listen() {
             return;
         }
 
-        const std::shared_ptr<HeldCallback> done = found->second;
+        const std::shared_ptr<haylen::core::ContractCallback> done = found->second;
         waiting.erase(found);
         const SteamClient::Interfaces& steam = client.getInterfaces();
         const std::string account = std::to_string(steam.user->GetSteamID().ConvertToUint64());
@@ -43,7 +43,7 @@ void SteamAccount::listen() {
 
 HaylenResult SteamAccount::signIn(void* self, HaylenVariant options, HaylenCallback done, HaylenError* error) {
     auto* account = static_cast<SteamAccount*>(self);
-    auto held = std::make_shared<HeldCallback>(done);
+    auto held = std::make_shared<haylen::core::ContractCallback>(done);
     return Contract::guard(error, [&]() -> HaylenResult {
         if (!account->client.isRunning()) {
             return Contract::fail(error, HAYLEN_RESULT_UNSUPPORTED, account->client.getReason());
@@ -85,7 +85,7 @@ HaylenResult SteamAccount::signOut(void* self, HaylenError*) {
     cancelled.outcome = HAYLEN_NET_AUTHENTICATOR_OUTCOME_CANCELLED;
     const auto pending = std::exchange(account->waiting, {});
     for (const auto& [ticket, done] : pending) {
-        done->invoke(cancelled.header);
+        account->client.protect("The listener of a sign-in", [&]() { done->invoke(cancelled.header); });
     }
     return HAYLEN_RESULT_OK;
 }

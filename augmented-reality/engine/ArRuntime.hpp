@@ -7,11 +7,11 @@
 
 #include <haylen/contract/HaylenContract.h>
 #include <haylen/contract/c/HaylenXr.h>
+#include <haylen/core/ContractCallback.hpp>
 
 #include "ArInquiry.hpp"
 #include "ArPlatform.hpp"
 #include "ArSession.hpp"
-#include "HeldCallback.hpp"
 
 namespace augmented_reality {
 
@@ -58,13 +58,13 @@ class ArRuntime final {
     // A question of the engine about the support, which waits for the answer of the system.
     struct Question {
         std::unique_ptr<ArInquiry> inquiry;
-        HeldCallback done;
+        haylen::core::ContractCallback done;
     };
 
     static HaylenString getName(void* self) noexcept;
     static HaylenResult getSupport(void* self, std::uint32_t mode, HaylenCallback done, HaylenError* error) noexcept;
     static HaylenResult open(void* self, const HaylenXrRuntimeRequest* request, HaylenCallback events, HaylenObject tracking, HaylenObject* result, HaylenError* error) noexcept;
-    static void answer(const HeldCallback& done, const ArInquiry::Answer& value);
+    static void answer(const haylen::core::ContractCallback& done, const ArInquiry::Answer& value);
 
     void openSession(const HaylenXrRuntimeRequest& request, HaylenCallback events, HaylenObject tracking, HaylenObject& result);
     void answerQuestions();

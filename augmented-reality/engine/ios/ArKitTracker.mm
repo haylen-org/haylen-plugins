@@ -554,6 +554,8 @@ void ArKitTracker::letGo(void* image) noexcept {
 }
 
 // The release that follows lets go of the image, so the plugin has nothing to do once the GPU read it.
-void ArKitTracker::ignore(void*, const HaylenStruct*) noexcept {}
+HaylenResult ArKitTracker::ignore(void*, const HaylenStruct*, HaylenError*) noexcept {
+    return HAYLEN_RESULT_OK;
+}
 
 } // namespace augmented_reality

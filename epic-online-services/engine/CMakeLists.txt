@@ -26,8 +26,7 @@ set(EOS_SOURCES
     EosSettings.cpp
     EosStats.cpp
     EpicOnlineServicesBridge.cpp
-    EpicOnlineServicesEngine.cpp
-    HeldCallback.cpp)
+    EpicOnlineServicesEngine.cpp)
 set(EOS_INCLUDE "${EOS_SDK_DIR}/Include")
 set(EOS_LIBRARY "")
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")

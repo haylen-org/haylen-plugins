@@ -20,10 +20,11 @@ const HaylenPlatformBridgeHandlerTable WebViewEngine::kHandlerTable{&WebViewEngi
 
 // The native calls of the platform are optional, since only a platform with native parts in a language of its own has them.
 HaylenResult WebViewEngine::define(HaylenPluginDefinition* definition) {
-    const std::array<std::pair<const char*, HaylenObject*>, 6> services{{
+    const std::array<std::pair<const char*, HaylenObject*>, 7> services{{
         {HAYLEN_CORE_LIFETIMES_SERVICE, &instance.lifetimes},
         {HAYLEN_PLATFORM_BRIDGE_HANDLERS_SERVICE, &instance.handlers},
         {HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE, &instance.services.replies},
+        {HAYLEN_CORE_LOG_SERVICE, &instance.services.log},
         {HAYLEN_PLATFORM_NATIVE_VIEW_MAKERS_SERVICE, &instance.makers},
         {HAYLEN_PLATFORM_NATIVE_HANDLES_SERVICE, &instance.nativeHandles},
         {HAYLEN_PLATFORM_NATIVE_CALLS_SERVICE, &instance.calls},

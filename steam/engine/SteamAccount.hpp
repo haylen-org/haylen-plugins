@@ -5,10 +5,10 @@
 #include <memory>
 #include <vector>
 
-#include "HeldCallback.hpp"
 #include "SteamClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNet.h"
+#include "haylen/core/ContractCallback.hpp"
 
 namespace steam {
 
@@ -27,7 +27,7 @@ class SteamAccount final {
 
     SteamClient& client;
     std::uint64_t group = 0;
-    std::map<HAuthTicket, std::shared_ptr<HeldCallback>> waiting;
+    std::map<HAuthTicket, std::shared_ptr<haylen::core::ContractCallback>> waiting;
     std::vector<HAuthTicket> tickets;
 };
 

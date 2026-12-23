@@ -85,7 +85,7 @@ class ArKitTracker final : public ArTracker {
     void castInto(HaylenVec3 origin, HaylenVec3 direction, ARRaycastTarget target, std::uint32_t kind, std::vector<Hit>& hits);
 
     static void letGo(void* image) noexcept;
-    static void ignore(void* user, const HaylenStruct* arguments) noexcept;
+    static HaylenResult ignore(void* user, const HaylenStruct* arguments, HaylenError* error) noexcept;
 
     HaylenObject handles;
     ArFeatures features;

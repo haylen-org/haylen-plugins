@@ -244,7 +244,7 @@ void EosAccount::name(EOS_ProductUserId product) {
 
 // A sign-in that succeeds hands over the ID token of the product user as the ticket.
 void EosAccount::answer(std::uint32_t outcome, const std::string& message) {
-    const std::shared_ptr<HeldCallback> done = std::exchange(waiting, nullptr);
+    const std::shared_ptr<haylen::core::ContractCallback> done = std::exchange(waiting, nullptr);
     if (done == nullptr) {
         return;
     }
@@ -270,7 +270,7 @@ void EosAccount::answer(std::uint32_t outcome, const std::string& message) {
     result.name = Contract::text(signedIn ? user.name : std::string_view());
     result.ticket = {ticket.data(), ticket.size()};
     result.message = Contract::text(message);
-    done->invoke(result.header);
+    client.protect("The listener of a sign-in", [&]() { done->invoke(result.header); });
 }
 
 // The product user of an Epic account or of the device signs in again on its own before its login runs out, and the app signs in again with a fresh token of another platform once it hears the event `signInExpiring`.
@@ -322,7 +322,7 @@ void EOS_CALL EosAccount::onStatus(const EOS_Connect_LoginStatusChangedCallbackI
 
 HaylenResult EosAccount::signIn(void* self, HaylenVariant options, HaylenCallback done, HaylenError* error) {
     auto* account = static_cast<EosAccount*>(self);
-    auto held = std::make_shared<HeldCallback>(done);
+    auto held = std::make_shared<haylen::core::ContractCallback>(done);
     return Contract::guard(error, [&]() -> HaylenResult {
         if (!account->client.isRunning()) {
             return Contract::fail(error, HAYLEN_RESULT_UNSUPPORTED, account->client.getReason());

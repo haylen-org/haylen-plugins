@@ -31,7 +31,6 @@ add_library(
   Contract.cpp
   FolderPackage.cpp
   FolderReader.cpp
-  HeldCallback.cpp
   LobbyData.cpp
   SteamAccount.cpp
   SteamApps.cpp

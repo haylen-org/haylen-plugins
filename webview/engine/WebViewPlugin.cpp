@@ -99,12 +99,12 @@ void WebViewPlugin::resolve(std::uint64_t call, bool ok, const Json& value) cons
 
 // Makes the page of a node in a child window of the window of the app. A view of the `stream` mode has no child window, which the desktops need for the web views of their systems.
 HaylenResult WebViewPlugin::make(void* self, const HaylenPlatformNativeViewMakerRequest* request, HaylenCallback events, HaylenObject* result, HaylenError* error) {
-    auto owned = std::make_unique<WebViewEvents>(events);
+    auto* plugin = static_cast<WebViewPlugin*>(self);
+    auto owned = std::make_unique<WebViewEvents>(plugin->bridge, events);
     if (request->mode != HAYLEN_PLATFORM_NATIVE_VIEWS_MODE_LAYERED || request->parent == 0) {
         return refuse(error, "A web view of a desktop shows only in the \"layered\" mode, in a window of its own inside the window of the app.");
     }
 
-    auto* plugin = static_cast<WebViewPlugin*>(self);
     const Json params = Json::parse(std::string_view(request->params.data, request->params.size), nullptr, false);
     auto content = std::make_unique<Content>(Content{.plugin = plugin, .id = request->id, .page = nullptr});
     try {

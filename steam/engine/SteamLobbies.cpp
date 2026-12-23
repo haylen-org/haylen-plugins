@@ -6,9 +6,9 @@
 #include <vector>
 
 #include "Contract.hpp"
-#include "HeldCallback.hpp"
 #include "LobbyData.hpp"
 #include "SteamLobby.hpp"
+#include "haylen/core/ContractCallback.hpp"
 
 namespace steam {
 
@@ -27,7 +27,7 @@ ELobbyType SteamLobbies::readVisibility(std::uint32_t visibility) {
 
 HaylenResult SteamLobbies::hostLobby(void* self, HaylenCallback events, const HaylenNetMatchmakerLobbyOptions* options, HaylenObject* result, HaylenError* error) {
     auto* lobbies = static_cast<SteamLobbies*>(self);
-    HeldCallback held(events);
+    haylen::core::ContractCallback held(events);
     return Contract::guard(error, [&]() -> HaylenResult {
         if (!lobbies->client.isRunning()) {
             return Contract::fail(error, HAYLEN_RESULT_UNSUPPORTED, lobbies->client.getReason());
@@ -47,7 +47,7 @@ HaylenResult SteamLobbies::hostLobby(void* self, HaylenCallback events, const Ha
 
 HaylenResult SteamLobbies::joinLobby(void* self, HaylenString lobby, HaylenCallback events, HaylenObject* result, HaylenError* error) {
     auto* lobbies = static_cast<SteamLobbies*>(self);
-    HeldCallback held(events);
+    haylen::core::ContractCallback held(events);
     return Contract::guard(error, [&]() -> HaylenResult {
         if (!lobbies->client.isRunning()) {
             return Contract::fail(error, HAYLEN_RESULT_UNSUPPORTED, lobbies->client.getReason());
@@ -69,7 +69,7 @@ HaylenResult SteamLobbies::joinLobby(void* self, HaylenString lobby, HaylenCallb
 
 HaylenResult SteamLobbies::findLobbies(void* self, HaylenVariant filter, HaylenCallback done, HaylenError* error) {
     auto* lobbies = static_cast<SteamLobbies*>(self);
-    auto held = std::make_shared<HeldCallback>(done);
+    auto held = std::make_shared<haylen::core::ContractCallback>(done);
     return Contract::guard(error, [&]() -> HaylenResult {
         if (!lobbies->client.isRunning()) {
             return Contract::fail(error, HAYLEN_RESULT_UNSUPPORTED, lobbies->client.getReason());

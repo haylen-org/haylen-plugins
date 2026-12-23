@@ -483,6 +483,8 @@ void ArCoreTracker::letGo(void* buffer) noexcept {
 }
 
 // The release that follows lets go of the buffer, so the plugin has nothing to do once the GPU read it.
-void ArCoreTracker::ignore(void*, const HaylenStruct*) noexcept {}
+HaylenResult ArCoreTracker::ignore(void*, const HaylenStruct*, HaylenError*) noexcept {
+    return HAYLEN_RESULT_OK;
+}
 
 } // namespace augmented_reality

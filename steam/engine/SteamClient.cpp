@@ -10,7 +10,8 @@
 
 namespace steam {
 
-SteamClient::Start SteamClient::start(const HaylenVariant& parameters, std::string& failure) {
+SteamClient::Start SteamClient::start(const HaylenVariant& parameters, std::string& failure, Writer warning) {
+    writer = std::move(warning);
     const std::optional<AppId_t> app = readAppId(parameters, failure);
     if (!app) {
         reason = failure;
@@ -182,7 +183,7 @@ void SteamClient::complete(const SteamAPICallCompleted_t& completed) {
     result.assign(completed.m_cubParam, 0);
     bool failed = false;
     const bool read = callResult(pipe, completed.m_hAsyncCall, result.data(), static_cast<int>(result.size()), waiting.expected, &failed);
-    waiting.completion(read ? result.data() : nullptr, failed || !read);
+    protect("A call of Steam", [&]() { waiting.completion(read ? result.data() : nullptr, failed || !read); });
 }
 
 // The listeners of the callback run from a copy, since a listener may listen or forget while it runs.
@@ -190,7 +191,7 @@ void SteamClient::deliver(int callback, const void* data) {
     delivering.clear();
     std::ranges::copy_if(listeners, std::back_inserter(delivering), [callback](const Listening& listening) { return listening.callback == callback; });
     for (const Listening& listening : delivering) {
-        listening.listener(data);
+        protect("A callback of Steam", [&]() { listening.listener(data); });
     }
 }
 

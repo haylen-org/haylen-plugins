@@ -95,9 +95,14 @@ HaylenResult AugmentedRealityEngine::update(void* self, const HaylenStageContext
     // clang-format on
 }
 
-void AugmentedRealityEngine::follow(void* user, const HaylenStruct*) {
-    const auto* listener = static_cast<const Listener*>(user);
-    listener->plugin->runtime.setActive(listener->active);
+HaylenResult AugmentedRealityEngine::follow(void* user, const HaylenStruct*, HaylenError* error) {
+    // clang-format off
+    return Contract::guard(error, [&] {
+        const auto* listener = static_cast<const Listener*>(user);
+        listener->plugin->runtime.setActive(listener->active);
+        return HAYLEN_RESULT_OK;
+    });
+    // clang-format on
 }
 
 HaylenResult AugmentedRealityEngine::addRuntime(HaylenError* error) {

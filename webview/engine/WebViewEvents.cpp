@@ -1,18 +1,13 @@
 #include "WebViewEvents.hpp"
 
+#include <exception>
 #include <string>
 
 #include "haylen/contract/c/HaylenPlatform.h"
 
 namespace webview {
 
-WebViewEvents::WebViewEvents(HaylenCallback value) : callback(value) {}
-
-WebViewEvents::~WebViewEvents() {
-    if (callback.release != nullptr) {
-        callback.release(callback.user);
-    }
-}
+WebViewEvents::WebViewEvents(const WebViewBridge& log, HaylenCallback events) : bridge(log), callback(events) {}
 
 void WebViewEvents::send(std::string_view name, const nlohmann::json& data) const {
     const std::string text = data.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
@@ -46,7 +41,11 @@ void WebViewEvents::report(std::uint32_t kind, std::string_view name, std::strin
     event.name = {name.data(), name.size()};
     event.data = {data.data(), data.size()};
     event.text = {text.data(), text.size()};
-    callback.invoke(callback.user, &event.header);
+    try {
+        callback.invoke(event.header);
+    } catch (const std::exception& failure) {
+        bridge.logError(failure.what());
+    }
 }
 
 } // namespace webview

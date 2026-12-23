@@ -1,5 +1,7 @@
 #include "WebViewBridge.hpp"
 
+#include "haylen/contract/c/HaylenCore.h"
+
 namespace webview {
 
 WebViewBridge::WebViewBridge(const Services& value) : services(value) {}
@@ -26,6 +28,14 @@ void WebViewBridge::emit(std::string_view event, std::string_view json, Delivery
     sent.batched = delivery == Delivery::Batched;
     sent.keep = sent.retain;
     static_cast<const HaylenPlatformNativeRepliesTable*>(services.replies.table)->emit(services.replies.self, &sent, nullptr);
+}
+
+void WebViewBridge::logError(std::string_view message) const noexcept {
+    HaylenCoreLogRecord record{};
+    record.header.type = HAYLEN_CORE_LOG_RECORD_TYPE;
+    record.level = HAYLEN_CORE_LOG_LEVEL_ERROR;
+    record.message = text(message);
+    static_cast<const HaylenCoreLogTable*>(services.log.table)->write(services.log.self, &record, nullptr);
 }
 
 HaylenString WebViewBridge::text(std::string_view value) {

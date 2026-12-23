@@ -9,7 +9,7 @@ namespace steam {
 
 const HaylenNetLobbyTable SteamLobby::kTable{&SteamLobby::setData, &SteamLobby::release};
 
-SteamLobby::SteamLobby(SteamClient& value, HeldCallback callback) : client(value), events(std::move(callback)), group(value.createGroup()) {}
+SteamLobby::SteamLobby(SteamClient& value, haylen::core::ContractCallback callback) : client(value), events(std::move(callback)), group(value.createGroup()) {}
 
 // The owner of a new lobby writes its data before anyone finds it.
 void SteamLobby::host(ELobbyType type, int maxMembers, LobbyData values) {
@@ -104,7 +104,7 @@ void SteamLobby::report(std::uint32_t kind, CSteamID member, const std::string& 
     event.maxMembers = id.IsValid() ? static_cast<std::uint32_t>(client.getInterfaces().matchmaking->GetLobbyMemberLimit(id)) : 0;
     event.data = data.view();
     event.message = Contract::text(message);
-    events.invoke(event.header);
+    client.protect("A listener of a lobby", [&]() { events.invoke(event.header); });
 }
 
 void SteamLobby::checkOwner() {

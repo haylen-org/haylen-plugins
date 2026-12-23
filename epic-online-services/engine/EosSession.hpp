@@ -57,7 +57,7 @@ class EosSession final {
     static HaylenResult call(void* self, const HaylenPlatformNativeCallsCall* call, HaylenError* error);
     static void cancel(void* self, uint64_t id);
     static HaylenResult tick(void* self, const HaylenCoreStageHookContext* context, HaylenError* error);
-    static void invoke(void* user, const HaylenStruct* arguments);
+    static HaylenResult invoke(void* user, const HaylenStruct* arguments, HaylenError* error);
 
     static const HaylenPlatformBridgeHandlerTable kHandlerTable;
     static const HaylenCoreStageHookTable kHookTable;

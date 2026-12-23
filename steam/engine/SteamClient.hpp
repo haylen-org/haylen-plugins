@@ -1,11 +1,13 @@
 #pragma once
 
 #include <cstdint>
+#include <exception>
 #include <functional>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <steam/isteamnetworkingmessages.h>
@@ -40,9 +42,10 @@ class SteamClient final {
 
     using Listener = std::function<void(const void* data)>;
     using Completion = std::function<void(const void* data, bool failed)>;
+    using Writer = std::function<void(std::string_view message)>;
 
-    // Loads the library and starts the API for the app that the parameters of the plugin name, and answers why it did not in `reason`.
-    [[nodiscard]] Start start(const HaylenVariant& parameters, std::string& reason);
+    // Loads the library and starts the API for the app that the parameters of the plugin name, and answers why it did not in `reason`. The writer takes the failures that no caller hears.
+    [[nodiscard]] Start start(const HaylenVariant& parameters, std::string& reason, Writer warning);
     void shutdown();
 
     [[nodiscard]] bool isRunning() const {
@@ -71,6 +74,15 @@ class SteamClient final {
 
     // Runs the callbacks that Steam queued, on the frame thread.
     void dispatch();
+
+    // Runs code of the plugin or of the app that a callback of Steam calls, whose failure goes to the log, so the callbacks after it still run.
+    template <typename Function> void protect(std::string_view where, Function&& function) const {
+        try {
+            function();
+        } catch (const std::exception& failure) {
+            writer(std::string(where) + " failed: " + failure.what());
+        }
+    }
 
   private:
     using InitFunction = ESteamAPIInitResult(const char* versions, SteamErrMsg* message);
@@ -107,6 +119,7 @@ class SteamClient final {
     void deliver(int callback, const void* data);
 
     std::unique_ptr<SteamModule> module;
+    Writer writer;
     std::string reason;
     bool running = false;
     HSteamPipe pipe = 0;

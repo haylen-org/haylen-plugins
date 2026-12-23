@@ -8,6 +8,7 @@
 
 #include <haylen/contract/HaylenContract.h>
 #include <haylen/contract/c/HaylenXr.h>
+#include <haylen/core/ContractCallback.hpp>
 
 #include "ArFailure.hpp"
 #include "ArFeatures.hpp"
@@ -16,7 +17,6 @@
 #include "ArPose.hpp"
 #include "ArPublisher.hpp"
 #include "ArTracker.hpp"
-#include "HeldCallback.hpp"
 
 namespace augmented_reality {
 
@@ -25,7 +25,7 @@ class ArRuntime;
 // A session of augmented reality on the screen of a phone or a tablet, which the tracker of the system follows. It has one view, which the engine draws into the window over the image of the camera. It opens in the state `idle`, asks the person for the camera, starts the tracker, runs until the app closes it, and tells the engine every step on the frame thread.
 class ArSession final {
   public:
-    ArSession(ArRuntime& owner, HeldCallback reports, HaylenObject published, std::uint32_t frame, ArFeatures asked);
+    ArSession(ArRuntime& owner, haylen::core::ContractCallback reports, HaylenObject published, std::uint32_t frame, ArFeatures asked);
     ArSession(const ArSession&) = delete;
     ArSession& operator=(const ArSession&) = delete;
 
@@ -65,6 +65,7 @@ class ArSession final {
     bool settleSpaces();
     void publishHits();
     void report(std::uint32_t value);
+    void send(const HaylenXrSessionEvent& event) const;
     void refuse(std::uint32_t kind, const std::string& message);
     void lose(const ArFailure& failure);
     [[nodiscard]] ArPose getSpace(std::uint32_t space) const noexcept;
@@ -121,7 +122,7 @@ class ArSession final {
     static const HaylenXrSessionTable kTable;
 
     ArRuntime& runtime;
-    HeldCallback events;
+    haylen::core::ContractCallback events;
     ArPublisher publisher;
     std::uint32_t sessionSpace;
     ArFeatures features;

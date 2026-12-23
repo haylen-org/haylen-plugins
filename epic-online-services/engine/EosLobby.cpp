@@ -10,7 +10,7 @@ namespace epic_online_services {
 
 const HaylenNetLobbyTable EosLobby::kTable{&EosLobby::setData, &EosLobby::release};
 
-EosLobby::EosLobby(EosClient& value, HeldCallback callback) : client(value), events(std::move(callback)), group(value.createGroup()) {}
+EosLobby::EosLobby(EosClient& value, haylen::core::ContractCallback callback) : client(value), events(std::move(callback)), group(value.createGroup()) {}
 
 // The owner of a new lobby writes its data and its own name before the holder hears that it entered.
 void EosLobby::host(EOS_ELobbyPermissionLevel permission, std::uint32_t members, EosAttributes values) {
@@ -192,7 +192,7 @@ void EosLobby::report(std::uint32_t kind, EOS_ProductUserId member, const std::s
     event.maxMembers = maxMembers;
     event.data = data.view();
     event.message = Contract::text(message);
-    events.invoke(event.header);
+    client.protect("A listener of a lobby", [&]() { events.invoke(event.header); });
 }
 
 void EosLobby::checkOwner() {

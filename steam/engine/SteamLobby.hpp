@@ -3,10 +3,10 @@
 #include <cstdint>
 #include <string>
 
-#include "HeldCallback.hpp"
 #include "LobbyData.hpp"
 #include "SteamClient.hpp"
 #include "haylen/contract/c/HaylenNet.h"
+#include "haylen/core/ContractCallback.hpp"
 
 namespace steam {
 
@@ -15,7 +15,7 @@ class SteamLobby final {
   public:
     static const HaylenNetLobbyTable kTable;
 
-    SteamLobby(SteamClient& value, HeldCallback callback);
+    SteamLobby(SteamClient& value, haylen::core::ContractCallback callback);
     SteamLobby(const SteamLobby&) = delete;
     SteamLobby& operator=(const SteamLobby&) = delete;
 
@@ -35,7 +35,7 @@ class SteamLobby final {
     static void release(void* self);
 
     SteamClient& client;
-    HeldCallback events;
+    haylen::core::ContractCallback events;
     std::uint64_t group = 0;
     CSteamID id;
     CSteamID owner;

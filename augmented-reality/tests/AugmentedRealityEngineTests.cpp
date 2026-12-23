@@ -267,11 +267,11 @@ TEST_F(AugmentedRealityEngineTest, LetsGoOfTheCameraInTheBackground) {
     run();
     EXPECT_TRUE(session.beginFrame().shouldRender);
     scene.sight.time = 5.0;
-    background.invoke(background.user, nullptr);
+    ASSERT_EQ(background.invoke(background.user, nullptr, nullptr), HAYLEN_RESULT_OK);
     step();
     EXPECT_FALSE(session.beginFrame().shouldRender);
 
-    foreground.invoke(foreground.user, nullptr);
+    ASSERT_EQ(foreground.invoke(foreground.user, nullptr, nullptr), HAYLEN_RESULT_OK);
     step();
     const Session::Frame frame = session.beginFrame();
     EXPECT_TRUE(frame.shouldRender);

@@ -250,9 +250,12 @@ HaylenResult EosSession::tick(void* self, const HaylenCoreStageHookContext*, Hay
     });
 }
 
-void EosSession::invoke(void* user, const HaylenStruct*) {
-    const auto* listener = static_cast<const Listener*>(user);
-    listener->session->client.protect("The lifecycle of the app", [&]() { listener->session->hear(listener->event); });
+HaylenResult EosSession::invoke(void* user, const HaylenStruct*, HaylenError* error) {
+    return Contract::guard(error, [&]() -> HaylenResult {
+        const auto* listener = static_cast<const Listener*>(user);
+        listener->session->hear(listener->event);
+        return HAYLEN_RESULT_OK;
+    });
 }
 
 } // namespace epic_online_services

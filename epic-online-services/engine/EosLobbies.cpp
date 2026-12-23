@@ -10,7 +10,7 @@
 #include "Contract.hpp"
 #include "EosAttributes.hpp"
 #include "EosLobby.hpp"
-#include "HeldCallback.hpp"
+#include "haylen/core/ContractCallback.hpp"
 
 namespace epic_online_services {
 
@@ -40,7 +40,7 @@ HaylenResult EosLobbies::check(HaylenError* error) const {
 
 HaylenResult EosLobbies::hostLobby(void* self, HaylenCallback events, const HaylenNetMatchmakerLobbyOptions* options, HaylenObject* result, HaylenError* error) {
     auto* lobbies = static_cast<EosLobbies*>(self);
-    HeldCallback held(events);
+    haylen::core::ContractCallback held(events);
     return Contract::guard(error, [&]() -> HaylenResult {
         const HaylenResult checked = lobbies->check(error);
         if (checked != HAYLEN_RESULT_OK) {
@@ -64,7 +64,7 @@ HaylenResult EosLobbies::hostLobby(void* self, HaylenCallback events, const Hayl
 
 HaylenResult EosLobbies::joinLobby(void* self, HaylenString lobby, HaylenCallback events, HaylenObject* result, HaylenError* error) {
     auto* lobbies = static_cast<EosLobbies*>(self);
-    HeldCallback held(events);
+    haylen::core::ContractCallback held(events);
     return Contract::guard(error, [&]() -> HaylenResult {
         const HaylenResult checked = lobbies->check(error);
         if (checked != HAYLEN_RESULT_OK) {
@@ -86,7 +86,7 @@ HaylenResult EosLobbies::joinLobby(void* self, HaylenString lobby, HaylenCallbac
 // Every search looks in the bucket of the plugin, and the filter narrows it to the lobbies that hold its values.
 HaylenResult EosLobbies::findLobbies(void* self, HaylenVariant filter, HaylenCallback done, HaylenError* error) {
     auto* lobbies = static_cast<EosLobbies*>(self);
-    auto held = std::make_shared<HeldCallback>(done);
+    auto held = std::make_shared<haylen::core::ContractCallback>(done);
     return Contract::guard(error, [&]() -> HaylenResult {
         const HaylenResult checked = lobbies->check(error);
         if (checked != HAYLEN_RESULT_OK) {

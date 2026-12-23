@@ -38,7 +38,7 @@ class WebViewEngine final {
     HaylenObject makers{};
     HaylenObject nativeHandles{};
     HaylenObject calls{};
-    std::array<HaylenServiceRequirement, 6> requirements{};
+    std::array<HaylenServiceRequirement, 7> requirements{};
     HaylenOwner owner = 0;
     WebViewPlugin* plugin = nullptr;
 };
