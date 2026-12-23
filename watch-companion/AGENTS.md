@@ -17,4 +17,5 @@ This folder is the Watch Companion plugin of Haylen: the watch app that ships wi
 - Lua: `luac -p source/*.lua sample/source/main.lua`.
 - Apple: `swiftc -typecheck` of `apple/*.swift` with the Swift helpers and the plugin headers of the engine for the SDK of the iOS simulator, and of `watch/app/*.swift` and `watch/widgets/*.swift`, each with `-parse-as-library`, for the SDK of the watchOS simulator.
 - Android: a compile of the Kotlin and the lint of the modules `android/` against the `haylen-plugin-api` library of the engine and `wear/` as the companion app of the generated project.
+- Android dependencies: the files `android/verification-metadata.xml` and `wear/verification-metadata.xml` list the hashes of what the module of the phone and the Wear OS app download, and change with every update of a library.
 - The sample: `haylen app run sample` with `--target` on the iOS simulator with a paired watch simulator and on the Android emulator with a paired Wear OS emulator, and its UI tests with `haylen app test sample --target ios-simulator` and `--target android`.

@@ -130,7 +130,7 @@ A wrong screen or summary raises a sentence at the call, such as `The link "laps
 
 ## Sample
 
-The app in `sample/` references the plugin with `"path": ".."` as a run tracker. Its watch app shows the distance, a toggle of the music, a lap button and the list of laps, its complications and tile show the distance, and the phone logs every action of the watch and answers it. Its UI tests check the phone in `sample/ui-tests/apple/` and `sample/ui-tests/android/`, and the watch apps in `sample/ui-tests/watchos/` and `sample/ui-tests/wearos/`, where the tile of Wear OS shows through the debug surface of the system.
+The app in `sample/` references the plugin with `"path": ".."` as a run tracker. Its watch app shows the distance, a toggle of the music, a lap button and the list of laps, its complications and tile show the distance, and the phone logs every action of the watch and answers it. Its UI tests check the phone in `sample/ui-tests/apple/` and `sample/ui-tests/android/`, and the watch apps in `sample/ui-tests/watchos/` and `sample/ui-tests/wearos/`, where the crown scrolls the screen and the tile of Wear OS shows through the debug surface of the system.
 
 ```sh
 haylen app run sample --target ios-simulator
