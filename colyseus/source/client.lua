@@ -1,14 +1,15 @@
--- A client of a Colyseus server at one endpoint, with the names and the signatures of the official SDK: it asks the matchmaker of the server for a seat in a room over HTTP and joins the room over a WebSocket, with `client.http` for the other routes of the server.
+-- A client of a Colyseus server at one endpoint, with the names and the signatures of the official SDK: it asks the matchmaker of the server for a seat in a room over HTTP and joins the room over a WebSocket or a WebTransport session, with `client.http` for the other routes of the server.
 local async = require('async')
 local haylen = require('haylen')
-local datetime = require('datetime')
-local net = require('haylen.net')
 local Auth = require('colyseus.auth')
 local Call = require('colyseus.call')
+local H3Transport = require('colyseus.transport.h3-transport')
 local HttpClient = require('colyseus.http-client')
+local LatencyProbe = require('colyseus.latency-probe')
 local OwnerWatch = require('colyseus.owner-watch')
 local Protocol = require('colyseus.protocol')
 local Room = require('colyseus.room')
+local WebSocketTransport = require('colyseus.transport.web-socket-transport')
 
 local Client = {}
 Client.__index = Client
@@ -21,7 +22,7 @@ Client.kOptions = {headers = true, urlBuilder = true, protocol = true, owner = t
 Client.kSettings = {hostname = true, secure = true, port = true, pathname = true, searchParams = true, protocol = true}
 Client.kJoinTimeout = 30000
 Client.kLatencyOptions = {protocol = true, pingCount = true, owner = true, cancel = true, timeout = true}
-Client.kLatencyTimeout = 1500
+Client.kLatencyTimeouts = {ws = 1500, h3 = 5000}
 
 -- Makes a client of the server at `endpoint`, an address such as `wss://play.example.com` or a table of settings, with the headers of its HTTP requests, the `urlBuilder` of its addresses and its transport in `options`. The client ends once its `owner`, or the default owner of Haylen, ends.
 function Client.new(endpoint, options)
@@ -33,7 +34,7 @@ function Client.new(endpoint, options)
         error(string.format('The option "urlBuilder" of "colyseus.Client.new" is a function, not a %s.', type(options.urlBuilder)), 2)
     end
     local settings = Client.settingsOf(endpoint or Client.kDefaultEndpoint)
-    Client.checkProtocol(options.protocol or settings.protocol, 'colyseus.Client.new', 3)
+    settings.protocol = Client.checkProtocol(options.protocol or settings.protocol, settings.secure, 'colyseus.Client.new', 3)
     local client = setmetatable({settings = settings, urlBuilder = options.urlBuilder, ended = false, rooms = {}, calls = setmetatable({}, {__mode = 'k'})}, Client)
     client.http = HttpClient.new(client, options.headers)
     client.auth = Auth.new(client.http)
@@ -43,15 +44,18 @@ function Client.new(endpoint, options)
     return client
 end
 
--- Checks a transport, which is "ws" while the engine has no raw WebTransport sessions for "h3", raising at the caller `level` levels up.
-function Client.checkProtocol(protocol, name, level)
-    if protocol == nil or protocol == 'ws' then
-        return
+-- Returns a transport, `ws` when none is given, after it checks that it exists and that the endpoint is `secure` for `h3`, whose sessions always run over TLS, raising at the caller `level` levels up.
+function Client.checkProtocol(protocol, secure, name, level)
+    if protocol == nil then
+        return 'ws'
     end
-    if protocol == 'h3' then
-        error(string.format('The transport "h3" of "%s" needs the raw WebTransport sessions of the engine, which it does not have yet. Use the transport "ws".', name), level)
+    if protocol ~= 'ws' and protocol ~= 'h3' then
+        error(string.format('The transport of "%s" is "ws" or "h3", not "%s".', name, tostring(protocol)), level)
     end
-    error(string.format('The transport of "%s" is "ws" or "h3", not "%s".', name, tostring(protocol)), level)
+    if protocol == 'h3' and not secure then
+        error(string.format('The transport "h3" of "%s" needs a secure endpoint, an address that starts with "https://" or "wss://".', name), level)
+    end
+    return protocol
 end
 
 -- Follows a call of the client, which fails with the code `cancelled` once the owner of the client ended.
@@ -156,7 +160,7 @@ function Client:buildUrl(url)
     return built
 end
 
--- Returns the address of the WebSocket of a room of a seat reservation, with the query `parameters`, through the `urlBuilder` of the client when it has one.
+-- Returns the address of the connection of a room of a seat reservation, with the query `parameters`, through the `urlBuilder` of the client when it has one.
 function Client:roomEndpoint(reservation, parameters)
     local settings = self.settings
     local query = {}
@@ -181,7 +185,27 @@ function Client:roomEndpoint(reservation, parameters)
         base = settings.hostname .. self:portSuffix() .. settings.pathname
     end
     local path = '/' .. HttpClient.encodeComponent(reservation.processId or '') .. '/' .. HttpClient.encodeComponent(reservation.roomId)
-    return self:buildUrl((settings.secure and 'wss' or 'ws') .. '://' .. base .. path .. '?' .. table.concat(query, '&'))
+    local scheme = settings.protocol == 'h3' and 'http' or 'ws'
+    return self:buildUrl(scheme .. (settings.secure and 's' or '') .. '://' .. base .. path .. '?' .. table.concat(query, '&'))
+end
+
+-- Opens the connection of the seat of a reservation over the transport of the client, with the `reconnectionToken` and the `skipHandshake` of `reconnection`. A WebSocket names the seat in its address and a WebTransport session on its stream.
+function Client:openTransport(reservation, reconnection, handlers)
+    if self.settings.protocol == 'h3' then
+        local seat = {
+            roomId = reservation.roomId,
+            sessionId = reservation.sessionId,
+            reconnectionToken = reconnection.reconnectionToken,
+            skipHandshake = reconnection.skipHandshake,
+        }
+        return H3Transport.new(self:roomEndpoint(reservation, {}), seat, reservation.fingerprint, handlers)
+    end
+    local parameters = {
+        sessionId = reservation.sessionId,
+        reconnectionToken = reconnection.reconnectionToken,
+        skipHandshake = reconnection.skipHandshake and '1' or nil,
+    }
+    return WebSocketTransport.new(self:roomEndpoint(reservation, parameters), handlers)
 end
 
 -- Joins a room of the name, or creates one when none takes the client, and resolves with the `Room` once the server welcomes the client.
@@ -281,54 +305,27 @@ function Client:seat(reservation, call, owner)
     call.abort = function()
         room:finish(Protocol.kCloseCodes.consented)
     end
-    local parameters = {sessionId = reservation.sessionId}
-    if reservation.reconnectionToken ~= nil then
-        parameters.reconnectionToken = reservation.reconnectionToken
-    end
-    room:connect(self:roomEndpoint(reservation, parameters), call)
+    room:connect({reconnectionToken = reservation.reconnectionToken}, call)
 end
 
--- Measures the round trip to the server over a WebSocket of its own and resolves with it in milliseconds, the average of `pingCount` pings.
+-- Measures the round trip to the server over a connection of its own and resolves with it in milliseconds, the average of `pingCount` pings over the transport `ws` or the round trip that the session of the transport `h3` measures.
 function Client:getLatency(options)
     options = Room.checkOptions(options, Client.kLatencyOptions, 'client:getLatency', 3)
-    local timeout = Call.timeout(options, Client.kLatencyTimeout, 'client:getLatency', 3)
-    Client.checkProtocol(options.protocol, 'client:getLatency', 3)
+    local protocol = Client.checkProtocol(options.protocol, self.settings.secure, 'client:getLatency', 3)
+    local timeout = Call.timeout(options, Client.kLatencyTimeouts[protocol], 'client:getLatency', 3)
     local pingCount = options.pingCount or 1
     if math.type(pingCount) ~= 'integer' or pingCount < 1 then
         error('The option "pingCount" of "client:getLatency" is a whole number from 1.', 2)
     end
-    local address = string.gsub(self:httpEndpoint(''), '^http', 'ws', 1)
-    local socket = net.connectWebSocket(address)
+    local address = self:httpEndpoint('')
+    local probe = LatencyProbe.new()
     local call = Call.new('client:getLatency', function()
-        socket:close()
+        probe:close()
     end)
     self:track(call)
-    local latencies = {}
-    local sentAt = 0
-    local ping = function()
-        sentAt = datetime.now():millis()
-        socket:sendBinary(string.char(Protocol.kPing))
+    if not call.settled then
+        probe:measure(call, protocol, address, pingCount)
     end
-    socket:on('connected', ping)
-    socket:on('message', function()
-        latencies[#latencies + 1] = datetime.now():millis() - sentAt
-        if #latencies < pingCount then
-            ping()
-            return
-        end
-        local total = 0
-        for _, latency in ipairs(latencies) do
-            total = total + latency
-        end
-        call:resolve(total / #latencies)
-        socket:close()
-    end)
-    socket:on('error', function(message)
-        call:reject('connection', 'The latency of the Colyseus server could not be measured: ' .. message)
-    end)
-    socket:on('closed', function(code)
-        call:reject('closed', string.format('The Colyseus server closed the connection with the code %d before it answered every ping.', code))
-    end)
     return call:start(timeout, options)
 end
 

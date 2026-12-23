@@ -118,7 +118,11 @@ function InputHandle:send()
         self.pendingReckon = 0
     end
     writer:writeBytes(bytes)
-    room.socket:sendBinary(writer:toString())
+    if reliable then
+        room.transport:send(writer:toString())
+    else
+        room.transport:sendUnreliable(writer:toString())
+    end
 
     local seq
     if reliable then

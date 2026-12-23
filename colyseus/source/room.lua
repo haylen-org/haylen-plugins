@@ -1,9 +1,8 @@
--- A room of a Colyseus server that the client joined, over a WebSocket, with the names and the signatures of the official SDK. It decodes the state that the server keeps in sync, hands the messages of the server to the listeners of each type, answers requests and pings, and reconnects on its own when the connection drops, with the messages that the app sends meanwhile kept until the connection is back. Every time is in milliseconds, as in the SDK.
+-- A room of a Colyseus server that the client joined, over a WebSocket or a WebTransport session, with the names and the signatures of the official SDK. It decodes the state that the server keeps in sync, hands the messages of the server to the listeners of each type, answers requests and pings, and reconnects on its own when the connection drops, with the messages that the app sends meanwhile kept until the connection is back. Every time is in milliseconds, as in the SDK.
 local async = require('async')
 local collections = require('haylen.collections')
 local datetime = require('datetime')
 local log = require('haylen.log')
-local net = require('haylen.net')
 local signal = require('haylen.signal')
 local timer = require('haylen.timer')
 local Call = require('colyseus.call')
@@ -26,15 +25,14 @@ Room.kListenOptions = {owner = true, once = true}
 Room.kRequestOptions = {timeout = true, mode = true, owner = true, cancel = true}
 Room.kInputOptions = {mode = true, historySize = true, renderDelay = true, allowRewind = true}
 Room.kLeaveTimeout = 10000
-Room.warnedUnreliable = false
 
 function Room.__index(self, key)
     if key == 'state' then
         local decoder = rawget(self, 'decoder')
         return decoder and decoder.state
     elseif key == 'connected' then
-        local socket = rawget(self, 'socket')
-        return rawget(self, 'joinedAt') ~= nil and socket ~= nil and socket.state == 'open'
+        local transport = rawget(self, 'transport')
+        return rawget(self, 'joinedAt') ~= nil and transport ~= nil and transport:isOpen()
     end
     return Room[key]
 end
@@ -71,7 +69,7 @@ function Room.new(client, reservation, owner)
         decoder = nil,
         clock = RoomClock.new(),
         inputState = nil,
-        socket = nil,
+        transport = nil,
         writer = collections.newByteWriter(),
         joinedAt = nil,
         joinCall = nil,
@@ -230,16 +228,17 @@ function Room:frame(code, messageType, payload)
     return writer:toString()
 end
 
--- Sends the bytes of a message. A message that waits for the connection with `delivery` set to `enqueue` waits while it is down, and one that may be lost with `unreliable` leaves on the one reliable channel of the WebSocket, as in the SDK.
+-- Sends the bytes of a message. A message that waits for the connection with `delivery` set to `enqueue` waits while it is down, and one that may be lost with `unreliable` leaves on the unreliable channel of the transport.
 function Room:transmit(data, delivery)
     if self.leaveCode ~= nil then
         return
     end
     if self.connected then
         if delivery == 'unreliable' then
-            Room.warnUnreliable()
+            self.transport:sendUnreliable(data)
+        else
+            self.transport:send(data)
         end
-        self.socket:sendBinary(data)
         return
     end
     if delivery ~= 'enqueue' then
@@ -250,14 +249,6 @@ function Room:transmit(data, delivery)
     while #enqueued > self.reconnection.maxEnqueuedMessages do
         table.remove(enqueued, 1)
     end
-end
-
-function Room.warnUnreliable()
-    if Room.warnedUnreliable then
-        return
-    end
-    Room.warnedUnreliable = true
-    log.warning('The WebSocket of a Colyseus room has no unreliable channel, so the messages that may be lost travel on its reliable channel. The transport "h3" carries them as datagrams once the engine has raw WebTransport sessions.')
 end
 
 -- Sends a message and resolves with what the handler of its type on the server returns, or fails with the code `rejected` when the handler rejects it, `server` when it fails, `closed` when the connection is down or ends first and `timeout` after the option `timeout`, `Room.defaultRequestTimeout` milliseconds by default. The option `mode` is `reliable`, the default, or `unreliable`.
@@ -310,7 +301,7 @@ function Room:ping(callback)
         return
     end
     self.pings[#self.pings + 1] = {callback = callback, sentAt = datetime.now():millis()}
-    self.socket:sendBinary(string.char(Protocol.kPing))
+    self.transport:send(string.char(Protocol.kPing))
 end
 
 -- Leaves the room and resolves with the close code. A consented leave, the default, tells the server and ends the reconnection, while `consented` set to `false` closes the connection as a drop, after which the room reconnects as usual. The options take the `owner`, the `cancel` and the `timeout` in milliseconds of the promise.
@@ -329,8 +320,8 @@ function Room:leave(consented, options)
         call:resolve(code)
     end, {once = true})
     if consented == false then
-        if self.socket ~= nil then
-            self.socket:close(Protocol.kCloseCodes.mayTryReconnect)
+        if self.transport ~= nil then
+            self.transport:close(Protocol.kCloseCodes.mayTryReconnect)
         else
             self:finish(Protocol.kCloseCodes.consented)
         end
@@ -346,10 +337,10 @@ function Room:leaveWithConsent()
         return
     end
     self.leaving = true
-    if self.reconnection.isReconnecting or self.socket == nil then
+    if self.reconnection.isReconnecting or self.transport == nil then
         self:finish(Protocol.kCloseCodes.consented)
     elseif self.connected then
-        self.socket:sendBinary(string.char(Protocol.kLeaveRoom))
+        self.transport:send(string.char(Protocol.kLeaveRoom))
     elseif self.joinedAt ~= nil then
         self:finish(Protocol.kCloseCodes.consented)
     end
@@ -373,35 +364,43 @@ function Room:finish(code, reason)
     end
     local ok, failure = pcall(self.signals.leave.emit, self.signals.leave, code, reason or '')
     self:removeAllListeners()
-    if self.socket ~= nil and self.socket.state ~= 'closed' then
-        self.socket:close()
+    if self.transport ~= nil then
+        self.transport:close()
     end
     if not ok then
         error(failure, 0)
     end
 end
 
--- Opens the connection to the address of the room for a join or a reconnection, settling `call` once the server welcomes the client.
-function Room:connect(url, call)
+-- Opens the connection of the room, settling `call` once the server welcomes the client. A reconnection gives the `reconnectionToken` of the seat and `skipHandshake`, which asks the server to leave out the description of the state that the room already has.
+function Room:connect(reconnection, call)
     self.joinCall = call
-    self.url = url
-    local socket = net.connectWebSocket(url)
-    self.socket = socket
-    socket:on('message', function(data, binary)
-        if socket == self.socket and binary and self.leaveCode == nil then
-            self:receive(data)
-        end
-    end)
-    socket:on('error', function(message)
-        if socket == self.socket then
-            self:failConnection(message)
-        end
-    end)
-    socket:on('closed', function(code, reason)
-        if socket == self.socket then
-            self:onClosed(code, reason)
-        end
-    end)
+    local transport
+    local handlers = {
+        message = function(data)
+            if transport == self.transport and self.leaveCode == nil then
+                self:receive(data)
+            end
+        end,
+        failed = function(message)
+            if transport == self.transport then
+                self:failConnection(message)
+            end
+        end,
+        closed = function(code, reason)
+            if transport == self.transport then
+                self:onClosed(code, reason)
+            end
+        end,
+    }
+    local ok, opened = pcall(self.client.openTransport, self.client, self.reservation, reconnection, handlers)
+    if not ok then
+        self:failConnection(tostring(opened))
+        self:onClosed(Protocol.kCloseCodes.abnormalClosure, 'The connection did not open.')
+        return
+    end
+    transport = opened
+    self.transport = opened
 end
 
 function Room:failConnection(message)
@@ -427,12 +426,12 @@ function Room:onClosed(code, reason)
         self:finish(self.leaving and Protocol.kCloseCodes.consented or code, reason)
         return
     end
-    if self.reconnection.isReconnecting then
-        self:retry()
-        return
-    end
     if not Protocol.kDropCodes[code] then
         self:finish(code, reason)
+        return
+    end
+    if self.reconnection.isReconnecting then
+        self:retry()
         return
     end
     if self.leaving then
@@ -475,7 +474,7 @@ function Room:retry()
     self.retryTimer = timer.after(delay / 1000, function()
         self.retryTimer = nil
         local token = string.match(self.reconnectionToken, ':(.*)$')
-        self:connect(self.client:roomEndpoint(self.reservation, {reconnectionToken = token, skipHandshake = '1'}), nil)
+        self:connect({reconnectionToken = token, skipHandshake = true}, nil)
     end, {processMode = 'always', unscaled = true})
 end
 
@@ -639,11 +638,11 @@ function Room:welcome(token)
         self.joinedAt = datetime.now():millis()
     end
     self.reconnection.isReconnecting = false
-    self.socket:sendBinary(string.char(Protocol.kJoinRoom))
+    self.transport:send(string.char(Protocol.kJoinRoom))
     local enqueued = self.reconnection.enqueuedMessages
     self.reconnection.enqueuedMessages = {}
     for _, message in ipairs(enqueued) do
-        self.socket:sendBinary(message.data)
+        self.transport:send(message.data)
     end
     if self.leaving then
         self:leaveWithConsent()

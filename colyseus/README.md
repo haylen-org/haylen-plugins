@@ -1,6 +1,6 @@
 # 🛰️ Colyseus
 
-The Colyseus plugin for [Haylen](https://github.com/haylen-org/haylen) apps is the client of [Colyseus](https://colyseus.io), the multiplayer framework of Node.js, written in Lua alone. It asks the matchmaker of the server for a seat, joins the room over a WebSocket, decodes the state of the room from the binary form of its schemas into plain Lua tables, with no copy of the schemas of the server, calls the listeners of its changes, smooths and predicts the fields of the state between the patches of the server, sends and receives messages and requests, and reconnects on its own when the connection drops.
+The Colyseus plugin for [Haylen](https://github.com/haylen-org/haylen) apps is the client of [Colyseus](https://colyseus.io), the multiplayer framework of Node.js, written in Lua alone. It asks the matchmaker of the server for a seat, joins the room over a WebSocket or a WebTransport session, decodes the state of the room from the binary form of its schemas into plain Lua tables, with no copy of the schemas of the server, calls the listeners of its changes, smooths and predicts the fields of the state between the patches of the server, sends and receives messages and requests, and reconnects on its own when the connection drops.
 
 The API has the names, the arguments and the defaults of the official JavaScript SDK of Colyseus, `@colyseus/sdk`, so its documentation and its examples read the same in Lua, with the few changes of form that Lua needs, which [From the SDK to Lua](#from-the-sdk-to-lua) lists.
 
@@ -40,13 +40,21 @@ The [networking guide of Haylen](https://github.com/haylen-org/haylen/blob/main/
 
 ## How a room connects
 
-- **Matchmaking.** A join asks the matchmaker of the server over HTTP for a seat in a room, through the route `/matchmake/<method>/<room>` with the join options as JSON, and the server answers with a seat reservation. The client then opens the WebSocket of that seat, and the join resolves once the server welcomes the client with the description of the state.
-- **Messages.** A message has a type, a string or a whole number, and a payload that travels as MessagePack through a [codec](https://github.com/haylen-org/haylen/blob/main/docs/lua-api/net.md#netnewmessagepackoptions) of `haylen.net`, which `room:send` writes and `room:onMessage` reads. The head of every message is written with the byte writer of `haylen.collections` and every message leaves as one binary frame of the WebSocket. A request, `room:request`, is a message whose handler on the server answers the client, so the app awaits its result.
+- **Matchmaking.** A join asks the matchmaker of the server over HTTP for a seat in a room, through the route `/matchmake/<method>/<room>` with the join options as JSON, and the server answers with a seat reservation. The client then opens the connection of that seat, and the join resolves once the server welcomes the client with the description of the state.
+- **Messages.** A message has a type, a string or a whole number, and a payload that travels as MessagePack through a [codec](https://github.com/haylen-org/haylen/blob/main/docs/lua-api/net.md#netnewmessagepackoptions) of `haylen.net`, which `room:send` writes and `room:onMessage` reads. The head of every message is written with the byte writer of `haylen.collections` and every message leaves as one binary frame of the WebSocket, or with its length in front of it on the stream of a WebTransport session. A request, `room:request`, is a message whose handler on the server answers the client, so the app awaits its result.
 - **Dates and `undefined`.** The server writes a JavaScript `Date` as the timestamp of MessagePack, which reads as a [`MessagePackTimestamp`](https://github.com/haylen-org/haylen/blob/main/docs/lua-api/net.md#messagepacktimestamp) of `haylen.net` with its `seconds` and `nanoseconds`, and a timestamp that the app makes with `net.messagePackTimestamp` reaches the server as a `Date`. The server writes an `undefined` as the MessagePack extension of type `0`, which reads as `nil`. The codec of the plugin is its own, so the app and other plugins give the same types to extensions of theirs.
-- **Reconnection.** A connection that drops with one of the codes of a drop, `1001`, `1005`, `1006` or `4010`, calls the listeners of `room:onDrop` and reconnects with the reconnection token of the room after a delay that grows with each attempt, while the messages that `room:send` sends meanwhile wait, up to `maxEnqueuedMessages`, and leave once the connection is back. A room that joined less than `minUptime` milliseconds before the drop leaves instead, since its server most likely refused it. Every other close leaves the room and calls the listeners of `room:onLeave`. The settings and the state of the reconnection live in `room.reconnection`, as in the SDK.
+- **Reconnection.** A connection that drops with one of the codes of a drop, `1001`, `1005`, `1006` or `4010`, calls the listeners of `room:onDrop` and reconnects with the reconnection token of the room after a delay that grows with each attempt, while the messages that `room:send` sends meanwhile wait, up to `maxEnqueuedMessages`, and leave once the connection is back. A room that joined less than `minUptime` milliseconds before the drop leaves instead, since its server most likely refused it. Every other close, also one that ends an attempt to reconnect, such as the `4003` of a server that no longer keeps the seat, leaves the room and calls the listeners of `room:onLeave`. The settings and the state of the reconnection live in `room.reconnection`, as in the SDK.
 - **Inputs and the clock.** A room whose server declares an input schema with `defineInput` describes it in the welcome, and `room:input()` returns its handle. The app writes the fields of `input.data` and calls `input:send()` once a step, which sends only the fields that changed, numbered from 1. The server stamps its messages with its time and the number of the last input that it processed, which the plugin reads to measure the round trip of each input and to estimate the time of the server in `room.clock`.
 - **Owners and time.** Every time of the plugin is in milliseconds, as in the SDK. Every call that waits returns a promise and takes, after the arguments of the SDK, a table with an `owner`, a `cancel` and a `timeout`, and fails with the code `cancelled` when its owner ends or its cancellation cancels first, and with the code `timeout` when its time runs out. Every listener takes an `owner` and ends with it. The client and each room are born with an owner: a room belongs to the `owner` of its join, or to the [default owner](https://github.com/haylen-org/haylen/blob/main/docs/lua-api/events.md#owners) without one, and leaves with consent once that owner ends, and a client ends with the `owner` of `colyseus.Client.new`, or with the default owner without one. Every listener of a room ends once the room leaves, however it leaves. The waits of the plugin count real time, so the pause of the app and its time scale never stop a reconnection or a request.
-- **Transports.** The plugin joins rooms over a WebSocket, the transport `ws` of Colyseus, which carries every message on its one reliable channel, so `room:sendUnreliable`, the unreliable requests and the unreliable inputs arrive reliably and the plugin writes a warning once, as the SDK does. The transport `h3` of Colyseus runs over raw sessions of WebTransport with their datagrams, which arrive with the raw WebTransport sessions of the engine, so until then a client or a measure of latency with the transport `h3` raises an error that says so.
+- **Transports.** The option `protocol` of a client names the transport of its rooms. The transport `ws`, the default, is a WebSocket, which carries every message on its one reliable channel, so `room:sendUnreliable`, the unreliable requests and the unreliable inputs arrive reliably and the plugin writes a warning once. The transport `h3` is a [WebTransport session](https://github.com/haylen-org/haylen/blob/main/docs/lua-api/net.md) over HTTP/3, for a server that runs the `H3Transport` of Colyseus: the reliable messages travel in order on one stream, and the messages that may be lost travel as datagrams, so a lost one never holds the others back. A message that may be lost and is larger than a datagram travels on the stream, with a warning once.
+
+The transport `h3` needs a secure endpoint, whose matchmaking runs over HTTPS on the same host and port:
+
+```lua
+local colyseus = require('colyseus')
+
+local client = colyseus.Client.new('https://play.example.com', {protocol = 'h3'})
+```
 
 ## How the state decodes
 
@@ -249,8 +257,8 @@ Makes a [`Client`](#client) of the server at `endpoint`, an address with the sch
 | Option | Type | Default | Description |
 | --- | --- | --- | --- |
 | `headers` | table | none | The headers that every HTTP request of the client sends. |
-| `urlBuilder` | function | none | `urlBuilder(url)`, which returns the address that the client reaches instead of `url`, for every HTTP request and every WebSocket of a room, such as an address through a proxy. |
-| `protocol` | string | `ws` | The transport of the rooms. Only `ws` runs, as [How a room connects](#how-a-room-connects) explains. |
+| `urlBuilder` | function | none | `urlBuilder(url)`, which returns the address that the client reaches instead of `url`, for every HTTP request and every connection of a room, such as an address through a proxy. With the transport `h3`, a room opens its session at the host and port of the address that it returns. |
+| `protocol` | string | `ws` | The transport of the rooms, `ws` or `h3`, as [How a room connects](#how-a-room-connects) explains. |
 | `owner` | table or userdata | the default owner | An object, such as an autoload, whose end ends the client: every room that it joined leaves with consent, every call that it waits for fails with the code `cancelled`, every listener of `client.auth` ends, and every later call fails with the code `cancelled`. |
 
 ### colyseus.Client.selectByLatency(endpoints, clientOptions, latencyOptions)
@@ -314,7 +322,7 @@ The milliseconds that `room:request` waits by default, `10000`, which the app ma
 
 ### Client
 
-A client of one server. Every method that joins a room resolves with the [`Room`](#room) once the server welcomed the client, and takes after the arguments of the SDK the options `owner`, `cancel` and `timeout`, 30000 milliseconds by default. The `owner` of a join, such as a scene, gives the join up when it ends first and then owns the room, which leaves with consent once the owner ends. A join fails with the code `server` and the status and the body of the answer in `data` when the matchmaker refuses it, `network` when the server does not answer, `connection` or `closed` when the WebSocket of the room fails or closes before the welcome, `timeout` and `cancelled`.
+A client of one server. Every method that joins a room resolves with the [`Room`](#room) once the server welcomed the client, and takes after the arguments of the SDK the options `owner`, `cancel` and `timeout`, 30000 milliseconds by default. The `owner` of a join, such as a scene, gives the join up when it ends first and then owns the room, which leaves with consent once the owner ends. A join fails with the code `server` and the status and the body of the answer in `data` when the matchmaker refuses it, `network` when the server does not answer, `connection` or `closed` when the connection of the room fails or closes before the welcome, `timeout` and `cancelled`.
 
 | Method | Description |
 | --- | --- |
@@ -324,7 +332,7 @@ A client of one server. Every method that joins a room resolves with the [`Room`
 | `client:joinById(roomId, joinOptions, options)` | Joins the room with the ID. |
 | `client:reconnect(reconnectionToken, options)` | Joins again a room that the client left without consent, with the `room.reconnectionToken` that it had, such as after the app restarted. |
 | `client:consumeSeatReservation(reservation, options)` | Joins the room of a seat reservation that the matchmaker made, such as one that a server of the app asked for on behalf of the player. |
-| `client:getLatency(options)` | Measures the round trip to the server over a WebSocket of its own and resolves with it in milliseconds, the average of `pingCount` pings, one by default, within the `timeout` of 1500 milliseconds by default. The option `protocol` is `ws`, as the option of the client. |
+| `client:getLatency(options)` | Measures the round trip to the server over a connection of its own and resolves with it in milliseconds. The option `protocol` is `ws`, the default whatever the transport of the client, or `h3`. The transport `ws` answers the average of `pingCount` pings, one by default, within a `timeout` of 1500 milliseconds by default. The transport `h3` answers the round trip that the session measures itself, about a second after it opens, within a `timeout` of 5000 milliseconds by default. |
 
 #### client.http
 
@@ -434,7 +442,7 @@ A room that the client joined.
 | `room.roomId` | The ID of the room. |
 | `room.sessionId` | The ID of the client in the room. |
 | `room.state` | The root instance of the state, or `nil` before the first state. |
-| `room.connected` | Whether the WebSocket of the room is open. |
+| `room.connected` | Whether the room joined and its connection is open. |
 | `room.reconnectionToken` | The token with which `client:reconnect` joins the room again. |
 | `room.clock` | The [`RoomClock`](#roomclock) of the room. The app may replace it with a table that has the same methods. |
 | `room.reconnection` | The settings of the reconnection, which the app may change, in milliseconds: `enabled` (`true`), `maxRetries` (15), `delay` (100), `minDelay` (100), `maxDelay` (5000), `minUptime` (5000), `maxEnqueuedMessages` (10) and `backoff(attempt, delay)`, which returns the delay of an attempt, `math.floor(2 ^ attempt * delay)` by default, with its state in `retryCount`, `isReconnecting` and `enqueuedMessages`. |
@@ -462,7 +470,7 @@ Sends a message with a payload that travels as MessagePack. While the connection
 
 #### room:sendUnreliable(messageType, payload)
 
-Sends a message that may be lost, which leaves only while the connection is up and never waits for it. The WebSocket carries it on its reliable channel, as [How a room connects](#how-a-room-connects) explains.
+Sends a message that may be lost, which leaves only while the connection is up and never waits for it. The transport `h3` carries it as a datagram and the transport `ws` on its reliable channel, as [How a room connects](#how-a-room-connects) explains.
 
 #### room:sendBytes(messageType, bytes)
 
@@ -783,7 +791,10 @@ A `SetSchema`, a `CollectionSchema` or a `StreamSchema` of the state, whose item
 | `The room has no state yet. Call "<function>" once the join resolved.` | The room of `colyseus.Callbacks.get` or `colyseus.Predict.get` has not joined yet. |
 | `The endpoint of "colyseus.Client.new" is an address or a table of settings, not a <type>.` | The endpoint of `colyseus.Client.new` is another type. |
 | `The Colyseus endpoint "<endpoint>" starts with "ws://", "wss://", "http://" or "https://".` | The address of an endpoint has another scheme. |
-| `The transport "h3" of "<function>" needs the raw WebTransport sessions of the engine, which it does not have yet. Use the transport "ws".` | The option `protocol` of `colyseus.Client.new` or `client:getLatency`, or the setting `protocol` of an endpoint, is `h3`. |
+| `The transport "h3" of "<function>" needs a secure endpoint, an address that starts with "https://" or "wss://".` | The option `protocol` of `colyseus.Client.new` or `client:getLatency`, or the setting `protocol` of an endpoint, is `h3`, and the endpoint is not secure. |
+| `The transport "h3" of a Colyseus client opens addresses that start with "https://", not "<url>".` | The `urlBuilder` of a client with the transport `h3` returned another address for a room, which fails the join with the code `connection`. |
+| `The fingerprint of the certificate in the seat reservation of the Colyseus server is no list of 32 bytes.` | The server answered the matchmaking with a damaged fingerprint, which fails the join with the code `connection`. |
+| `The Colyseus server sent bytes that hold no message.`, `The Colyseus server sent a message larger than the 16777216 bytes that the plugin takes.` or `The Colyseus server sent a datagram that ends inside a message.` | The connection of the transport `h3` carried damaged bytes, which closes it with the code `4002`. |
 | `The option "urlBuilder" of "colyseus.Client.new" is a function, not a <type>.` | The `urlBuilder` of a client is another value. |
 | `The transport of "<function>" is "ws" or "h3", not "<protocol>".` | The option or the setting `protocol` names another transport. |
 | `The "urlBuilder" of the Colyseus client returned a <type> for the address "<url>", not an address.` | The `urlBuilder` of a client returned no address. |
@@ -836,6 +847,10 @@ The sentences that `decoder:decode` returns for a damaged message say what is wr
 
 ## Limits
 
-- The rooms join over WebSockets alone, so the messages that may be lost travel reliably. The transport `h3` of Colyseus, with its datagrams, arrives with the raw WebTransport sessions of the engine, as [How a room connects](#how-a-room-connects) explains.
+- The messages that may be lost travel reliably over the transport `ws`, since a WebSocket has no other channel.
+- The transport `h3` needs UDP between the device and the server, which some networks block. A join over such a network fails with the code `connection`, and the app may then join with a client of the transport `ws`.
+- A server for development of the transport `h3` signs its own certificate and sends its fingerprint in the seat reservation, which the session of the room trusts. The matchmaking runs over HTTPS before it, so the device or the browser has to trust that certificate too, and `client:getLatency` with `h3` measures only a server whose certificate the device trusts.
+- The token of `client.auth` reaches the server with the matchmaking alone over the transport `h3`, since a session of Colyseus carries no headers and no query.
+- A browser that does not measure the round trip of its WebTransport sessions ends `client:getLatency` of `h3` with the code `timeout`.
 - The matchmaking cannot sign in with a provider, since an app has no window of a browser that answers the page that opened it, as `auth:signInWithProvider` explains.
 - An item of an array lands at most 65536 places past the end of the array in one message, which bounds the memory that the holes of a hostile message take. The arrays that a view of the server filters never come near it.
