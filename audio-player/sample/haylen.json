@@ -26,5 +26,9 @@
     },
     "plugins": {
         "audio-player": {"path": ".."}
+    },
+    "profiles": {
+        "watch": {"formats": ["wear"]},
+        "car": {"formats": ["automotive"]}
     }
 }

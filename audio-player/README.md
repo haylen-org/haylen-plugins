@@ -41,7 +41,7 @@ Without `--reference`, the command copies the plugin into `plugins/audio-player/
 | --- | --- | --- | --- |
 | `channelName` | Android | `'Playback'` | The name of the notification channel of the media notification, which the person sees in the settings of the app. |
 | `cacheSize` | Android | `268435456` | The bytes of the disk cache of remote items, 256 MiB, which drops the items that played longest ago first. |
-| `libraryWait` | Android | `4` | The seconds that the service waits for the Lua library of the app to answer a folder that a car or a watch asks for while the app starts. |
+| `libraryWait` | Android | `4` | The seconds that a car, a watch or the assistant waits for the Lua library of the app to answer a folder that the plugin did not keep yet. |
 
 ## Setup
 
@@ -188,7 +188,7 @@ audioPlayer.addLibrary({
 }, {owner = scene})
 ```
 
-A car that starts the app without a window asks the service for a folder before Lua runs. The service waits `libraryWait` seconds for the library, and answers an empty folder after that, which the car shows until the app refreshes it.
+A car that starts the app without a window asks the service for a folder before Lua runs. The service holds the engine, so the app starts without a window, and the folder waits up to 30 seconds for the app to call `audioPlayer.addLibrary`. Add the library while the scene enters, before the app loads anything from the network. From then on a folder waits `libraryWait` seconds for the answer of its `children` function, and an empty folder shows after that until the app refreshes it. The function `haylen.launchReason()` returns `'mediaBrowser'` in such a start, so an app can leave the choice of what plays to the car.
 
 ### Events
 
@@ -224,15 +224,29 @@ The event `failed` tells of an item that did not play, with the code `failed` an
 
 ## Sample
 
-The app in `sample/` references the plugin with `"path": ".."`. It plays a queue of two tracks of the sample through the mixer, shows it in the controls with the artwork of the sample, lists it in the library and logs every event and command, with buttons that play, pause, skip, repeat, shuffle and stop. Its UI tests in `sample/ui-tests/` check the queue on iOS and the media notification on Android.
+The app in `sample/` references the plugin with `"path": ".."`. It plays a queue of two tracks of the sample through the mixer, shows it in the controls with the artwork of the sample, lists it in the library and logs every event and command, with buttons that play, pause, skip, repeat, shuffle and stop. The button "Play over the mixer" plays a tone through the mixer, plays a file through the player of the platform over it and logs how loud the mix is before, under and after the file.
 
 ```sh
 haylen app run sample --target macos
 haylen app run sample --target ios-simulator
 haylen app run sample --target android
 haylen app run sample --target web
+```
+
+Its build profiles make the sample for the other devices of Android: `watch` builds a Wear OS app, whose whole page scrolls with the crown and which logs the ambient mode, and `car` builds an app of Android Automotive OS, whose media center lists the library.
+
+```sh
+haylen app run sample --target android --profile watch
+haylen app run sample --target android --profile car
+```
+
+The UI tests in `sample/ui-tests/` check the queue and its controls, `MixerTests` checks that the mixer falls to a quarter under the player of the platform and comes back, `LibraryTests` browses and plays the library while the app is closed, as a car does, and `WatchTests` turns the crown of a watch and dims it to its ambient mode, for which the always-on screen of the watch must be on.
+
+```sh
 haylen app test sample --target ios-simulator
 haylen app test sample --target android
+haylen app test sample --target android --profile car --ui-test LibraryTests
+haylen app test sample --target android --profile watch --ui-test WatchTests
 ```
 
 ## Native API
