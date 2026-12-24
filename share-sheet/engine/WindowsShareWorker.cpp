@@ -1,5 +1,8 @@
 #include "WindowsShareWorker.hpp"
 
+#include <roapi.h>
+#include <wrl/wrappers/corewrappers.h>
+
 #include <utility>
 
 namespace share_sheet {
@@ -25,7 +28,7 @@ void WindowsShareWorker::post(std::function<void()> job) {
 }
 
 void WindowsShareWorker::run() {
-    winrt::init_apartment(winrt::apartment_type::multi_threaded);
+    const Microsoft::WRL::Wrappers::RoInitializeWrapper apartment(RO_INIT_MULTITHREADED);
     for (;;) {
         std::function<void()> job;
         {

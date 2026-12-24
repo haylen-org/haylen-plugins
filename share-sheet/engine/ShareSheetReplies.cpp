@@ -16,11 +16,4 @@ void ShareSheetReplies::resolve(const HaylenPlatformNativeRepliesReply& reply) {
     }
 }
 
-void ShareSheetReplies::emit(const HaylenPlatformNativeRepliesEvent& event) {
-    const std::lock_guard lock(mutex);
-    if (replies.table != nullptr) {
-        static_cast<const HaylenPlatformNativeRepliesTable*>(replies.table)->emit(replies.self, &event, nullptr);
-    }
-}
-
 } // namespace share_sheet

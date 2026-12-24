@@ -2,6 +2,9 @@
 
 #include <windows.h>
 
+#include <roapi.h>
+#include <wrl/wrappers/corewrappers.h>
+
 #include <winrt/Windows.ApplicationModel.DataTransfer.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
@@ -10,6 +13,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -41,6 +45,7 @@ class WindowsShare final {
     using Uri = winrt::Windows::Foundation::Uri;
     using StorageItems = winrt::Windows::Foundation::Collections::IVector<winrt::Windows::Storage::IStorageItem>;
 
+    void join();
     void present(HWND handle, WindowsShareSession::Showing showing);
     void listen(HWND handle, const DataTransferManager& manager);
     void fill(const DataRequestedEventArgs& args, const DataRequestDeferral& deferral) const;
@@ -49,6 +54,8 @@ class WindowsShare final {
     [[nodiscard]] static std::wstring readTitle(HWND handle);
     [[nodiscard]] static std::filesystem::path getFolder();
 
+    // The apartment of the frame thread, declared first so everything of the Windows Runtime below it is released before the thread leaves.
+    std::optional<Microsoft::WRL::Wrappers::RoInitializeWrapper> apartment;
     ShareSheetBridge bridge;
     std::shared_ptr<WindowsShareSession> session;
     WindowsShareWorker worker;

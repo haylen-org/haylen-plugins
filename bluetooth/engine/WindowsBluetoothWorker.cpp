@@ -1,5 +1,8 @@
 #include "WindowsBluetoothWorker.hpp"
 
+#include <roapi.h>
+#include <wrl/wrappers/corewrappers.h>
+
 #include <utility>
 
 namespace bluetooth {
@@ -43,7 +46,7 @@ void WindowsBluetoothWorker::end(std::function<void()> last) {
 }
 
 void WindowsBluetoothWorker::run() {
-    winrt::init_apartment(winrt::apartment_type::multi_threaded);
+    const Microsoft::WRL::Wrappers::RoInitializeWrapper apartment(RO_INIT_MULTITHREADED);
     for (;;) {
         std::function<void()> job;
         {

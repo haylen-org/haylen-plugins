@@ -3,6 +3,9 @@
 #define NOMINMAX
 #include <windows.h>
 
+#include <roapi.h>
+#include <wrl/wrappers/corewrappers.h>
+
 #include <winrt/Windows.Devices.Sensors.h>
 #include <winrt/Windows.Foundation.h>
 
@@ -58,7 +61,7 @@ struct MotionDevice::System {
 
       private:
         void run() {
-            winrt::init_apartment(winrt::apartment_type::multi_threaded);
+            const Microsoft::WRL::Wrappers::RoInitializeWrapper apartment(RO_INIT_MULTITHREADED);
             for (;;) {
                 std::function<void()> job;
                 {

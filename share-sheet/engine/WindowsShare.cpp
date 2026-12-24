@@ -24,6 +24,13 @@ void WindowsShare::show(std::uint64_t call, const HaylenPlatformNativeHandlesHan
         return;
     }
 
+    try {
+        join();
+    } catch (const winrt::hresult_error& error) {
+        bridge.fail(call, "failed", "Windows did not show its share UI: " + winrt::to_string(error.message()));
+        return;
+    }
+
     const auto handle = reinterpret_cast<HWND>(static_cast<std::uintptr_t>(handles.window));
     WindowsShareSession::Content content;
     if (request.text) {
@@ -50,13 +57,21 @@ void WindowsShare::show(std::uint64_t call, const HaylenPlatformNativeHandlesHan
     }
 }
 
-// The frame thread joins a single-threaded apartment of COM if it is in none yet, which the share UI of the window needs.
-void WindowsShare::present(HWND handle, WindowsShareSession::Showing showing) {
-    const HRESULT joined = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    if (FAILED(joined) && joined != RPC_E_CHANGED_MODE) {
-        winrt::throw_hresult(joined);
+// The first share joins the frame thread to a single-threaded apartment, which the share UI of the window needs, and the end of the object leaves it. A thread that is in an apartment of another kind already stays in that one.
+void WindowsShare::join() {
+    if (apartment) {
+        return;
     }
 
+    apartment.emplace(RO_INIT_SINGLETHREADED);
+    const HRESULT joined = *apartment;
+    if (FAILED(joined) && joined != RPC_E_CHANGED_MODE) {
+        apartment.reset();
+        winrt::throw_hresult(joined);
+    }
+}
+
+void WindowsShare::present(HWND handle, WindowsShareSession::Showing showing) {
     const auto interop = winrt::get_activation_factory<DataTransferManager, IDataTransferManagerInterop>();
     if (window != handle) {
         DataTransferManager manager{nullptr};
