@@ -9,6 +9,7 @@ This folder is the Haptic Feedback plugin of Haylen: the vibration of the device
 - The Lua API of `source/init.lua` is the same on every platform. A device that cannot play a call fails it with the code `unsupported` and the exact reason, a browser that refuses a vibration fails it with `denied`, and a refusal that nothing awaits is logged once per sentence and never stops the app.
 - The plugin never guesses what the device felt. It answers what the platform tells, and `README.md` says where the platform tells nothing, such as the trackpad of a Mac.
 - The Android module declares `android.permission.VIBRATE`, a permission that Android grants at install, and checks it with `HaylenRequirements` before it vibrates.
+- Each engine, that of an embedded app included, has an engine part of its own, which starts and ends with it and answers that engine alone.
 - The rumble of gamepads belongs to the engine, as `input.rumble`, and never to this plugin.
 - Every change updates `README.md`, which documents the complete Lua API, the setup of each platform and what each platform answers, and the sample in `sample/`, which shows every call.
 

@@ -4,7 +4,7 @@ project(haptic-feedback-engine LANGUAGES CXX)
 
 find_package(haylen CONFIG REQUIRED)
 
-add_library(haylen-plugin-haptic-feedback HapticFeedbackBridge.cpp HapticFeedbackEngine.cpp HapticFeedbackPlugin.cpp)
+add_library(haylen-plugin-haptic-feedback HapticFeedbackBridge.cpp HapticFeedbackEngine.cpp HapticFeedbackPlugin.cpp HapticFeedbackReplies.cpp)
 target_link_libraries(haylen-plugin-haptic-feedback PRIVATE haylen::native)
 target_compile_features(haylen-plugin-haptic-feedback PRIVATE cxx_std_20)
 if(APPLE)
