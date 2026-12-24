@@ -36,7 +36,11 @@ using Microsoft::WRL::Wrappers::HStringReference;
 
 WindowsLocation::WindowsLocation(DeviceLocationBridge value) : bridge(std::move(value)) {}
 
-// A stop and a reset, which the Lua API of every app sends as it loads, end a watch that an earlier app of the process left running.
+WindowsLocation::~WindowsLocation() {
+    worker->end([this] { watching.reset(); });
+}
+
+// A stop and a reset, which the Lua API of every app sends as it loads, end a watch that the module left running before a reload.
 void WindowsLocation::handle(const HaylenPlatformNativeCallsCall& call) {
     const std::string_view method = DeviceLocationBridge::method(call);
     if (method == "device-location.current") {
@@ -68,7 +72,7 @@ void WindowsLocation::current(std::uint64_t call, const Json& params) {
     }
 
     // clang-format off
-    worker.post([this, call, precise = *precise, timeout = *timeout] {
+    worker->post([this, call, precise = *precise, timeout = *timeout] {
         if (!require(call, precise ? "preciseLocation" : "location")) {
             return;
         }
@@ -91,7 +95,7 @@ void WindowsLocation::watch(std::uint64_t call, const Json& params) {
     }
 
     // clang-format off
-    worker.post([this, call, precise = *precise, background = *background, distance = *distance] {
+    worker->post([this, call, precise = *precise, background = *background, distance = *distance] {
         if (!require(call, precise ? "preciseLocation" : "location") || (background && !require(call, "backgroundLocation"))) {
             return;
         }
@@ -111,7 +115,7 @@ void WindowsLocation::watch(std::uint64_t call, const Json& params) {
 
 void WindowsLocation::stop(std::uint64_t call) {
     // clang-format off
-    worker.post([this, call] {
+    worker->post([this, call] {
         watching.reset();
         bridge.succeed(call, nullptr);
     });
@@ -121,12 +125,12 @@ void WindowsLocation::stop(std::uint64_t call) {
 void WindowsLocation::answerPermission(std::uint64_t call, const Json& params, bool asking) {
     const std::string name = DeviceLocationBridge::readText(params, "name").value_or("");
     // clang-format off
-    worker.post([this, call, name, asking] {
+    worker->post([this, call, name, asking] {
         if (!DeviceLocationBridge::describePermission(name)) {
-            bridge.fail(call, "The plugin \"location\" adds no permission \"" + name + "\" on this platform.", "unsupported");
+            bridge.fail(call, "The plugin \"device-location\" adds no permission \"" + name + "\" on this platform.", "unsupported");
             return;
         }
-        const WindowsLocationPermission::Answer answer = asking ? WindowsLocationPermission::request() : WindowsLocationPermission::check();
+        const WindowsLocationPermission::Answer answer = asking ? WindowsLocationPermission::request(worker->getEnding()) : WindowsLocationPermission::check();
         if (answer.state == "unsupported") {
             bridge.fail(call, answer.message, "unsupported");
             return;
@@ -137,7 +141,7 @@ void WindowsLocation::answerPermission(std::uint64_t call, const Json& params, b
 }
 
 bool WindowsLocation::require(std::uint64_t call, std::string_view permission) const {
-    const WindowsLocationPermission::Answer answer = WindowsLocationPermission::request();
+    const WindowsLocationPermission::Answer answer = WindowsLocationPermission::request(worker->getEnding());
     if (answer.state == "granted" || answer.state == "unknown") {
         return true;
     }
@@ -183,8 +187,8 @@ void WindowsLocation::locate(std::uint64_t call, const GeolocatorPointer& geoloc
     }
 
     // clang-format off
-    const auto completed = Callback<IAsyncOperationCompletedHandler<Geoposition*>>([this, call, geolocator, precise, timeout](Fix* finished, AsyncStatus status) {
-        settle(call, finished, status, precise, timeout);
+    const auto completed = Callback<IAsyncOperationCompletedHandler<Geoposition*>>([answers = bridge, call, geolocator, precise, timeout](Fix* finished, AsyncStatus status) {
+        settle(answers, call, finished, status, precise, timeout);
         return S_OK;
     });
     // clang-format on
@@ -194,12 +198,12 @@ void WindowsLocation::locate(std::uint64_t call, const GeolocatorPointer& geoloc
     }
 }
 
-void WindowsLocation::settle(std::uint64_t call, Fix* finished, AsyncStatus status, bool precise, double timeout) const {
+void WindowsLocation::settle(const DeviceLocationBridge& answers, std::uint64_t call, Fix* finished, AsyncStatus status, bool precise, double timeout) {
     ComPtr<IGeoposition> position;
     if (status == AsyncStatus::Completed && SUCCEEDED(finished->GetResults(&position))) {
         const std::optional<Json> place = WindowsLocationPlace::read(position.Get());
         if (place) {
-            bridge.succeed(call, *place);
+            answers.succeed(call, *place);
             return;
         }
     }
@@ -210,35 +214,37 @@ void WindowsLocation::settle(std::uint64_t call, Fix* finished, AsyncStatus stat
         information->get_ErrorCode(&error);
     }
     if (error == E_ACCESSDENIED) {
-        bridge.fail(call, DeviceLocationBridge::refusal(precise ? "preciseLocation" : "location"), "denied");
+        answers.fail(call, DeviceLocationBridge::refusal(precise ? "preciseLocation" : "location"), "denied");
         return;
     }
     if (error == HRESULT_FROM_WIN32(ERROR_TIMEOUT)) {
-        bridge.fail(call, "No fix of the location came within " + DeviceLocationBridge::seconds(timeout) + " seconds.", "timeout");
+        answers.fail(call, "No fix of the location came within " + DeviceLocationBridge::seconds(timeout) + " seconds.", "timeout");
         return;
     }
-    bridge.fail(call, "The location is unknown: Windows answered " + describeResult(error) + ".", "locationUnknown");
+    answers.fail(call, "The location is unknown: Windows answered " + describeResult(error) + ".", "locationUnknown");
 }
 
 std::unique_ptr<WindowsLocationWatch> WindowsLocation::follow(std::uint64_t call, const GeolocatorPointer& geolocator) {
     EventRegistrationToken positions{};
     EventRegistrationToken statuses{};
     // clang-format off
-    const auto changed = Callback<ITypedEventHandler<Geolocator*, PositionChangedEventArgs*>>([this](IGeolocator*, IPositionChangedEventArgs* arguments) {
+    const auto changed = Callback<ITypedEventHandler<Geolocator*, PositionChangedEventArgs*>>([answers = bridge](IGeolocator*, IPositionChangedEventArgs* arguments) {
         ComPtr<IGeoposition> position;
         if (FAILED(arguments->get_Position(&position))) {
             return S_OK;
         }
         const std::optional<Json> place = WindowsLocationPlace::read(position.Get());
         if (place) {
-            bridge.emit("device-location.changed", *place, DeviceLocationBridge::Delivery::Batched);
+            answers.emit("device-location.changed", *place, DeviceLocationBridge::Delivery::Batched);
         }
         return S_OK;
     });
-    const auto statusChanged = Callback<ITypedEventHandler<Geolocator*, StatusChangedEventArgs*>>([this](IGeolocator*, IStatusChangedEventArgs* arguments) {
+    const auto statusChanged = Callback<ITypedEventHandler<Geolocator*, StatusChangedEventArgs*>>([this, thread = std::weak_ptr(worker)](IGeolocator*, IStatusChangedEventArgs* arguments) {
         PositionStatus status = PositionStatus::PositionStatus_Ready;
         if (SUCCEEDED(arguments->get_Status(&status)) && status == PositionStatus::PositionStatus_Disabled) {
-            worker.post(std::bind_front(&WindowsLocation::endWatch, this));
+            if (const std::shared_ptr<WindowsLocationWorker> jobs = thread.lock()) {
+                jobs->post(std::bind_front(&WindowsLocation::endWatch, this));
+            }
         }
         return S_OK;
     });

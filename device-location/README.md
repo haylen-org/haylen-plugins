@@ -82,7 +82,7 @@ Without `--reference`, the command copies the plugin into `plugins/device-locati
 local deviceLocation = require('device-location')
 ```
 
-Every function that talks to the native part returns a promise of a call of `haylen.bridge`, whose `await` inside a coroutine gives the answer, or `nil`, the message and a failure with `code`, `message` and `data`. A call asks for the permission it needs where the app does not hold it yet, the way `deviceLocation.requestPermission(name)` does: `location`, or `preciseLocation` for a precise call, and `backgroundLocation` too for a watch in the background. The updates belong to the process, so the Lua API of every app that starts stops updates that an earlier app left running.
+Every function that talks to the native part returns a promise of a call of `haylen.bridge`, whose `await` inside a coroutine gives the answer, or `nil`, the message and a failure with `code`, `message` and `data`. A call asks for the permission it needs where the app does not hold it yet, the way `deviceLocation.requestPermission(name)` does: `location`, or `preciseLocation` for a precise call, and `backgroundLocation` too for a watch in the background. The Lua API of every app that starts stops the updates that an earlier app left running, and on the desktops the updates belong to the engine of the app and end with it, so an embedded app never touches those of the app around it.
 
 A place is a table with these fields, where a field that the device does not know is `nil`:
 

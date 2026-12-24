@@ -4,7 +4,7 @@ project(device-location-engine LANGUAGES CXX)
 
 find_package(haylen CONFIG REQUIRED)
 
-add_library(haylen-plugin-device-location DeviceLocationBridge.cpp DeviceLocationEngine.cpp)
+add_library(haylen-plugin-device-location DeviceLocationBridge.cpp DeviceLocationEngine.cpp DeviceLocationReplies.cpp)
 target_link_libraries(haylen-plugin-device-location PRIVATE haylen::native)
 target_compile_features(haylen-plugin-device-location PRIVATE cxx_std_20)
 if(APPLE)

@@ -18,8 +18,8 @@ class WindowsLocationPermission final {
     };
 
     [[nodiscard]] static Answer check();
-    // Shows the prompt of Windows while the settings ask the person, on the thread of the library, which waits for the answer.
-    [[nodiscard]] static Answer request();
+    // Shows the prompt of Windows while the settings ask the person, on the thread of the plugin, which waits for the answer until `ending` is set.
+    [[nodiscard]] static Answer request(HANDLE ending);
 
   private:
     using Status = ABI::Windows::Security::Authorization::AppCapabilityAccess::AppCapabilityAccessStatus;

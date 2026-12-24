@@ -60,7 +60,7 @@ class GeoClueSession final {
     enum class Waited { Answered, Unanswered, Abandoned };
 
     struct ConnectionClose {
-        void operator()(DBusConnection* connection) const;
+        void operator()(DBusConnection* bus) const;
     };
     struct MessageRelease {
         void operator()(DBusMessage* message) const;

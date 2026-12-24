@@ -4,6 +4,7 @@
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
+#include <future>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -20,8 +21,9 @@ class LinuxLocation final {
   public:
     static constexpr const auto& kMethods = DeviceLocationBridge::kMethods;
 
-    // The plugin lives as long as the process, since its thread of GeoClue belongs to it.
     explicit LinuxLocation(DeviceLocationBridge value);
+    // Ends the watch and the calls that wait without an answer, and waits for the threads, which stop at the next call to the system bus that returns.
+    ~LinuxLocation();
     LinuxLocation(const LinuxLocation&) = delete;
     LinuxLocation& operator=(const LinuxLocation&) = delete;
 
@@ -48,9 +50,9 @@ class LinuxLocation final {
     void forget(std::uint64_t call);
     void watch(std::uint64_t call, const Json& params);
     void stop(std::uint64_t call);
-    void answerPermission(std::uint64_t call) const;
+    void answerPermission(std::uint64_t call);
 
-    // The thread of GeoClue: it starts the client while the app wants the location, serves its updates and deadlines, stops it once nothing wants it, and ends when the library resets.
+    // The thread of GeoClue: it starts the client while the app wants the location, serves its updates and deadlines, stops it once nothing wants it, and ends with the plugin.
     void run();
     // Starts the thread of GeoClue where it does not run, and wakes it for what the frame thread asked, under the lock.
     void wakeLocked();
@@ -83,6 +85,8 @@ class LinuxLocation final {
     bool started = false;
     bool shutdown = false;
     std::thread worker;
+    // The questions about GeoClue that wait for the system bus, each on a thread of its own.
+    std::vector<std::future<void>> checks;
 };
 
 } // namespace device_location

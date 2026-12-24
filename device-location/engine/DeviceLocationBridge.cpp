@@ -2,10 +2,11 @@
 
 #include <array>
 #include <charconv>
+#include <utility>
 
 namespace device_location {
 
-DeviceLocationBridge::DeviceLocationBridge(const Services& value) : services(value) {}
+DeviceLocationBridge::DeviceLocationBridge(std::shared_ptr<DeviceLocationReplies> value) : replies(std::move(value)) {}
 
 DeviceLocationBridge::Json DeviceLocationBridge::parse(const HaylenPlatformNativeCallsCall& call) {
     return Json::parse(std::string_view(call.params.data, call.params.size), nullptr, false);
@@ -91,7 +92,7 @@ void DeviceLocationBridge::emit(std::string_view event, const Json& payload, Del
     sent.name = text(event);
     sent.payload = text(json);
     sent.batched = delivery == Delivery::Batched;
-    static_cast<const HaylenPlatformNativeRepliesTable*>(services.replies.table)->emit(services.replies.self, &sent, nullptr);
+    replies->emit(sent);
 }
 
 void DeviceLocationBridge::resolve(std::uint64_t call, bool ok, std::string_view json) const {
@@ -100,7 +101,7 @@ void DeviceLocationBridge::resolve(std::uint64_t call, bool ok, std::string_view
     reply.id = call;
     reply.ok = ok;
     reply.value = text(json);
-    static_cast<const HaylenPlatformNativeRepliesTable*>(services.replies.table)->resolve(services.replies.self, &reply, nullptr);
+    replies->resolve(reply);
 }
 
 HaylenString DeviceLocationBridge::text(std::string_view value) {

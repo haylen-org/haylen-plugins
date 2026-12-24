@@ -24,7 +24,7 @@ WindowsLocationPermission::Answer WindowsLocationPermission::check() {
     return answer(status);
 }
 
-WindowsLocationPermission::Answer WindowsLocationPermission::request() {
+WindowsLocationPermission::Answer WindowsLocationPermission::request(HANDLE ending) {
     const ComPtr<IAppCapability> capability = create();
     AppCapabilityAccessStatus status{};
     if (!capability || FAILED(capability->CheckAccess(&status))) {
@@ -38,7 +38,7 @@ WindowsLocationPermission::Answer WindowsLocationPermission::request() {
     if (FAILED(capability->RequestAccessAsync(&operation))) {
         return {.state = "prompt", .message = ""};
     }
-    if (WindowsLocationAsync::wait(operation.Get()) != AsyncStatus::Completed || FAILED(operation->GetResults(&status))) {
+    if (WindowsLocationAsync::wait(operation.Get(), ending) != AsyncStatus::Completed || FAILED(operation->GetResults(&status))) {
         return {.state = "unknown", .message = ""};
     }
     return answer(status);

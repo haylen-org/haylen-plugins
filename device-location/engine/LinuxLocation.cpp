@@ -14,6 +14,19 @@ namespace device_location {
 
 LinuxLocation::LinuxLocation(DeviceLocationBridge value) : bridge(std::move(value)), threaded(dbus_threads_init_default() != 0) {}
 
+LinuxLocation::~LinuxLocation() {
+    std::unique_lock lock(mutex);
+    watching = false;
+    requests.clear();
+    shutdown = true;
+    wake.notify_one();
+    lock.unlock();
+
+    if (worker.joinable()) {
+        worker.join();
+    }
+}
+
 // A reset and a stop end only what the thread of GeoClue started, and every other call needs D-Bus to serve threads. GeoClue asks the person when a client starts and tells nothing before, so a check and a request answer the same, for every permission of the plugin.
 void LinuxLocation::handle(const HaylenPlatformNativeCallsCall& call) {
     const std::string_view method = DeviceLocationBridge::method(call);
@@ -43,19 +56,12 @@ void LinuxLocation::cancel(std::uint64_t call) {
     forget(call);
 }
 
-// Ends the thread of GeoClue and what an earlier app of the process left waiting, whose answers no app receives anymore.
+// Ends what the module left running before a reload, after which the thread stops the client, since nothing wants the location.
 void LinuxLocation::reset(std::uint64_t call) {
     std::unique_lock lock(mutex);
     stopWatchLocked();
-    failAllLocked("cancelled", "The app that asked for the location ended.");
-    shutdown = true;
-    wake.notify_one();
+    failAllLocked("cancelled", "The module that asked for the location loaded again.");
     lock.unlock();
-
-    if (worker.joinable()) {
-        worker.join();
-    }
-    markStopped();
     bridge.succeed(call, nullptr);
 }
 
@@ -118,17 +124,18 @@ void LinuxLocation::stop(std::uint64_t call) {
 }
 
 // Tells whether GeoClue runs on the system bus, or starts there when asked, on a thread of its own so the frame thread never waits for the bus.
-void LinuxLocation::answerPermission(std::uint64_t call) const {
+void LinuxLocation::answerPermission(std::uint64_t call) {
+    std::erase_if(checks, [](const std::future<void>& check) { return check.wait_for(std::chrono::seconds::zero()) == std::future_status::ready; });
     try {
         // clang-format off
-        std::thread([this, call] {
+        checks.push_back(std::async(std::launch::async, [this, call] {
             const std::optional<std::string_view> missing = GeoClueSession::findMissing();
             if (missing) {
                 bridge.fail(call, *missing, "unsupported");
                 return;
             }
             bridge.succeed(call, "unknown");
-        }).detach();
+        }));
         // clang-format on
     } catch (const std::system_error&) {
         bridge.fail(call, "The plugin got no thread to ask the system bus on.", "locationUnknown");
@@ -192,7 +199,6 @@ void LinuxLocation::run() {
 
 void LinuxLocation::wakeLocked() {
     if (!worker.joinable()) {
-        shutdown = false;
         try {
             worker = std::thread(&LinuxLocation::run, this);
         } catch (const std::system_error&) {

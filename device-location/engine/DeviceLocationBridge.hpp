@@ -2,26 +2,23 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 
 #include <nlohmann/json.hpp>
 
+#include "DeviceLocationReplies.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
 namespace device_location {
 
-// The engine as the desktop half of the Device Location plugin talks to it: the calls it answers and the events it sends with JSON payloads through the services of the process, from any thread, the parameters of the calls it reads, and the methods and the sentences that every desktop shares.
+// The engine as the desktop half of the Device Location plugin talks to it: the calls it answers and the events it sends with JSON payloads through the replies of the engine that the part joined, from any thread, the parameters of the calls it reads, and the methods and the sentences that every desktop shares.
 class DeviceLocationBridge final {
   public:
     using Json = nlohmann::json;
-
-    // The services of the process that the engine part hands the bridge once.
-    struct Services {
-        HaylenObject replies{};
-    };
 
     // How the app receives an event: on its own, or in the one list of its name in each frame.
     enum class Delivery { Single, Batched };
@@ -29,7 +26,8 @@ class DeviceLocationBridge final {
     static constexpr std::array<std::string_view, 6> kMethods{"device-location.reset", "device-location.current", "device-location.watch", "device-location.stop", "device-location.permission", "device-location.requestPermission"};
     static constexpr std::string_view kLocationOff = "The location of the device is turned off. The person turns it on in the settings of the system.";
 
-    explicit DeviceLocationBridge(const Services& value);
+    // The bridge shares the replies with the engine part, so a copy that a callback of the system holds stays valid after the part stopped.
+    explicit DeviceLocationBridge(std::shared_ptr<DeviceLocationReplies> value);
 
     // Reads the parameters of a call, which are discarded JSON when the text is not JSON.
     [[nodiscard]] static Json parse(const HaylenPlatformNativeCallsCall& call);
@@ -57,7 +55,7 @@ class DeviceLocationBridge final {
 
     [[nodiscard]] static HaylenString text(std::string_view value);
 
-    Services services;
+    std::shared_ptr<DeviceLocationReplies> replies;
 };
 
 } // namespace device_location

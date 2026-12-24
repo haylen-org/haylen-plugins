@@ -23,10 +23,11 @@ class WindowsLocation final {
   public:
     static constexpr const auto& kMethods = DeviceLocationBridge::kMethods;
 
-    // The plugin lives as long as the process, since its thread and its watch belong to it.
     explicit WindowsLocation(DeviceLocationBridge value);
     WindowsLocation(const WindowsLocation&) = delete;
     WindowsLocation& operator=(const WindowsLocation&) = delete;
+    // Ends the watch and the prompt that waits, and waits for the thread. A fix on its way ends later within its timeout and answers nobody.
+    ~WindowsLocation();
 
     void handle(const HaylenPlatformNativeCallsCall& call);
     void cancel(std::uint64_t call) const;
@@ -47,9 +48,9 @@ class WindowsLocation final {
     [[nodiscard]] bool require(std::uint64_t call, std::string_view permission) const;
     // Makes a `Geolocator` at the accuracy the call asks for, or fails the call where Windows has no location or the person turned it off.
     [[nodiscard]] GeolocatorPointer open(std::uint64_t call, bool precise) const;
-    // Asks for a fresh fix, which ends on a thread of the Windows Runtime, so the thread of the library goes on meanwhile. The operation holds the `Geolocator` until it ends.
+    // Asks for a fresh fix, which ends on a thread of the Windows Runtime, so the thread of the plugin goes on meanwhile. The operation holds the `Geolocator` and a bridge of its own until it ends, which may be after the plugin.
     void locate(std::uint64_t call, const GeolocatorPointer& geolocator, bool precise, double timeout) const;
-    void settle(std::uint64_t call, Fix* finished, ABI::Windows::Foundation::AsyncStatus status, bool precise, double timeout) const;
+    static void settle(const DeviceLocationBridge& answers, std::uint64_t call, Fix* finished, ABI::Windows::Foundation::AsyncStatus status, bool precise, double timeout);
     // Sends every place of the `Geolocator` as a batched event, and ends the watch when the person turns the location off or Windows refuses it.
     [[nodiscard]] std::unique_ptr<WindowsLocationWatch> follow(std::uint64_t call, const GeolocatorPointer& geolocator);
     // Ends a watch that Windows stopped, with the refusal when the person took the location back and the sentence of a location that is off otherwise.
@@ -57,7 +58,8 @@ class WindowsLocation final {
 
     DeviceLocationBridge bridge;
     std::unique_ptr<WindowsLocationWatch> watching;
-    WindowsLocationWorker worker;
+    // The callbacks of a watch that ends may still run, so they reach the thread only while it is there.
+    std::shared_ptr<WindowsLocationWorker> worker = std::make_shared<WindowsLocationWorker>();
 };
 
 } // namespace device_location

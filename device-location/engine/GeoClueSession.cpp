@@ -8,9 +8,9 @@
 
 namespace device_location {
 
-void GeoClueSession::ConnectionClose::operator()(DBusConnection* connection) const {
-    dbus_connection_close(connection);
-    dbus_connection_unref(connection);
+void GeoClueSession::ConnectionClose::operator()(DBusConnection* bus) const {
+    dbus_connection_close(bus);
+    dbus_connection_unref(bus);
 }
 
 void GeoClueSession::MessageRelease::operator()(DBusMessage* message) const {
