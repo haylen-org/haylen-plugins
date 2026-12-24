@@ -70,7 +70,7 @@ self.gui = ui.mount(ui.safeArea{ui.column{
 | --- | --- | --- |
 | `webview.available()` | Boolean | Whether a web view shows on this platform, which is every platform but tvOS. |
 | `webview.new(options)` | `WebView` | Makes a web view with its page, which shows once `view:node` or `view:show` gives it a place. |
-| `webview.clearDataAsync(options)` | Promise of `true` | Clears the cookies, the cache and the storage of the pages of every web view of the app. |
+| `webview.clearDataAsync(options)` | Promise of `true` | Clears the cookies, the cache and the storage of the pages of every web view of the app. The options `cookies`, `cache` and `storage` are `true` by default, and `false` keeps what they name. The options `owner`, `cancel` and `timeout` are those of every call. |
 
 The options of `webview.new` are these:
 
@@ -94,9 +94,9 @@ A view without `url`, `file` and `html` opens `about:blank`, and a view takes on
 | Method | Meaning |
 | --- | --- |
 | `view:node(properties)` | The `nativeView` node that shows the page where it lies in a GUI, with the properties of a node, such as `grow`, `width`, `height` and `margin`. The node takes the focus by default, so gamepads and TV remotes reach the page, and `focusable = false` keeps the focus out of it. A view shows in one node at a time. |
-| `view:show(placement, options)` | Shows the view in a GUI of its own over the GUIs of the app: over the whole screen for `'screen'`, inside the safe area for `'safeArea'`, or in the rectangle `{left, top, width, height}` in units of the UI. The option `layer` is the layer of that GUI, 100 by default. A view that moves between the screen and the safe area opens its page again. |
-| `view:hide()` | Hides the view of `view:show`, which keeps its page. |
-| `view:close()` | Closes the GUI of `view:show` with its page. |
+| `view:show(placement, options)` | Shows the view in a GUI of its own over the GUIs of the app: over the whole screen for `'screen'`, inside the safe area for `'safeArea'`, or in the rectangle `{left, top, width, height}` in units of the UI. The option `layer` is the layer of that GUI, 100 for a view that does not show yet, and a view that shows keeps its layer without the option. A view that shows already moves with its page to the new place, while one that moves between the safe area and the screen or a rectangle, or to another layer, opens its page again. |
+| `view:hide()` | Hides the view of `view:show`, which keeps its page until `view:show` shows it again. A view in a node of the app hides with the property `visible` of its node. |
+| `view:close()` | Closes the GUI of `view:show` with its page. A view in a node of the app ends with its node. |
 | `view:load(options)` | Opens another page, with one of `url`, `file` and `html` and the `base` of `webview.new`. |
 | `view:goBack()`, `view:goForward()` | Moves in the history of the view. |
 | `view:reload()`, `view:stopLoading()` | Loads the page again, or stops the load. |
@@ -166,7 +166,7 @@ A wrong option raises a sentence at the call, such as `The option "url" is an ab
 | Pages of the web and of the package | Yes | Yes | Yes, the web for the sites that let other sites frame them | Yes | Yes |
 | `allow` and `urlBlocked` | Yes | Yes | For `view:load` alone, since a browser tells the app no address that a page opens by itself | Yes | Yes |
 | History, `urlChanged` and `titleChanged` | Yes | Yes | For the pages of the package and of the origin of the site, while `canGoBack` and `canGoForward` stay `false`, since a browser tells no page where it stands in its history | Yes | Yes |
-| `evaluateAsync` | Yes | Yes | For the pages of the package and of the origin of the site | Yes | Yes |
+| `evaluateAsync`, `reload` and `stopLoading` | Yes | Yes | For the pages of the package and of the origin of the site | Yes | Yes |
 | Messages of the page | Main frame | Main frame | Main frame | Main frame | Every frame of an allowed page, since WebKitGTK names no frame of a message |
 | `transparent` | Yes, except macOS, whose web view offers no public setting for it | Yes | Yes | Yes | No, since the X server paints the window of the view |
 | `clearDataAsync` | Yes | Yes | No, since a page clears no data of other sites | Yes | Yes |
@@ -181,7 +181,7 @@ A web view inside an app takes one of two shapes in the engines and the app fram
 
 ## Sample
 
-The app in `sample/` references the plugin with `"path": ".."`. Its page of the package tells the app that it is ready, sends the taps of its button and answers every message of the app, its link opens a page of the web whose own links to other sites open in the browser, and its buttons send messages, run a script, go back and clear the data. Its UI tests check the messages both ways, the scripts, the keyboard that moves between the page and the app and the way back from a page of the web, in the folder of each system in `sample/ui-tests/`.
+The app in `sample/` references the plugin with `"path": ".."`. Its page of the package tells the app that it is ready, sends the taps of its button and answers every message of the app, and its link opens a page of the web whose own links to other sites open in the browser. Its buttons send messages, run a script, go back and forward, load the page again, stop a load and clear the data, and three more show, hide and close a second page, whose text the app gives, over the first one in a rectangle that follows it. Its UI tests check the messages both ways, the scripts, the keyboard that moves between the page and the app, the history, the reload and the second page, in the folder of each system in `sample/ui-tests/`.
 
 ```sh
 haylen app run sample --target ios-simulator

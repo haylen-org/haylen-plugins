@@ -2,7 +2,7 @@ package com.haylen.app.uitests
 
 import org.junit.Test
 
-// The page of the package talks with the app both ways, answers the scripts of the app and goes back with the back button, which the log of the app and the page show.
+// The page of the package talks with the app both ways, answers the scripts of the app, moves in its history with the back button and the buttons of the app and loads again, and a second page shows over it, hides and closes, which the log of the app and the pages show.
 class WebViewTests : HaylenUiTestCase() {
     @Test
     fun thePageTalksWithTheApp() {
@@ -22,11 +22,37 @@ class WebViewTests : HaylenUiTestCase() {
     }
 
     @Test
-    fun theBackButtonGoesBackInThePage() {
+    fun theHistoryGoesBackAndForward() {
         waitFor("The page is ready.")
         tap("Open a page of the web")
         waitFor("Example Domain")
         device.pressBack()
         waitFor("Open a page of the web")
+        tap("Forward")
+        waitFor("Example Domain")
+    }
+
+    @Test
+    fun aReloadStartsThePageAgain() {
+        waitFor("The page is ready.")
+        tap("Send message")
+        waitFor("The app sent: Hello number 1 from Lua")
+        tap("Reload")
+        waitFor("No message from the app yet.")
+    }
+
+    @Test
+    fun theSecondPageShowsHidesAndCloses() {
+        waitFor("The page is ready.")
+        tap("Show second page")
+        waitFor("A second page")
+        saveScreenshot("second-page")
+        tap("Hide second page")
+        waitUntil("The second page still shows after its button hid it.") { element("A second page") == null }
+        tap("Show second page")
+        waitFor("A second page")
+        tap("Close second page")
+        waitUntil("The second page still shows after its button closed it.") { element("A second page") == null }
+        waitFor("Send a tap to the app")
     }
 }

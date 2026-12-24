@@ -11,7 +11,7 @@ This folder is the Web View plugin of Haylen: a web page inside a native view of
 - The page script of `source/page-script.lua` gives every page `window.haylen` before its own scripts run, and the messages of the page cross as JSON text, which only the main frame of an allowed page sends, wherever the system names the frame of a message.
 - The script of `view:evaluateAsync` runs inside the wrapper of the module, which returns the JSON of `{value}` or `{error}`, so every native part returns the text of the script as it is.
 - The engine part keeps a plugin for each engine, whose answers stop as that engine stops, while each page belongs to its view, which the platform may release later, so the `WebViewContent` of a view owns all that its page uses.
-- Every change updates `README.md`, which documents the complete Lua API, the page API, the setup of each platform and what each platform does, and the sample in `sample/`, which shows a page of the package that talks with the app and a page of the web.
+- Every change updates `README.md`, which documents the complete Lua API, the page API, the setup of each platform and what each platform does, and the sample in `sample/`, which shows a page of the package that talks with the app, a page of the web and a second page over the first one with `view:show`.
 
 ## Verify
 

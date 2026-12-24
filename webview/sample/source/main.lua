@@ -1,7 +1,8 @@
--- The sample of the Web View plugin. A page of the package tells the app that it is ready, sends the taps of its button and answers the messages of the app, which the log shows, and its link opens a page of the web. Only that site is allowed, so its own links to other sites open in the browser. The back button of the system goes back in the page while it can. Mouse, touch, keyboard, gamepads and TV remotes drive the buttons through the focus of the UI.
+-- The sample of the Web View plugin. A page of the package tells the app that it is ready, sends the taps of its button and answers the messages of the app, which the log shows, and its link opens a page of the web. Only that site is allowed, so its own links to other sites open in the browser. The back button of the system goes back in the page while it can. A second page, whose text the app gives, shows over the first one in a rectangle that follows it, hides and closes. Mouse, touch, keyboard, gamepads and TV remotes drive the buttons through the focus of the UI.
 local haylen = require('haylen')
 local scene = require('haylen.scene')
 local ui = require('haylen.ui')
+local viewport = require('haylen.viewport')
 local webview = require('webview')
 
 local Sample = {}
@@ -10,9 +11,10 @@ Sample.__index = Sample
 Sample.kMaxLines = 40
 Sample.kPage = 'web/index.html'
 Sample.kSite = 'https://example.com/'
+Sample.kSecondPage = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Second Page</title><link rel="stylesheet" href="page.css"></head><body><h1>A second page</h1><p>The app gave the text of this page, which shows over the first one.</p></body></html>'
 
 function Sample.new()
-    return setmetatable({lines = {}, messages = 0}, Sample)
+    return setmetatable({lines = {}, messages = 0, secondOpen = false}, Sample)
 end
 
 -- Writes a line at the end of the log, which keeps its last lines.
@@ -65,6 +67,60 @@ function Sample:runScript()
     end, {owner = self})
 end
 
+function Sample:stopLoading()
+    if not self.view.loading then
+        self:log('No page loads now.')
+        return
+    end
+    self.view:stopLoading()
+end
+
+-- The right half of the lower half of the first page, in units of the UI from the corner of the screen, as `view:show` takes a rectangle.
+function Sample:secondPlace(area)
+    local visible = viewport.visibleRect()
+    local _, unit = ui.scale()
+    return {
+        left = (area.x + area.width / 2 - visible.x) / unit,
+        top = (area.y + area.height / 2 - visible.y) / unit,
+        width = area.width / 2 / unit,
+        height = area.height / 2 / unit,
+    }
+end
+
+function Sample:showSecond()
+    self.area = self.gui:bounds('page')
+    self.secondOpen = true
+    self.second:show(self:secondPlace(self.area))
+end
+
+function Sample:hideSecond()
+    if not self.area then
+        self:log('The second page does not show.')
+        return
+    end
+    self.second:hide()
+    self.area = nil
+    self:log('The second page is hidden and stays open.')
+end
+
+function Sample:closeSecond()
+    if not self.secondOpen then
+        self:log('The second page is not open.')
+        return
+    end
+    self.second:close()
+    self.secondOpen = false
+    self.area = nil
+    self:log('The second page is closed.')
+end
+
+-- The second page follows the first one when the window changes its size or the device turns.
+function Sample:update()
+    if self.area and self.gui:bounds('page') ~= self.area then
+        self:showSecond()
+    end
+end
+
 function Sample:clearData()
     haylen.spawn(function()
         local _, message, failure = webview.clearDataAsync({owner = self}):await()
@@ -95,6 +151,13 @@ function Sample:listen()
     self.view:on('failed', function(event)
         self:log('The web view failed: ' .. event.message)
     end, {owner = self})
+    self.second:on('loaded', function()
+        self:log('The second page opened.')
+    end, {owner = self})
+    self.second:on('failed', function(event)
+        self.area = nil
+        self:log('The second page failed: ' .. event.message)
+    end, {owner = self})
 end
 
 function Sample:enter()
@@ -102,8 +165,9 @@ function Sample:enter()
     local page
     if available then
         self.view = webview.new({file = Sample.kPage, allow = {Sample.kSite}, owner = self})
+        self.second = webview.new({html = Sample.kSecondPage, base = 'web', owner = self})
         self:listen()
-        page = self.view:node({grow = 1})
+        page = self.view:node({id = 'page', grow = 1})
     else
         page = ui.label{text = 'This platform has no web view, so the page shows nowhere here.', grow = 1, wrap = true}
     end
@@ -118,11 +182,19 @@ function Sample:enter()
             ui.button{id = 'message', text = 'Send message', onClick = function() self:sendMessage() end, enabled = available},
             ui.button{id = 'script', text = 'Run script', onClick = function() self:runScript() end, enabled = available},
             ui.button{id = 'back', text = 'Back', onClick = function() self.view:goBack() end, enabled = available},
+            ui.button{id = 'forward', text = 'Forward', onClick = function() self.view:goForward() end, enabled = available},
+            ui.button{id = 'reload', text = 'Reload', onClick = function() self.view:reload() end, enabled = available},
+            ui.button{id = 'stop', text = 'Stop loading', onClick = function() self:stopLoading() end, enabled = available},
             ui.button{id = 'clear', text = 'Clear data', onClick = function() self:clearData() end, enabled = available},
         },
+        ui.row{gap = 16, wrap = true,
+            ui.button{id = 'show', text = 'Show second page', onClick = function() self:showSecond() end, enabled = available},
+            ui.button{id = 'hide', text = 'Hide second page', onClick = function() self:hideSecond() end, enabled = available},
+            ui.button{id = 'close', text = 'Close second page', onClick = function() self:closeSecond() end, enabled = available},
+        },
         ui.row{gap = 24, grow = 1,
-            ui.card{grow = 2, page},
-            ui.card{grow = 1, ui.scroll{id = 'log', grow = 1, ui.column{id = 'lines'}}},
+            ui.card{grow = 2, align = 'stretch', page},
+            ui.card{grow = 1, align = 'stretch', ui.scroll{id = 'log', grow = 1, ui.column{id = 'lines'}}},
         },
     }}, {owner = self})
 

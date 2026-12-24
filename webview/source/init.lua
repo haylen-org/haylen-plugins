@@ -24,6 +24,7 @@ Module.kClearOptions = {cookies = true, cache = true, storage = true, owner = tr
 Module.kExternal = {browser = true, block = true}
 Module.kEvents = {loadStarted = true, loaded = true, loadFailed = true, urlChanged = true, titleChanged = true, urlBlocked = true, message = true, failed = true}
 Module.kNodeId = 'webview'
+Module.kLayer = 100
 Module.kUnsupported = 'This platform has no web view, so the plugin "webview" shows no page here.'
 
 -- Checks the options of a function, which take only the keys that `known` names.
@@ -129,6 +130,8 @@ function WebView.new(options)
     view.number = nil
     view.gui = nil
     view.placement = nil
+    view.layer = nil
+    view.place = nil
     view.back = nil
     return view
 end
@@ -162,19 +165,33 @@ function WebView:node(properties)
         self:detach()
         self.signals.failed:emit({message = event.message})
     end
+    -- A node that the app builds again takes the page of the node it replaces, so only the end of the last node of the view ends the page.
+    local place = {}
+    self.place = place
+    node.onUnmount = function(event)
+        if self.place == place then
+            self:detach()
+        end
+        if properties.onUnmount then
+            properties.onUnmount(event)
+        end
+    end
     node.onNativeEvent = function(event)
         self:receive(event.kind, event.data and json.decode(event.data) or {})
     end
     return ui.nativeView(node)
 end
 
--- Shows the view over the GUIs of the app in a GUI of its own: over the whole screen for `screen`, inside the safe area for `safeArea`, or in the rectangle `{left, top, width, height}` in units of the UI over the screen. A view that moves between the safe area and the screen opens its page again.
+-- Shows the view over the GUIs of the app in a GUI of its own: over the whole screen for `screen`, inside the safe area for `safeArea`, or in the rectangle `{left, top, width, height}` in units of the UI over the screen. A view that moves between the safe area and the screen or to another layer opens its page again.
 function WebView:show(placement, options)
     options = Module.options(options, 'show', Module.kShowOptions)
     local properties = {id = Module.kNodeId, position = 'absolute'}
-    local mount = {layer = options.layer or 100, owner = self.owner}
+    local shown = self.gui ~= nil and self.gui.mounted
+    local mount = {layer = options.layer or (shown and self.layer) or Module.kLayer, owner = self.owner}
     if placement == 'screen' or placement == 'safeArea' then
         properties.inset = {left = 0, top = 0, right = 0, bottom = 0}
+        properties.width = 'auto'
+        properties.height = 'auto'
         mount.placement = placement == 'screen' and 'screen' or 'safe'
     elseif type(placement) == 'table' then
         for _, key in ipairs({'left', 'top', 'width', 'height'}) do
@@ -190,23 +207,22 @@ function WebView:show(placement, options)
         error(string.format('A web view shows over the "screen", inside the "safeArea" or in a rectangle, not %s.', tostring(placement)), 2)
     end
 
-    if self.gui and self.placement == mount.placement then
+    if shown and self.placement == mount.placement and self.layer == mount.layer then
         properties.id = nil
         properties.position = nil
         properties.visible = true
         self.gui:set(Module.kNodeId, properties)
         return
     end
-    if self.gui then
-        self:close()
-    end
+    self:close()
     self.placement = mount.placement
+    self.layer = mount.layer
     self.gui = ui.mount(ui.stack{self:node(properties)}, mount)
 end
 
 -- Hides the view that `show` placed, which keeps its page until `show` places it again.
 function WebView:hide()
-    if self.gui then
+    if self.gui and self.gui.mounted then
         self.gui:set(Module.kNodeId, {visible = false})
     end
 end
@@ -217,7 +233,6 @@ function WebView:close()
         self.gui:close()
         self.gui = nil
     end
-    self:detach()
 end
 
 -- Opens an address of the web, a file of the package or the text of a page in the view, as `webview.new` takes them.
@@ -308,9 +323,13 @@ function WebView:attach(number)
     end
 end
 
+-- Forgets the page of a node that left its GUI or failed, so nothing calls a page that is gone.
 function WebView:detach()
     self.number = nil
     self.state.attached = false
+    self.state.loading = false
+    self.state.canGoBack = false
+    self.state.canGoForward = false
     if self.back then
         self.back:disconnect()
         self.back = nil
