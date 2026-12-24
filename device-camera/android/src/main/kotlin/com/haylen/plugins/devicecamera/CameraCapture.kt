@@ -190,18 +190,16 @@ class CameraCapture(context: Context, private val id: String, private val size: 
 
         val lastX = size.width - 1
         val lastY = size.height - 1
-        var (startX, startY, columnX, columnY, rowX, rowY) = when (rotation.degrees) {
+        val (cornerX, cornerY, alongX, alongY, rowX, rowY) = when (rotation.degrees) {
             90 -> Walk(0, lastY, 0, -1, 1, 0)
             180 -> Walk(lastX, lastY, -1, 0, 0, -1)
             270 -> Walk(lastX, 0, 0, 1, -1, 0)
             else -> Walk(0, 0, 1, 0, 0, 1)
         }
-        if (rotation.mirrored) {
-            startX += columnX * (width - 1)
-            startY += columnY * (width - 1)
-            columnX = -columnX
-            columnY = -columnY
-        }
+        val startX = if (rotation.mirrored) cornerX + alongX * (width - 1) else cornerX
+        val startY = if (rotation.mirrored) cornerY + alongY * (width - 1) else cornerY
+        val columnX = if (rotation.mirrored) -alongX else alongX
+        val columnY = if (rotation.mirrored) -alongY else alongY
 
         val lumaBytes = planes[0]
         val blueBytes = planes[1]
