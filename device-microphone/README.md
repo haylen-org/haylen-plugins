@@ -77,14 +77,15 @@ An unknown key raises `Unknown option "<key>".`, another rate raises `The option
 
 ```lua
 local deviceMicrophone = require('device-microphone')
+local haylen = require('haylen')
 local scene = require('haylen.scene')
 
 scene.push({
     enter = function(self)
-        scene.spawn(self, function()
+        haylen.spawn(function()
             local started, message = deviceMicrophone.start({sampleRate = 16000, owner = self}):await()
             print(started and 'Recording at ' .. started.sampleRate .. ' Hz.' or message)
-        end)
+        end, {owner = self})
     end,
 })
 ```

@@ -46,14 +46,14 @@ function Sample:play(action)
         return
     end
 
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local _, message, failure = promise:await()
         if failure then
             self:log(string.format('The call "%s" failed with "%s": %s', action.code, tostring(failure.code), message))
             return
         end
         self:log(string.format('The call "%s" played.', action.code))
-    end)
+    end, {owner = self})
 end
 
 function Sample:enter()

@@ -72,16 +72,17 @@ Gives the list of the cameras, each `{id, name, facing}`, where `facing` is `'fr
 
 ```lua
 local deviceCamera = require('device-camera')
+local haylen = require('haylen')
 local scene = require('haylen.scene')
 
 scene.push({
     enter = function(self)
-        scene.spawn(self, function()
+        haylen.spawn(function()
             local cameras = deviceCamera.cameras():await()
             for _, found in ipairs(cameras or {}) do
                 print(found.name .. ' faces ' .. found.facing .. '.')
             end
-        end)
+        end, {owner = self})
     end,
 })
 ```
@@ -102,14 +103,15 @@ An unknown key raises `Unknown option "<key>".`, a `camera` that is not a string
 ```lua
 local deviceCamera = require('device-camera')
 local graphics2d = require('haylen.graphics2d')
+local haylen = require('haylen')
 local scene = require('haylen.scene')
 
 scene.push({
     enter = function(self)
-        scene.spawn(self, function()
+        haylen.spawn(function()
             local started, message = deviceCamera.start({facing = 'back', width = 1280, height = 720, owner = self}):await()
             print(started and started.width .. ' by ' .. started.height or message)
-        end)
+        end, {owner = self})
     end,
     render = function(self)
         local stream = deviceCamera.stream()

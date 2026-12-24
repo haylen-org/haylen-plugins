@@ -131,6 +131,7 @@ Options that are no table raise `The options of "deviceLocation.watch" are a tab
 
 ```lua
 local deviceLocation = require('device-location')
+local haylen = require('haylen')
 local scene = require('haylen.scene')
 
 scene.push({
@@ -138,12 +139,12 @@ scene.push({
         deviceLocation.onChanged(function(places)
             self.place = places[#places]
         end, {owner = self})
-        scene.spawn(self, function()
+        haylen.spawn(function()
             local _, message, failure = deviceLocation.watch({distance = 25, owner = self}):await()
             if failure then
                 print('No updates: ' .. message)
             end
-        end)
+        end, {owner = self})
     end,
 })
 ```

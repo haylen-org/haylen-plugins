@@ -75,19 +75,20 @@ A missing text raises `A message dialog needs a text.`. An unknown kind raises `
 
 ```lua
 local systemDialogs = require('system-dialogs')
+local haylen = require('haylen')
 local scene = require('haylen.scene')
 
 local Editor = {}
 
 function Editor:enter()
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local button = systemDialogs.message({title = 'Unsaved map', text = 'Save the changes before leaving?', kind = 'warning', buttons = {'Save', 'Discard', 'Cancel'}}):await()
         if button == 1 then
             print('Saving.')
         elseif button == 2 then
             print('Leaving without saving.')
         end
-    end)
+    end, {owner = self})
 end
 
 scene.push(Editor)

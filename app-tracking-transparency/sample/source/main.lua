@@ -48,7 +48,7 @@ end
 
 -- Runs the call in a task of the scene, which waits for the answer, such as the one of the prompt, and ends with the scene.
 function Sample:run(action)
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local result, message, failure = action.run():await()
         if failure then
             self:log(string.format('The call "%s" failed with "%s": %s', action.code, tostring(failure.code), message))
@@ -59,7 +59,7 @@ function Sample:run(action)
         if action.state then
             self:showState(result)
         end
-    end)
+    end, {owner = self})
 end
 
 function Sample:enter()

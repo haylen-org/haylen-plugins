@@ -32,14 +32,14 @@ end
 -- Runs a call of the plugin and logs its answer.
 function Sample:run(name, start)
     local promise = start()
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local result, message, failure = promise:await()
         if failure then
             self:log(string.format('%s failed with the code "%s": %s', name, tostring(failure.code), message))
             return
         end
         self:log(string.format('%s: %s', name, result == nil and 'done' or json.encode(result)))
-    end)
+    end, {owner = self})
 end
 
 function Sample:enter()

@@ -30,12 +30,12 @@ end
 
 -- Runs a call of the plugin in a task of the scene and logs its failure.
 function Sample:run(name, work)
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local ok, failure = pcall(work)
         if not ok then
             self:log(string.format('The step "%s" raised: %s', name, tostring(failure)))
         end
-    end)
+    end, {owner = self})
 end
 
 function Sample:state(name, call)
@@ -51,21 +51,21 @@ end
 
 -- Answers every line that a peer sends with a greeting, until the peer leaves.
 function Sample:serve(listener)
-    scene.spawn(self, function()
+    haylen.spawn(function()
         while true do
             local peer = listener:accept():await()
             if not peer then
                 return
             end
-            scene.spawn(self, function()
+            haylen.spawn(function()
                 local line = peer:receive():await()
                 if line and line ~= '' then
                     peer:send('Hello from the sample, ' .. line):await()
                 end
                 peer:close():await()
-            end)
+            end, {owner = self})
         end
-    end)
+    end, {owner = self})
 end
 
 function Sample:advertise()

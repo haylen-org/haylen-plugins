@@ -1,5 +1,4 @@
 -- The sample of the Device Microphone plugin: a button for every call of the plugin and of the permission `microphone`, the level of the microphone in two bars, a voice that plays the recording back and the answer of each call. The buttons take the mouse, touch, the keyboard, gamepads and TV remotes.
-local audio = require('haylen.audio')
 local haylen = require('haylen')
 local json = require('json')
 local deviceMicrophone = require('device-microphone')
@@ -18,7 +17,7 @@ Sample.actions = {
     {id = 'start', text = 'Start at 48000 Hz', code = 'deviceMicrophone.start({owner = self})', run = function(self) return deviceMicrophone.start({owner = self}) end},
     {id = 'speech', text = 'Start at 16000 Hz', code = 'deviceMicrophone.start({sampleRate = 16000, owner = self})', run = function(self) return deviceMicrophone.start({sampleRate = 16000, owner = self}) end},
     {id = 'play', text = 'Play it back', code = 'deviceMicrophone.stream():play()', playback = true},
-    {id = 'quiet', text = 'Stop playing it back', code = 'audio.stop(voice)', playback = true},
+    {id = 'quiet', text = 'Stop playing it back', code = 'voice:stop()', playback = true},
     {id = 'stop', text = 'Stop the microphone', code = 'deviceMicrophone.stop()', run = function() return deviceMicrophone.stop() end},
 }
 
@@ -41,7 +40,7 @@ end
 function Sample:playBack(action)
     if action.id == 'quiet' then
         if self.voice then
-            audio.stop(self.voice)
+            self.voice:stop()
             self.voice = nil
         end
         self:log('The recording no longer plays back.')
@@ -54,7 +53,7 @@ function Sample:playBack(action)
         return
     end
     if self.voice then
-        audio.stop(self.voice)
+        self.voice:stop()
     end
     self.voice = stream:play({volume = 0.8})
     self:log(string.format('The recording of %d Hz plays back.', stream.sampleRate))
@@ -72,14 +71,14 @@ function Sample:run(action)
         return
     end
 
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local result, message, failure = promise:await()
         if failure then
             self:log(string.format('The call "%s" failed with "%s": %s', action.code, tostring(failure.code), message))
             return
         end
         self:log(string.format('The call "%s" answered %s.', action.code, json.encode(result)))
-    end)
+    end, {owner = self})
 end
 
 -- The bars follow the root mean square and the peak of the newest samples, which `deviceMicrophone.level` reads from the stream each frame.
@@ -124,7 +123,7 @@ end
 
 function Sample:exit()
     if self.voice then
-        audio.stop(self.voice)
+        self.voice:stop()
     end
 end
 

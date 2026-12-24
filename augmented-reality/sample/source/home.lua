@@ -1,7 +1,6 @@
 -- The page of the app before a session: whether the device runs augmented reality, the state of the camera and the buttons that open the room, the body or the face of a person, whose session shows in this scene until it ends.
 local ar = require('augmented-reality')
 local haylen = require('haylen')
-local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 local xr = require('haylen.xr')
 
@@ -36,7 +35,7 @@ end
 
 -- Shows whether a session would open and the state of the permission of the camera.
 function Home:check()
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local support = xr.sessionSupportAsync('immersiveAr', {owner = self}):await()
         local opens = support.state == 'granted' or support.state == 'prompt'
         self:say('support', Home.answers[support.state] .. (support.message ~= '' and ' ' .. support.message or ''))
@@ -47,7 +46,7 @@ function Home:check()
 
         local state, message = ar.permission():await()
         self:say('camera', state and 'The permission of the camera is "' .. state .. '".' or message)
-    end)
+    end, {owner = self})
 end
 
 function Home:enable(opens)
@@ -60,7 +59,7 @@ end
 function Home:open(viewClass, required)
     self:enable(false)
     self:say('failure', '')
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local session, message = xr.requestSessionAsync({mode = 'immersiveAr', space = 'localFloor', required = required, optional = viewClass.optional, owner = self}):await()
         if not session then
             self:say('failure', message)
@@ -70,7 +69,7 @@ function Home:open(viewClass, required)
 
         self.gui.visible = false
         self.view = viewClass(session, self)
-    end)
+    end, {owner = self})
 end
 
 function Home:update()

@@ -52,7 +52,7 @@ function Lab:report(name, start)
 end
 
 function Lab:try(name, start)
-    scene.spawn(self, function() self:report(name, start) end)
+    haylen.spawn(function() self:report(name, start) end, {owner = self})
 end
 
 function Lab:section(title, available, actions)
@@ -181,12 +181,12 @@ function Lab:runChecks(units)
         {'Google Analytics event', function() return googleAnalytics.logEvent('lab_checked') end},
         {'Google Analytics client', googleAnalytics.clientId},
     }
-    scene.spawn(self, function()
+    haylen.spawn(function()
         for _, check in ipairs(checks) do
             self:report(check[1], check[2])
         end
         self:log('The checks ended.')
-    end)
+    end, {owner = self})
 end
 
 scene.push(Lab.new())

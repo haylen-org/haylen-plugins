@@ -34,14 +34,14 @@ end
 function Sample:share(id, name, options)
     options.anchor = self.gui:bounds(id)
     local promise = shareSheet.share(options)
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local result, message, failure = promise:await()
         if failure then
             self:log(string.format('%s failed with the code "%s": %s', name, tostring(failure.code), message))
         else
             self:log(string.format('%s: %s', name, json.encode(result)))
         end
-    end)
+    end, {owner = self})
 end
 
 function Sample:enter()

@@ -53,7 +53,7 @@ function Sample:run(action)
         return
     end
 
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local value, message, failure = result:await()
         if failure then
             self:log(string.format('The call "%s" failed with "%s": %s', action.code, tostring(failure.code), message))
@@ -64,7 +64,7 @@ function Sample:run(action)
             return
         end
         self:log(string.format('The call "%s" answered "%s".', action.code, tostring(value)))
-    end)
+    end, {owner = self})
 end
 
 function Sample:enter()

@@ -58,6 +58,7 @@ The app opens the session with [`xr.requestSessionAsync`](https://github.com/hay
 ```lua
 local ar = require('augmented-reality')
 local graphics3d = require('haylen.graphics3d')
+local haylen = require('haylen')
 local nodes = require('haylen.nodes')
 local scene = require('haylen.scene')
 local xr = require('haylen.xr')
@@ -67,7 +68,7 @@ local Scene = {}
 function Scene:enter()
     self.world = graphics3d.renderWorld(nodes.newWorld({owner = self}))
     self.camera = graphics3d.newCamera({exposure = ar.exposure, post = {toneMapping = 'none'}})
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local session, message = xr.requestSessionAsync({
             mode = 'immersiveAr',
             space = 'localFloor',
@@ -79,7 +80,7 @@ function Scene:enter()
         if not session then
             print(message)
         end
-    end)
+    end, {owner = self})
 end
 
 function Scene:render()

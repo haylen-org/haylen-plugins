@@ -42,7 +42,7 @@ function Sample:open(url)
 
     local frame = haylen.frameIndex()
     self:log(string.format('Opening "%s".', url))
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local _, message, failure = promise:await()
         local count = haylen.frameIndex() - frame
         local frames = count == 1 and '1 frame' or string.format('%d frames', count)
@@ -51,7 +51,7 @@ function Sample:open(url)
             return
         end
         self:log(string.format('An app took "%s" after %s.', url, frames))
-    end)
+    end, {owner = self})
 end
 
 function Sample:enter()

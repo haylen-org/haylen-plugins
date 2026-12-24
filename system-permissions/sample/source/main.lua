@@ -33,27 +33,27 @@ function Sample:state(code, start)
         return
     end
 
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local state, _, failure = promise:await()
         if state then
             self:log(string.format('The call "%s" answered "%s".', code, state))
         else
             self:log(string.format('The call "%s" failed with "%s": %s', code, tostring(failure.code), failure.message))
         end
-    end)
+    end, {owner = self})
 end
 
 -- A call of the local plugin answers a sentence once the plugin holds the permission, or fails with the code `denied` or `unsupported`.
 function Sample:use(name)
     local code = string.format("states.use('%s')", name)
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local used, message, failure = states.use(name):await()
         if used then
             self:log(string.format('The call "%s" answered: %s', code, used))
         else
             self:log(string.format('The call "%s" failed with "%s": %s', code, tostring(failure.code), message))
         end
-    end)
+    end, {owner = self})
 end
 
 function Sample:enter()

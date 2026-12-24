@@ -3,7 +3,6 @@ local async = require('async')
 local bridge = require('haylen.bridge')
 local haylen = require('haylen')
 local systemPermissions = require('system-permissions')
-local scene = require('haylen.scene')
 
 local handle = bridge.plugin('local-network')
 local localNetwork = {}
@@ -33,7 +32,7 @@ local function tie(owner)
 
     local released, resolve = async.deferred()
     releaseOwner = resolve
-    scene.spawn(owner, function()
+    haylen.spawn(function()
         local guard <close> = setmetatable({}, {__close = function()
             if releaseOwner == resolve then
                 releaseOwner = nil
@@ -41,7 +40,7 @@ local function tie(owner)
             end
         end})
         released:await()
-    end)
+    end, {owner = owner})
 end
 
 -- A service type of DNS-SD is two labels, the name of the service and its transport, such as `_my-game._tcp`.

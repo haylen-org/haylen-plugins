@@ -31,7 +31,7 @@ end
 
 -- Awaits the call that `start` returns and logs its answer or its failure under the name of the action, with the state of a permission as it is.
 function Sample:try(name, start)
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local result, message, failure = start():await()
         if failure then
             self:log(string.format('%s failed with the code "%s": %s', name, tostring(failure.code), message))
@@ -39,7 +39,7 @@ function Sample:try(name, start)
         end
         local answer = type(result) == 'string' and result or result == nil and 'nil' or json.encode(result)
         self:log(string.format('%s: %s', name, answer))
-    end)
+    end, {owner = self})
 end
 
 function Sample:enter()

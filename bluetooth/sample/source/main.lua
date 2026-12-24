@@ -36,7 +36,7 @@ end
 
 -- Awaits the call that `start` returns, logs its failure or hands its answer to `done`.
 function Sample:try(name, start, done)
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local result, message, failure = start():await()
         if failure then
             self:log(string.format('%s failed with the code "%s": %s', name, tostring(failure.code), message))
@@ -47,7 +47,7 @@ function Sample:try(name, start, done)
         else
             self:log(name .. ': ' .. json.encode(result))
         end
-    end)
+    end, {owner = self})
 end
 
 -- The buttons of the devices that the scan found, which connect to the device they name.
@@ -81,7 +81,7 @@ function Sample:discover()
         return
     end
     local id = self.device
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local services, message, failure = bluetooth.services(id):await()
         if failure then
             self:log('Services failed with the code "' .. tostring(failure.code) .. '": ' .. message)
@@ -99,7 +99,7 @@ function Sample:discover()
             end
         end
         self:log(#services .. ' services and ' .. #self.characteristics .. ' characteristics.')
-    end)
+    end, {owner = self})
 end
 
 -- The characteristics of the connected device that have the property, such as every one that the app may read.

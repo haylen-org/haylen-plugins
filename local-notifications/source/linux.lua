@@ -39,7 +39,7 @@ function linux.new(handle)
     local waiting = {}
     local shown = {}
     local idsOfServer = {}
-    local opened = signal.new('localNotifications.opened')
+    local opened = signal.newSignal('local-notifications.opened')
     local retained = {}
 
     -- The engine part reads the texts of a notification from the byte buffers of the call in their order. The identifier of the app names its desktop entry, which the Linux project installs.

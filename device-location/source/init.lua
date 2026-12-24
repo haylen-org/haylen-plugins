@@ -3,7 +3,6 @@ local async = require('async')
 local bridge = require('haylen.bridge')
 local haylen = require('haylen')
 local systemPermissions = require('system-permissions')
-local scene = require('haylen.scene')
 
 local handle = bridge.plugin('device-location')
 local deviceLocation = {}
@@ -36,7 +35,7 @@ local function tie(owner)
 
     local released, resolve = async.deferred()
     releaseOwner = resolve
-    scene.spawn(owner, function()
+    haylen.spawn(function()
         local guard <close> = setmetatable({}, {__close = function()
             if releaseOwner == resolve then
                 releaseOwner = nil
@@ -44,7 +43,7 @@ local function tie(owner)
             end
         end})
         released:await()
-    end)
+    end, {owner = owner})
 end
 
 local function checkOptions(options, allowed, name)

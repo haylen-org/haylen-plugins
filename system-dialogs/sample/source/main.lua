@@ -47,7 +47,7 @@ end
 -- Shows the answer of a dialog, or its error, on its card and in the log. A dialog that the platform lacks or that the app gave up fails, as the plugin documents.
 function Sample:run(id, promise, describe)
     self.gui:set(id .. 'Answer', {text = 'Waiting for the answer.', color = 'textMuted'})
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local answer, message, failure = promise:await()
         local text
         if failure then
@@ -57,7 +57,7 @@ function Sample:run(id, promise, describe)
         end
         self.gui:set(id .. 'Answer', {text = text, color = 'text'})
         print(text)
-    end)
+    end, {owner = self})
 end
 
 -- Every picked file is readable at its path, so the card shows the size it reads.
@@ -114,10 +114,10 @@ function Sample:giveUp()
     self:run('giveUp', promise, function(button)
         return string.format('The person pressed button %d before the app gave the message up.', button or 0)
     end)
-    scene.spawn(self, function()
+    haylen.spawn(function()
         async.sleep(Sample.cancelSeconds * 1000):await()
         cancellation:cancel()
-    end)
+    end, {owner = self})
 end
 
 -- The message closes when its timeout passes, and the call fails with the code "timeout".

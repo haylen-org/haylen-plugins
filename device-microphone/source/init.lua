@@ -2,8 +2,8 @@
 local async = require('async')
 local bridge = require('haylen.bridge')
 local collections = require('haylen.collections')
+local haylen = require('haylen')
 local systemPermissions = require('system-permissions')
-local scene = require('haylen.scene')
 
 local handle = bridge.plugin('device-microphone')
 local deviceMicrophone = {}
@@ -47,10 +47,10 @@ local function tie(owner)
 
     local released, resolve = async.deferred()
     releaseOwner = resolve
-    scene.spawn(owner, function()
+    haylen.spawn(function()
         local guard <close> = guardRecording(resolve)
         released:await()
-    end)
+    end, {owner = owner})
 end
 
 -- Starts the microphone, whose mono samples at `options.sampleRate`, 48000 by default, reach the audio stream of `deviceMicrophone.stream()`, and `options.owner` ends the recording together with itself. Returns a promise whose `await` gives `{sampleRate, channels, stream}`.

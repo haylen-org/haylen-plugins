@@ -67,7 +67,7 @@ end
 
 -- Reads the three permissions one after another, so each state shows next to its name.
 function Sample:readPermissions()
-    scene.spawn(self, function()
+    haylen.spawn(function()
         for _, name in ipairs({'location', 'preciseLocation', 'backgroundLocation'}) do
             local state, message, failure = deviceLocation.permission(name):await()
             if state then
@@ -76,7 +76,7 @@ function Sample:readPermissions()
                 self:log(string.format('The permission "%s" %s', name, describeFailure(message, failure)))
             end
         end
-    end)
+    end, {owner = self})
 end
 
 function Sample:run(action)
@@ -91,7 +91,7 @@ function Sample:run(action)
         return
     end
 
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local result, message, failure = promise:await()
         if failure then
             self:log(string.format('The call "%s" %s', action.code, describeFailure(message, failure)))
@@ -101,7 +101,7 @@ function Sample:run(action)
         if action.place then
             self:showPlace(result, 'One fix of "deviceLocation.current".')
         end
-    end)
+    end, {owner = self})
 end
 
 function Sample:enter()

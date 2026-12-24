@@ -104,6 +104,7 @@ The call fails with the code `busy` while a sheet already shows, `noWindow` befo
 
 ```lua
 local assets = require('haylen.assets')
+local haylen = require('haylen')
 local scene = require('haylen.scene')
 local shareSheet = require('share-sheet')
 local ui = require('haylen.ui')
@@ -117,10 +118,10 @@ scene.push({
                 files = {{name = 'level.png', type = 'image/png', bytes = assets.bytes('images/level.png')}},
                 anchor = self.gui:bounds('share'),
             })
-            scene.spawn(self, function()
+            haylen.spawn(function()
                 local result, message = promise:await()
                 print(result and (result.shared and 'Shared.' or 'Closed.') or message)
-            end)
+            end, {owner = self})
         end}, {owner = self})
     end,
 })

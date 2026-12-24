@@ -65,7 +65,7 @@ function Sample:run(action)
         return
     end
 
-    scene.spawn(self, function()
+    haylen.spawn(function()
         local result, message, failure = promise:await()
         if failure then
             self:log(string.format('The call "%s" failed with "%s": %s', action.code, tostring(failure.code), message))
@@ -78,7 +78,7 @@ function Sample:run(action)
         elseif action.photo then
             self:showPhoto(result)
         end
-    end)
+    end, {owner = self})
 end
 
 function Sample:enter()

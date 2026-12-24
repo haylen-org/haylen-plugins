@@ -1,9 +1,7 @@
 -- Lua API of the Motion Sensors plugin, which an app loads with `require('motion-sensors')`: the accelerometer, the gyroscope and the attitude of the device, and the tilt that the accelerometer measures. The native part of each platform runs the sensors and sends their readings batched, so the listener of this module runs once per frame with every reading of the frame and keeps the newest one of each sensor.
-local async = require('async')
 local bridge = require('haylen.bridge')
 local haylen = require('haylen')
 local systemPermissions = require('system-permissions')
-local scene = require('haylen.scene')
 
 local handle = bridge.plugin('motion-sensors')
 local motionSensors = {}
@@ -127,11 +125,7 @@ local function keep(current, owner)
         current.watch:await()
     end
 
-    if owner ~= nil then
-        scene.spawn(owner, hold)
-        return
-    end
-    async.spawn(hold)
+    haylen.spawn(hold, {owner = owner})
 end
 
 -- Starts the sensors of `options.sensors`, `{'accelerometer'}` by default, at `options.rate` readings per second, 60 by default, and stops what an earlier start ran. Returns a promise, whose `await` gives `{sensors}` once they run, or `nil`, the message and the failure, with the code `unsupported` for a device or a platform without the sensors, `denied` for a person who refused the permission `motion`, which `motionSensors.requestPermission()` asks for, `failed` for a browser that asks only during a tap and `cancelled` for a start that `stop` or the end of its owner gave up. The sensors stop in the background, and with `options.owner` when it ends.

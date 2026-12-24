@@ -1,8 +1,8 @@
 -- Lua API of the Device Camera plugin, which an app loads with `require('device-camera')`. The native part of each platform captures the camera into the video stream `camera` and answers the permission `camera`, which the app checks and asks for with `deviceCamera.permission()` and `deviceCamera.requestPermission()` through the System Permissions plugin.
 local async = require('async')
 local bridge = require('haylen.bridge')
+local haylen = require('haylen')
 local systemPermissions = require('system-permissions')
-local scene = require('haylen.scene')
 
 local handle = bridge.plugin('device-camera')
 local deviceCamera = {}
@@ -43,10 +43,10 @@ local function tie(owner)
 
     local released, resolve = async.deferred()
     releaseOwner = resolve
-    scene.spawn(owner, function()
+    haylen.spawn(function()
         local guard <close> = guardCapture(resolve)
         released:await()
-    end)
+    end, {owner = owner})
 end
 
 local function readSize(options, key, default)
