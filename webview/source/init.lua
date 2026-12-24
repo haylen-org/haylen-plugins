@@ -234,6 +234,8 @@ function WebView:show(placement, options)
         self.focusBefore = nil
     elseif not covers then
         self:giveFocusBack()
+        -- A node that hides lets go of the focus that it still waits for, so a page that had no time to take it leaves it to the app.
+        self.gui:set(Module.kNodeId, {visible = false})
     end
     if shown and self.placement == mount.placement and self.layer == mount.layer then
         properties.id = nil
