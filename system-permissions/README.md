@@ -125,10 +125,10 @@ return scanner
 
 ## The permission of a plugin
 
-A plugin that owns a permission declares its name in the `permissions` of its `plugin.json`, a `camelCase` name that no other plugin of the app declares, and lists `{"system-permissions": "1.0.0"}` in its `dependencies`. Its Lua module declares the permission with `systemPermissions.declare`, each native part adds it, and every call of the plugin that uses the capability requires the permission first. A call that requires a permission that the person refused fails with the code `denied` and one of the two sentences of the refusal, the same on every platform:
+A plugin that owns a permission declares its name in the `permissions` of its `plugin.json`, a `camelCase` name that no other plugin of the app declares, and lists `{"system-permissions": "1.0.0"}` in its `dependencies`. Its Lua module declares the permission with `systemPermissions.declare`, each native part adds it, and every call of the plugin that uses the capability requires the permission first. A call that requires a permission that the person refused fails with the code `denied` and one of the two sentences of the refusal, the same on every platform, which name the module as the guide of its plugin loads it, such as `deviceCamera` for the plugin `device-camera`:
 
-- After `'denied'`: `The person has not allowed <capability>. Ask for it with "<id>.requestPermission('<name>')", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.`
-- After `'prompt'`, where the system did not show its prompt: `The system did not show its prompt for <capability>, so the app does not hold it yet. Ask for it again later with "<id>.requestPermission('<name>')".`
+- After `'denied'`: `The person has not allowed <capability>. Ask for it with "<module>.requestPermission('<name>')", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.`
+- After `'prompt'`, where the system did not show its prompt: `The system did not show its prompt for <capability>, so the app does not hold it yet. Ask for it again later with "<module>.requestPermission('<name>')".`
 
 A permission that the project cannot serve fails the call with the code `unsupported`, the reason and `data.missing`, which lists each requirement that the project lacks as `{kind, name, file, snippet}`. A state of `'unknown'` lets the call go on, and the use of the capability asks the person.
 

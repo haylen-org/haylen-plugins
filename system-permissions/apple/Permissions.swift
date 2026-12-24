@@ -64,11 +64,17 @@ enum Permissions {
 
     // The sentence of a use of the capability that a request did not allow, the same on every platform: after `prompt`, where the system did not show its prompt, it says that the app may ask again later, and after `denied` it names how to ask for it again.
     static func refusal(_ answered: Permission.State, permission: Permission, plugin: String) -> String {
-        let call = "\(plugin).requestPermission('\(permission.name)')"
+        let call = "\(moduleName(plugin)).requestPermission('\(permission.name)')"
         if answered == .prompt {
             return "The system did not show its prompt for \(permission.capability), so the app does not hold it yet. Ask for it again later with \"\(call)\"."
         }
         return "The person has not allowed \(permission.capability). Ask for it with \"\(call)\", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system."
+    }
+
+    // The name that the guide of a plugin loads its module under, the id in camelCase, such as `deviceCamera` for `device-camera`, so the call of the sentence is one that a script can write.
+    private static func moduleName(_ plugin: String) -> String {
+        let words = plugin.split { $0 == "-" || $0 == "." }
+        return words.dropFirst().reduce(String(words.first ?? "")) { name, word in name + word.prefix(1).uppercased() + word.dropFirst() }
     }
 
     private static func keep(_ permission: Permission, plugin: String) -> Registration {

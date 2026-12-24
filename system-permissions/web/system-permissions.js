@@ -76,12 +76,17 @@ export default class Permissions {
 
     // The sentence of a use of a capability that a request did not allow, the same on every platform: after `prompt`, where the browser did not show its prompt, it says that the app may ask again later, and after `denied` it names how to ask for it again.
     static refusal(context, permission, answered) {
-        const call = context.id + ".requestPermission('" + permission.name + "')";
+        const call = Permissions.moduleName(context.id) + ".requestPermission('" + permission.name + "')";
         if (answered === "prompt") {
             return "The system did not show its prompt for " + permission.capability + ", so the app does not hold it yet. Ask for it again later with \"" + call + "\".";
         }
 
         return "The person has not allowed " + permission.capability + ". Ask for it with \"" + call + "\", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.";
+    }
+
+    // The name that the guide of a plugin loads its module under, the id in camelCase, such as `deviceCamera` for `device-camera`, so the call of the sentence is one that a script can write.
+    static moduleName(id) {
+        return id.replace(/[-.](.)/g, (_, letter) => letter.toUpperCase());
     }
 
     // Checks every key of a permission and fills in the state of a name that the Permissions API does not know, which is `unknown` unless the permission names another.

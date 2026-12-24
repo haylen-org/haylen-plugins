@@ -100,7 +100,7 @@ end)
 
 Asks the person for the permission `tracking` with the prompt of the system, only while the state is `'prompt'`, and returns a promise of a call of `haylen.bridge` whose `await` gives the state that the person left. Any other state answers at once, without a prompt. A platform without the capability, or an `Info.plist` without `NSUserTrackingUsageDescription`, fails the call with the code `unsupported` and the reason, with `data.missing` for the key that the project lacks, and a platform without the native part fails it with `noHandler`. Like every bridge call, a failure that nothing awaits stops the app. The app asks at a moment that it picks, since the system shows the prompt once in the life of the app.
 
-A call that needs tracking while the person does not allow it fails with the code `denied` and the sentence `The person has not allowed tracking across the apps and websites of other companies. Ask for it with "app-tracking-transparency.requestPermission('tracking')", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.`.
+A call that needs tracking while the person does not allow it fails with the code `denied` and the sentence `The person has not allowed tracking across the apps and websites of other companies. Ask for it with "appTrackingTransparency.requestPermission('tracking')", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.`.
 
 ```lua
 local async = require('async')
