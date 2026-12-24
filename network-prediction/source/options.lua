@@ -1,10 +1,11 @@
 -- The options of a prediction session, which it reads and checks before the session of the match exists. Every other option goes to `networkReplication.newSession`. Each function raises its error at the code of the app that called `networkPrediction.newSession`.
+local snapshots = require('haylen.snapshots')
 local Values = require('network-prediction.values')
 
 local Options = {}
 
 Options.kOwn = {step = true, accept = true, data = true, commandSize = true, predicted = true, tolerances = true, smoothing = true, maxPrediction = true, maxRewind = true, snapshots = true}
-Options.kSnapshots = {'save', 'restore', 'discard', 'setResimulating'}
+Options.kAppStates = {}
 
 function Options.integer(options, key, default, low, high)
     local value = options[key]
@@ -103,18 +104,21 @@ function Options.tolerances(options, types)
     end
 end
 
--- Reads the snapshots of the simulation, which are those of the engine unless the options give an object with the same functions.
+-- The snapshots of the app are functions of the module, which these methods call as those of a `Snapshots` object.
+for _, name in ipairs({'save', 'restore', 'discard'}) do
+    Options.kAppStates[name] = function(_, step) return snapshots[name](step) end
+end
+
+-- Reads the snapshots of the simulation, which are those of the app unless the options give an object of `snapshots.newSnapshots`.
 function Options.snapshots(options)
-    local snapshots = options.snapshots
-    if snapshots == nil then
-        return require('haylen.snapshots')
+    local states = options.snapshots
+    if states == nil then
+        return Options.kAppStates
     end
-    for _, name in ipairs(Options.kSnapshots) do
-        if type(snapshots) ~= 'table' or type(snapshots[name]) ~= 'function' then
-            error('The option "snapshots" of "networkPrediction.newSession" lacks the function "' .. name .. '" of "haylen.snapshots".', 3)
-        end
+    if type(states) ~= 'userdata' then
+        error('The option "snapshots" of "networkPrediction.newSession" is an object of "snapshots.newSnapshots", not a ' .. type(states) .. '.', 3)
     end
-    return snapshots
+    return states
 end
 
 -- Refuses a match that goes on with another player, since the commands and the predictions of a session belong to one authority.

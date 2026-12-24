@@ -191,7 +191,7 @@ Makes a [`Session`](#session) for the peer of a match and returns it. The table 
 | `smoothing` | number | `0.1` | The seconds in which a correction fades in on the screen, from `0` to `10`, where `0` shows it at once. |
 | `maxPrediction` | integer | `60` | The steps that a player runs without news of the authority before it waits, from `1` to `240`. |
 | `maxRewind` | integer | `24` | The most steps that `session:rewind` goes back, from `0` to `1024`, and never further than the option `history` keeps. |
-| `snapshots` | table | `haylen.snapshots` | Another keeper of the state with the functions `save`, `restore`, `discard` and `setResimulating` of `haylen.snapshots`, for an app that runs several matches at once. |
+| `snapshots` | [`Snapshots`](https://github.com/haylen-org/haylen/blob/main/docs/lua-api/snapshots.md#snapshots) | The snapshots of the app | The snapshots of the simulation, an object of `snapshots.newSnapshots` that holds the parts of this match alone. An app that runs several sessions at once, such as a test that plays every player, gives each session an object of its own. |
 
 ```lua
 local session = networkPrediction.newSession({
@@ -333,7 +333,7 @@ The errors of the options that belong to the match are the ones of the [Network 
 | `The option "predicted" of "networkPrediction.newSession" names "<name>", which is no type of the option "types".` | A name that no type has. |
 | `The option "tolerances" of "networkPrediction.newSession" is a table of tables, the largest error of each field by the names of its type and of the field, not a <type>.` | The option `tolerances` is not a table. |
 | `The option "tolerances" of "networkPrediction.newSession" gives "<type>.<field>" a value that is no error of a field, a number of 0 or more under the names of a type and of one of its fields.` | A tolerance names no field or is negative. |
-| `The option "snapshots" of "networkPrediction.newSession" lacks the function "<function>" of "haylen.snapshots".` | The option `snapshots` lacks a function. |
+| `The option "snapshots" of "networkPrediction.newSession" is an object of "snapshots.newSnapshots", not a <type>.` | The option holds something else, such as the module `haylen.snapshots`, whose snapshots a session without the option takes. |
 | `The option "migration" belongs to "networkReplication.newSession" alone, since a session of "networkPrediction.newSession" ends when its authority leaves.` | The match asks for another player that goes on. |
 | `A command of the session takes up to <size> bytes, which with its packet is more than the <size> bytes that the peer carries in one unreliable message. Lower the option "commandSize".` | A command does not fit a packet of the peer. |
 | `The command of "session:update" is a string of at most <size> bytes, the option "commandSize" of the session.` | A command is too long or not a string. |
@@ -374,6 +374,6 @@ haylen app run sample
 ## Limits
 
 - A player predicts only what its own commands and the shared state decide. What another player is about to do is unknown to it, so an object that several players push corrects itself more often.
-- The snapshots of `haylen.snapshots` belong to the one simulation of an app, so an app that runs several matches at once gives each session its own `snapshots`.
+- Two sessions at once need snapshots of their own each, since two that share the snapshots of the app would take back each other's steps.
 - The replay of a correction runs within one frame. A step that takes long, with a round trip of many steps, needs a cheaper simulation or fewer objects in the prediction.
 - When the authority leaves, the match ends. A game that goes on makes a new session with another player as the authority.

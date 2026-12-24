@@ -1,5 +1,6 @@
 -- The tests of the Network Prediction plugin, which "haylen app build tests --target player" builds and the headless player runs. Each test plays a match of several players in this app over the local network of the engine, and the app quits with the status 1 when a test fails.
 local haylen = require('haylen')
+local snapshots = require('haylen.snapshots')
 local networkPrediction = require('network-prediction')
 local Match = require('match')
 
@@ -123,7 +124,7 @@ Tests.add('A player that runs into a wall of the server alone stops there, also 
     assert(match.server.objects[player.runner].aim == aim, 'The correction took back what the player wrote itself.')
     assert(match.server.objects[player.runner].x == 60, 'The wall did not stop the runner.')
     assert(player.session.corrections > 0 and #player.heard.corrected == player.session.corrections, 'The player heard ' .. #player.heard.corrected .. ' of ' .. player.session.corrections .. ' corrections.')
-    assert(not player.store.resimulating, 'The steps still count as played again.')
+    assert(not snapshots.resimulating(), 'The steps still count as played again.')
 end)
 
 Tests.add('A small push of the server fades in and a teleport shows at once', function()
@@ -277,6 +278,7 @@ Tests.add('The options and the calls are checked with sentences that name them',
     Tests.refuses('The option "commandSize" of "networkPrediction.newSession" is an integer from 1 to 255.', function() open({commandSize = 0}) end)
     Tests.refuses('names "boat", which is no type of the option "types".', function() open({predicted = {'boat'}}) end)
     Tests.refuses('gives "runner.color" a value', function() open({tolerances = {runner = {color = 1}}}) end)
+    Tests.refuses('The option "snapshots" of "networkPrediction.newSession" is an object of "snapshots.newSnapshots", not a table.', function() open({snapshots = {}}) end)
     Tests.refuses('Unknown option "speed".', function() open({speed = 1}) end)
     Tests.refuses('The option "migration" belongs to', function() open({migration = true}) end)
     Tests.refuses('is a string of at most 1 bytes', function() match.server.session:update(0, 'long') end)

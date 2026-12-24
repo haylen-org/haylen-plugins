@@ -1,7 +1,7 @@
 -- A match of the tests: a server and its players over a local network of the engine, played frame by frame at a fixed rate, which the `frame` of a player lengthens for a slow machine. Every player has a runner that its commands push along a line, and all of them push one ball. The server and the players run the same step, each one on the objects that it holds.
 local net = require('haylen.net')
+local snapshots = require('haylen.snapshots')
 local networkPrediction = require('network-prediction')
-local Store = require('store')
 
 local Match = {}
 Match.__index = Match
@@ -43,11 +43,12 @@ function Match.new(options)
 end
 
 function Match:addPlayer(role, options)
-    local player = {peer = self.network:addPeer(role), objects = {}, heard = {}, command = '', steps = 0, frame = Match.kFrame, waiting = 0}
+    local player = {peer = self.network:addPeer(role), objects = {}, predicted = {}, heard = {}, command = '', steps = 0, frame = Match.kFrame, waiting = 0}
     self.players[#self.players + 1] = player
-    player.store = Store.new(player.objects)
+    local states = snapshots.newSnapshots()
+    states:addTable('objects', player.predicted)
 
-    local settings = {peer = player.peer, types = Match.kTypes, predicted = {'ball'}, commandSize = 1, snapshots = player.store.functions}
+    local settings = {peer = player.peer, types = Match.kTypes, predicted = {'ball'}, commandSize = 1, snapshots = states}
     settings.step = function(step, commands) self:step(player, step, commands) end
     for _, source in ipairs({self.options, options}) do
         for key, value in pairs(source) do
@@ -65,7 +66,8 @@ function Match:addPlayer(role, options)
         session:on('joined', function(event) self:addObject('runner', {x = 0, speed = 0, aim = 0}, event.player) end)
     else
         session:on('created', function(event) self:show(player, event) end)
-        session:on('removed', function(event) player.objects[event.object] = nil end)
+        session:on('ownerChanged', function(event) Match.keepPredicted(player, event.object) end)
+        session:on('removed', function(event) player.objects[event.object], player.predicted[event.object] = nil, nil end)
     end
     return player
 end
@@ -91,6 +93,12 @@ function Match:show(player, event)
     local owner = player.session.match.replicator:owner(event.object)
     player.objects[event.object] = {type = event.type, x = 0, speed = 0, aim = 0, player = owner}
     player.session:bind(event.object, player.objects[event.object], Match.namesOf(event.type))
+    Match.keepPredicted(player, event.object)
+end
+
+-- The snapshots of a player hold the objects that it predicts, since the other ones come from the server alone.
+function Match.keepPredicted(player, object)
+    player.predicted[object] = player.session:isPredicted(object) and player.objects[object] or nil
 end
 
 -- Runs one step of the simulation on the objects of a player: a command pushes the runner of its player, which stops at the wall of the server alone and pushes the ball that it runs into.

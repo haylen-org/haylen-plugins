@@ -1,4 +1,5 @@
 -- The side of a player that plays its own moves at once. It runs its commands some steps ahead of the authority, so each one arrives before the authority runs its step, keeps what it predicted in every step, and once the state of the authority differs from that it takes the snapshot of that step back, writes what the authority says and plays its commands since then again.
+local snapshots = require('haylen.snapshots')
 local Packet = require('network-prediction.packet')
 local Values = require('network-prediction.values')
 
@@ -41,8 +42,8 @@ end
 function Client:moveTo(step)
     local session = self.session
     session.step = step
-    session.snapshots.discard(step + 1)
-    session.snapshots.save(step + 1)
+    session.states:discard(step + 1)
+    session.states:save(step + 1)
     self.floor = step
     self.sent = math.max(self.sent, step)
     for _, entry in pairs(session.entries) do
@@ -222,10 +223,10 @@ end
 
 function Client:replay(first)
     local session = self.session
-    local snapshots = session.snapshots
+    local states = session.states
     local shown = self:readShown()
     local others = self:readOthers()
-    snapshots.restore(first + 1)
+    states:restore(first + 1)
     for _, item in ipairs(others) do
         item.target[item.name] = item.value
     end
@@ -238,14 +239,14 @@ function Client:replay(first)
         end
     end
     self:takeTruth(first)
-    snapshots.save(first + 1)
+    states:save(first + 1)
 
     local guard <close> = setmetatable({}, {__close = function() snapshots.setResimulating(false) end})
     snapshots.setResimulating(true)
     for step = first + 1, session.step do
         self:runStep(step)
         self:takeTruth(step)
-        snapshots.save(step + 1)
+        states:save(step + 1)
     end
 
     session.corrections = session.corrections + 1
@@ -316,7 +317,7 @@ function Client:run(target, command)
         self.commands[step] = {command = command, lag = step - session.match.viewStep}
         self:runStep(step)
         session.step = step
-        session.snapshots.save(step + 1)
+        session.states:save(step + 1)
     end
 end
 
@@ -343,7 +344,7 @@ end
 function Client:forget()
     local session = self.session
     local before = math.max(self.floor, math.min(self.reported, session.step) - Client.kKept)
-    session.snapshots.discard(before + 1)
+    session.states:discard(before + 1)
     self:forgetSteps(self.commands, before)
     for _, entry in pairs(session.entries) do
         self:forgetSteps(entry.records, before)
@@ -420,7 +421,7 @@ function Client:view(entry, field)
 end
 
 function Client:close()
-    self.session.snapshots.discard(self.session.step + 2)
+    self.session.states:discard(self.session.step + 2)
     self.commands = {}
 end
 
