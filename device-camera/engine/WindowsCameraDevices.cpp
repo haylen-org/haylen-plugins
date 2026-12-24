@@ -7,7 +7,7 @@
 #include <windows.devices.enumeration.h>
 #include <wrl/wrappers/corewrappers.h>
 
-#include "DeviceCameraPlugin.hpp"
+#include "DeviceCameraBridge.hpp"
 #include "WindowsAsync.hpp"
 #include "WindowsText.hpp"
 
@@ -22,7 +22,7 @@ using ABI::Windows::Foundation::IAsyncOperation;
 using Microsoft::WRL::ComPtr;
 using Microsoft::WRL::Wrappers::HStringReference;
 
-std::vector<WindowsCameraDevices::Device> WindowsCameraDevices::list() {
+std::vector<WindowsCameraDevices::Device> WindowsCameraDevices::list(HANDLE ending) {
     std::vector<Device> devices;
     ComPtr<IMFAttributes> attributes;
     if (FAILED(MFCreateAttributes(&attributes, 1)) || FAILED(attributes->SetGUID(MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE, MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_GUID))) {
@@ -40,13 +40,13 @@ std::vector<WindowsCameraDevices::Device> WindowsCameraDevices::list() {
         activate.Attach(activates.get()[index]);
         const std::wstring link = readString(activate.Get(), MF_DEVSOURCE_ATTRIBUTE_SOURCE_TYPE_VIDCAP_SYMBOLIC_LINK);
         const std::wstring name = readString(activate.Get(), MF_DEVSOURCE_ATTRIBUTE_FRIENDLY_NAME);
-        devices.push_back({.id = WindowsText::toUtf8(link), .name = WindowsText::toUtf8(name), .facing = facing(link), .activate = activate});
+        devices.push_back({.id = WindowsText::toUtf8(link), .name = WindowsText::toUtf8(name), .facing = facing(link, ending), .activate = activate});
     }
     return devices;
 }
 
 nlohmann::json WindowsCameraDevices::describe(const Device& device) {
-    return DeviceCameraPlugin::describe(device.id, device.name, device.facing);
+    return DeviceCameraBridge::describe(device.id, device.name, device.facing);
 }
 
 std::wstring WindowsCameraDevices::readString(IMFActivate* activate, const GUID& key) {
@@ -59,7 +59,7 @@ std::wstring WindowsCameraDevices::readString(IMFActivate* activate, const GUID&
     return std::wstring(owned.get(), length);
 }
 
-std::string WindowsCameraDevices::facing(const std::wstring& link) {
+std::string WindowsCameraDevices::facing(const std::wstring& link, HANDLE ending) {
     ComPtr<IDeviceInformationStatics> statics;
     const HStringReference className(RuntimeClass_Windows_Devices_Enumeration_DeviceInformation);
     if (FAILED(RoGetActivationFactory(className.Get(), IID_PPV_ARGS(&statics)))) {
@@ -72,7 +72,7 @@ std::string WindowsCameraDevices::facing(const std::wstring& link) {
     }
 
     ComPtr<IDeviceInformation> information;
-    if (WindowsAsync::wait(operation.Get()) != AsyncStatus::Completed || FAILED(operation->GetResults(&information))) {
+    if (WindowsAsync::wait(operation.Get(), ending) != AsyncStatus::Completed || FAILED(operation->GetResults(&information))) {
         return "external";
     }
     ComPtr<IEnclosureLocation> enclosure;

@@ -6,7 +6,6 @@
 #include <variant>
 #include <vector>
 
-#include "DeviceCameraPlugin.hpp"
 #include "WindowsCameraDevices.hpp"
 #include "WindowsCameraPermission.hpp"
 #include "WindowsCapture.hpp"
@@ -14,9 +13,11 @@
 
 namespace device_camera {
 
-WindowsCamera::WindowsCamera(const DeviceCameraPlugin& owner) : plugin(owner) {}
+WindowsCamera::WindowsCamera(const DeviceCameraBridge& owner) : bridge(owner) {}
 
-WindowsCamera::~WindowsCamera() = default;
+WindowsCamera::~WindowsCamera() {
+    worker.end([this] { capture.reset(); });
+}
 
 void WindowsCamera::cameras(std::uint64_t call) {
     worker.post([this, call] { listCameras(call); });
@@ -39,27 +40,30 @@ void WindowsCamera::permission(std::uint64_t call) {
 }
 
 void WindowsCamera::requestPermission(std::uint64_t call) {
-    worker.post([this, call] { answerPermission(call, WindowsCameraPermission::request()); });
+    worker.post([this, call] { answerPermission(call, WindowsCameraPermission::request(worker.getEnding())); });
 }
 
 void WindowsCamera::answerPermission(std::uint64_t call, const WindowsCameraPermission::Answer& given) const {
     if (given.state == "unsupported") {
-        plugin.fail(call, given.message, "unsupported");
+        bridge.fail(call, given.message, "unsupported");
         return;
     }
-    plugin.succeed(call, given.state);
+    bridge.succeed(call, given.state);
 }
 
 bool WindowsCamera::require(std::uint64_t call) const {
-    const WindowsCameraPermission::Answer answer = WindowsCameraPermission::request();
+    const WindowsCameraPermission::Answer answer = WindowsCameraPermission::request(worker.getEnding());
+    if (worker.isEnding()) {
+        return false;
+    }
     if (answer.state == "granted" || answer.state == "unknown") {
         return true;
     }
     if (answer.state == "unsupported") {
-        plugin.fail(call, answer.message, "unsupported");
+        bridge.fail(call, answer.message, "unsupported");
         return false;
     }
-    plugin.fail(call, DeviceCameraPlugin::kRefusal, "denied");
+    bridge.fail(call, DeviceCameraBridge::kRefusal, "denied");
     return false;
 }
 
@@ -68,10 +72,10 @@ void WindowsCamera::listCameras(std::uint64_t call) const {
         return;
     }
     nlohmann::json list = nlohmann::json::array();
-    for (const WindowsCameraDevices::Device& device : WindowsCameraDevices::list()) {
+    for (const WindowsCameraDevices::Device& device : WindowsCameraDevices::list(worker.getEnding())) {
         list.push_back(WindowsCameraDevices::describe(device));
     }
-    plugin.succeed(call, list);
+    bridge.succeed(call, list);
 }
 
 void WindowsCamera::open(std::uint64_t call, const nlohmann::json& params) {
@@ -84,11 +88,11 @@ void WindowsCamera::open(std::uint64_t call, const nlohmann::json& params) {
     }
 
     capture.reset();
-    const int width = DeviceCameraPlugin::readSize(params, "width", 640);
-    const int height = DeviceCameraPlugin::readSize(params, "height", 480);
-    WindowsCapture::Opened opened = WindowsCapture::open(plugin, *device, width, height);
+    const int width = DeviceCameraBridge::readSize(params, "width", 640);
+    const int height = DeviceCameraBridge::readSize(params, "height", 480);
+    WindowsCapture::Opened opened = WindowsCapture::open(bridge, *device, width, height);
     if (const std::string* error = std::get_if<std::string>(&opened)) {
-        plugin.fail(call, *error, "cameraFailed");
+        bridge.fail(call, *error, "cameraFailed");
         return;
     }
     capture = std::move(std::get<std::unique_ptr<WindowsCapture>>(opened));
@@ -96,13 +100,13 @@ void WindowsCamera::open(std::uint64_t call, const nlohmann::json& params) {
     nlohmann::json started = WindowsCameraDevices::describe(*device);
     started["width"] = capture->getWidth();
     started["height"] = capture->getHeight();
-    plugin.succeed(call, started);
+    bridge.succeed(call, started);
 }
 
 std::optional<WindowsCameraDevices::Device> WindowsCamera::find(std::uint64_t call, const nlohmann::json& params) const {
-    const std::vector<WindowsCameraDevices::Device> devices = WindowsCameraDevices::list();
-    const std::optional<std::string> identifier = DeviceCameraPlugin::readText(params, "camera");
-    const std::optional<std::string> facing = DeviceCameraPlugin::readText(params, "facing");
+    const std::vector<WindowsCameraDevices::Device> devices = WindowsCameraDevices::list(worker.getEnding());
+    const std::optional<std::string> identifier = DeviceCameraBridge::readText(params, "camera");
+    const std::optional<std::string> facing = DeviceCameraBridge::readText(params, "facing");
 
     if (identifier) {
         for (const WindowsCameraDevices::Device& device : devices) {
@@ -110,7 +114,7 @@ std::optional<WindowsCameraDevices::Device> WindowsCamera::find(std::uint64_t ca
                 return device;
             }
         }
-        plugin.fail(call, "This device has no camera with the id \"" + *identifier + "\". The function \"deviceCamera.cameras\" lists the cameras.", "noCamera");
+        bridge.fail(call, "This device has no camera with the id \"" + *identifier + "\". The function \"deviceCamera.cameras\" lists the cameras.", "noCamera");
         return std::nullopt;
     }
 
@@ -120,12 +124,12 @@ std::optional<WindowsCameraDevices::Device> WindowsCamera::find(std::uint64_t ca
                 return device;
             }
         }
-        plugin.fail(call, "This device has no camera that faces \"" + *facing + "\".", "noCamera");
+        bridge.fail(call, "This device has no camera that faces \"" + *facing + "\".", "noCamera");
         return std::nullopt;
     }
 
     if (devices.empty()) {
-        plugin.fail(call, "This device has no camera.", "noCamera");
+        bridge.fail(call, "This device has no camera.", "noCamera");
         return std::nullopt;
     }
     return devices.front();
@@ -133,26 +137,26 @@ std::optional<WindowsCameraDevices::Device> WindowsCamera::find(std::uint64_t ca
 
 void WindowsCamera::closeCapture(std::uint64_t call) {
     capture.reset();
-    plugin.succeed(call, nullptr);
+    bridge.succeed(call, nullptr);
 }
 
 void WindowsCamera::photograph(std::uint64_t call) const {
     if (!capture) {
-        plugin.fail(call, "The camera is off. Call \"deviceCamera.start\" first.", "cameraOff");
+        bridge.fail(call, "The camera is off. Call \"deviceCamera.start\" first.", "cameraOff");
         return;
     }
     const std::optional<WindowsCapture::Frame> frame = capture->getNewest();
     if (!frame) {
-        plugin.fail(call, "The camera has no frame yet.", "noFrame");
+        bridge.fail(call, "The camera has no frame yet.", "noFrame");
         return;
     }
     const std::optional<std::vector<std::uint8_t>> jpeg = WindowsPhoto::encode(frame->pixels, frame->width, frame->height);
     if (!jpeg) {
-        plugin.fail(call, "The frame of the camera did not encode as a JPEG file.", "cameraFailed");
+        bridge.fail(call, "The frame of the camera did not encode as a JPEG file.", "cameraFailed");
         return;
     }
     const HaylenBytes buffer{.data = jpeg->data(), .size = jpeg->size()};
-    plugin.succeed(call, {{"jpeg", {{"$bytes", 0}}}, {"width", frame->width}, {"height", frame->height}}, std::span(&buffer, 1));
+    bridge.succeed(call, {{"jpeg", {{"$bytes", 0}}}, {"width", frame->width}, {"height", frame->height}}, std::span(&buffer, 1));
 }
 
 } // namespace device_camera

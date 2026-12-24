@@ -10,10 +10,7 @@
 
 #import "MacosCameraDevices.h"
 
-#include "DeviceCameraPlugin.hpp"
-
 @implementation MacosCapture {
-    const device_camera::DeviceCameraPlugin* plugin;
     AVCaptureSession* session;
     dispatch_queue_t queue;
     HaylenObject stream;
@@ -21,12 +18,11 @@
     id runtimeErrors;
 }
 
-- (nullable instancetype)initWithDevice:(AVCaptureDevice*)device width:(int)width height:(int)height plugin:(const device_camera::DeviceCameraPlugin*)owner error:(std::string*)error {
+- (nullable instancetype)initWithDevice:(AVCaptureDevice*)device width:(int)width height:(int)height bridge:(const device_camera::DeviceCameraBridge&)bridge error:(std::string*)error {
     self = [super init];
     if (self == nil) {
         return nil;
     }
-    plugin = owner;
     const std::string name = device.localizedName.UTF8String;
     NSError* failure = nil;
     AVCaptureDeviceInput* input = [AVCaptureDeviceInput deviceInputWithDevice:device error:&failure];
@@ -55,7 +51,7 @@
 
     session = [[AVCaptureSession alloc] init];
     queue = dispatch_queue_create("com.haylen.plugins.devicecamera.capture", DISPATCH_QUEUE_SERIAL);
-    stream = plugin->openStream(HAYLEN_PLATFORM_STREAMS_PIXEL_FORMAT_BGRA8);
+    stream = bridge.openStream(HAYLEN_PLATFORM_STREAMS_PIXEL_FORMAT_BGRA8);
     AVCaptureVideoDataOutput* output = [[AVCaptureVideoDataOutput alloc] init];
     // The session of macOS keeps the size of its preset whatever format the device takes, so the output scales its frames to the size of the format.
     output.videoSettings = @{(NSString*)kCVPixelBufferPixelFormatTypeKey : @(kCVPixelFormatType_32BGRA), (NSString*)kCVPixelBufferWidthKey : @(_width), (NSString*)kCVPixelBufferHeightKey : @(_height)};
@@ -85,12 +81,13 @@
     device.activeFormat = format;
     [device unlockForConfiguration];
 
-    const device_camera::DeviceCameraPlugin* stopped = plugin;
+    // The notification center keeps its block, so the block holds a copy of the bridge instead of the capture.
+    const device_camera::DeviceCameraBridge stopped = bridge;
     // clang-format off
     runtimeErrors = [NSNotificationCenter.defaultCenter addObserverForName:AVCaptureSessionRuntimeErrorNotification object:session queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification* notification) {
         NSError* reason = notification.userInfo[AVCaptureSessionErrorKey];
         NSString* text = reason.localizedDescription != nil ? reason.localizedDescription : @"AVFoundation gave no reason";
-        stopped->emitStopped(std::string("The camera stopped: ") + text.UTF8String + ".");
+        stopped.emitStopped(std::string("The camera stopped: ") + text.UTF8String + ".");
     }];
     // clang-format on
     AVCaptureSession* running = session;
@@ -121,7 +118,7 @@
     const auto frameWidth = static_cast<int>(CVPixelBufferGetWidth(buffer));
     const auto frameHeight = static_cast<int>(CVPixelBufferGetHeight(buffer));
     const auto stride = static_cast<int>(CVPixelBufferGetBytesPerRow(buffer));
-    device_camera::DeviceCameraPlugin::push(stream, CVPixelBufferGetBaseAddress(buffer), frameWidth, frameHeight, stride, timestamp);
+    device_camera::DeviceCameraBridge::push(stream, CVPixelBufferGetBaseAddress(buffer), frameWidth, frameHeight, stride, timestamp);
     CVPixelBufferUnlockBaseAddress(buffer, kCVPixelBufferLock_ReadOnly);
 
     @synchronized(self) {

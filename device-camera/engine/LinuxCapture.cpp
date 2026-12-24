@@ -11,11 +11,9 @@
 #include <poll.h>
 #include <sys/mman.h>
 
-#include "DeviceCameraPlugin.hpp"
-
 namespace device_camera {
 
-LinuxCapture::Opened LinuxCapture::open(const DeviceCameraPlugin& plugin, const LinuxCameraDevices::Device& camera, int wantedWidth, int wantedHeight) {
+LinuxCapture::Opened LinuxCapture::open(const DeviceCameraBridge& bridge, const LinuxCameraDevices::Device& camera, int wantedWidth, int wantedHeight) {
     LinuxDescriptor node = LinuxDescriptor::openDevice(camera.path);
     if (!node.isOpen()) {
         const int reason = errno;
@@ -25,7 +23,7 @@ LinuxCapture::Opened LinuxCapture::open(const DeviceCameraPlugin& plugin, const 
         return "The camera \"" + camera.name + "\" did not open: " + std::generic_category().message(reason) + ".";
     }
 
-    std::unique_ptr<LinuxCapture> capture(new LinuxCapture(plugin, std::move(node), camera.name));
+    std::unique_ptr<LinuxCapture> capture(new LinuxCapture(bridge, std::move(node), camera.name));
     std::string error = capture->configure(wantedWidth, wantedHeight);
     if (!error.empty()) {
         return error;
@@ -33,7 +31,7 @@ LinuxCapture::Opened LinuxCapture::open(const DeviceCameraPlugin& plugin, const 
     return Opened(std::move(capture));
 }
 
-LinuxCapture::LinuxCapture(const DeviceCameraPlugin& owner, LinuxDescriptor node, std::string cameraName) : plugin(owner), device(std::move(node)), name(std::move(cameraName)) {}
+LinuxCapture::LinuxCapture(const DeviceCameraBridge& owner, LinuxDescriptor node, std::string cameraName) : bridge(owner), device(std::move(node)), name(std::move(cameraName)) {}
 
 LinuxCapture::~LinuxCapture() {
     running = false;
@@ -114,7 +112,7 @@ std::string LinuxCapture::configure(int wantedWidth, int wantedHeight) {
     }
 
     pixels.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4);
-    stream = plugin.openStream(HAYLEN_PLATFORM_STREAMS_PIXEL_FORMAT_RGBA8);
+    stream = bridge.openStream(HAYLEN_PLATFORM_STREAMS_PIXEL_FORMAT_RGBA8);
     v4l2_buf_type type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
     if (buffers.size() != request.count || stream.table == nullptr || device.control(VIDIOC_STREAMON, &type) == -1) {
         return "The camera \"" + name + "\" cannot deliver frames to the app.";
@@ -205,7 +203,7 @@ void LinuxCapture::readFrames() {
             }
         }
         if (!dequeued) {
-            plugin.emitStopped("The camera \"" + name + "\" stopped, such as when it was unplugged.");
+            bridge.emitStopped("The camera \"" + name + "\" stopped, such as when it was unplugged.");
             return;
         }
 
@@ -213,7 +211,7 @@ void LinuxCapture::readFrames() {
         if (buffer.index < buffers.size() && buffer.bytesused >= frameSize) {
             convert(static_cast<const std::uint8_t*>(buffers[buffer.index].getStart()));
             const double timestamp = static_cast<double>(buffer.timestamp.tv_sec) + static_cast<double>(buffer.timestamp.tv_usec) / 1e6;
-            DeviceCameraPlugin::push(stream, pixels.data(), width, height, width * 4, timestamp);
+            DeviceCameraBridge::push(stream, pixels.data(), width, height, width * 4, timestamp);
         }
         device.control(VIDIOC_QBUF, &buffer);
     }

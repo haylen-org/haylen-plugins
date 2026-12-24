@@ -8,6 +8,7 @@
 #include <variant>
 #include <vector>
 
+#include "DeviceCameraBridge.hpp"
 #include "LinuxCameraDevices.hpp"
 #include "LinuxDescriptor.hpp"
 #include "LinuxMapping.hpp"
@@ -15,15 +16,13 @@
 
 namespace device_camera {
 
-class DeviceCameraPlugin;
-
 // The capture of one camera, whose YUYV frames a thread of its own turns into RGBA pixels and pushes into the video stream `camera`. The frame thread opens and ends it, and the thread reads only what never changes while it runs, besides the flag that stops it.
 class LinuxCapture final {
   public:
     using Opened = std::variant<std::unique_ptr<LinuxCapture>, std::string>;
 
     // Opens the camera for frames of YUYV of the size it offers closest to the one the app asks for and starts its thread, or returns the reason it cannot.
-    [[nodiscard]] static Opened open(const DeviceCameraPlugin& plugin, const LinuxCameraDevices::Device& camera, int wantedWidth, int wantedHeight);
+    [[nodiscard]] static Opened open(const DeviceCameraBridge& bridge, const LinuxCameraDevices::Device& camera, int wantedWidth, int wantedHeight);
 
     ~LinuxCapture();
 
@@ -35,9 +34,9 @@ class LinuxCapture final {
 
   private:
     static constexpr unsigned kBufferCount = 4;
-    static constexpr int kPollMilliseconds = 200;
+    static constexpr int kPollMilliseconds = 100;
 
-    LinuxCapture(const DeviceCameraPlugin& owner, LinuxDescriptor node, std::string cameraName);
+    LinuxCapture(const DeviceCameraBridge& owner, LinuxDescriptor node, std::string cameraName);
 
     // Picks the size of YUYV frames closest to the one the app asks for, among the sizes the driver lists, or inside the range it allows.
     static void closestSize(const LinuxDescriptor& node, int& frameWidth, int& frameHeight);
@@ -52,7 +51,7 @@ class LinuxCapture final {
     // Waits for each frame of the driver, pushes it and hands its buffer back, until the frame thread ends the capture or the camera goes away.
     void readFrames();
 
-    const DeviceCameraPlugin& plugin;
+    DeviceCameraBridge bridge;
     LinuxDescriptor device;
     std::string name;
     int width = 0;

@@ -64,7 +64,7 @@ Without `--reference`, the commands copy the plugins into `plugins/system-permis
 local deviceCamera = require('device-camera')
 ```
 
-Every function that talks to the native part returns a promise of a call of `haylen.bridge`, whose `await` inside a coroutine gives the answer, or `nil`, the message and a failure with `code`, `message` and `data`. A call that needs the camera asks for the permission `camera` where the app does not hold it yet, the way `deviceCamera.requestPermission()` does, so an app that wants to explain the camera first checks `deviceCamera.permission()` and asks with `deviceCamera.requestPermission()` itself. The capture belongs to the process, like its stream, so the Lua API of every app that starts stops a capture that an earlier app left running.
+Every function that talks to the native part returns a promise of a call of `haylen.bridge`, whose `await` inside a coroutine gives the answer, or `nil`, the message and a failure with `code`, `message` and `data`. A call that needs the camera asks for the permission `camera` where the app does not hold it yet, the way `deviceCamera.requestPermission()` does, so an app that wants to explain the camera first checks `deviceCamera.permission()` and asks with `deviceCamera.requestPermission()` itself. The Lua API of every app that starts stops a capture that an earlier app left running, and on the desktops a capture ends with its app, while its stream stays for the next one.
 
 ### deviceCamera.cameras()
 
@@ -236,12 +236,12 @@ The video stream is `camera`, in BGRA on Apple platforms and Windows and in RGBA
 | Android | `granted`, `prompt`, or `denied` once Android no longer shows the prompt. | A device without a camera fails the calls with `unsupported` before it asks. |
 | Web | The state of the Permissions API, or `unknown` where the browser tells nothing before it asks. | A page that is not secure, or whose policy does not allow the camera, fails the permission and the calls with the code `unsupported` and `data.missing`. |
 | macOS desktop player | The authorization of AVFoundation for the app that started the player. | |
-| Windows | The setting of the privacy of the camera through `AppCapability`: `granted`, `prompt`, `denied`, or `unknown` on a Windows without that API. | |
+| Windows | The setting of the privacy of the camera through `AppCapability`: `granted`, `prompt`, `denied`, or `unknown` on a Windows without that API. | A stop and the end of the app wait for the frame that the camera is delivering. |
 | Linux | `granted`, since Linux gates no camera of an app outside a sandbox. | Facing is always `external`, since Video4Linux does not tell it, and a camera that sends only compressed frames fails with `cameraFailed`. |
 
 ## Platforms without the plugin
 
-Every platform of Haylen has a native part. Apple TV before tvOS 17 and Apple Vision Pro before visionOS 2.1 give apps no camera, so the calls there fail with the code `unsupported` and that reason.
+Every platform of Haylen has a native part. Apple TV before tvOS 17 and Apple Vision Pro before visionOS 2.1 give apps no camera, so the calls there fail with the code `unsupported` and that reason. An embedded app has no video streams, so a start in one fails with `unsupported` too.
 
 ## Sample
 

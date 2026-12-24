@@ -18,7 +18,8 @@ class WindowsCameraPermission final {
     };
 
     [[nodiscard]] static Answer check();
-    [[nodiscard]] static Answer request();
+    // Asks the person where Windows still asks, until they answer or `ending` is set.
+    [[nodiscard]] static Answer request(HANDLE ending);
 
   private:
     using Capability = ABI::Windows::Security::Authorization::AppCapabilityAccess::IAppCapability;

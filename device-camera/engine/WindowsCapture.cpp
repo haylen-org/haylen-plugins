@@ -7,15 +7,15 @@
 
 #include <mfapi.h>
 #include <roapi.h>
+#include <wrl/wrappers/corewrappers.h>
 
-#include "DeviceCameraPlugin.hpp"
 #include "WindowsText.hpp"
 
 namespace device_camera {
 
 using Microsoft::WRL::ComPtr;
 
-WindowsCapture::Opened WindowsCapture::open(const DeviceCameraPlugin& plugin, const WindowsCameraDevices::Device& device, int wantedWidth, int wantedHeight) {
+WindowsCapture::Opened WindowsCapture::open(const DeviceCameraBridge& bridge, const WindowsCameraDevices::Device& device, int wantedWidth, int wantedHeight) {
     ComPtr<IMFMediaSource> mediaSource;
     if (const HRESULT result = device.activate->ActivateObject(IID_PPV_ARGS(&mediaSource)); FAILED(result)) {
         return "The camera \"" + device.name + "\" did not open, and Media Foundation answered " + WindowsText::hresult(result) + ".";
@@ -49,17 +49,17 @@ WindowsCapture::Opened WindowsCapture::open(const DeviceCameraPlugin& plugin, co
         return "The camera \"" + device.name + "\" cannot turn its frames into pixels, and Media Foundation answered " + WindowsText::hresult(result) + ".";
     }
 
-    const HaylenObject videoStream = plugin.openStream(HAYLEN_PLATFORM_STREAMS_PIXEL_FORMAT_BGRA8);
+    const HaylenObject videoStream = bridge.openStream(HAYLEN_PLATFORM_STREAMS_PIXEL_FORMAT_BGRA8);
     if (videoStream.table == nullptr) {
         mediaSource->Shutdown();
         return std::string("The video stream \"camera\" did not open.");
     }
     const LONG frameStride = readStride(sourceReader.Get(), frameWidth);
-    std::unique_ptr<WindowsCapture> capture(new WindowsCapture(plugin, mediaSource, sourceReader, videoStream, static_cast<int>(frameWidth), static_cast<int>(frameHeight), frameStride));
+    std::unique_ptr<WindowsCapture> capture(new WindowsCapture(bridge, mediaSource, sourceReader, videoStream, static_cast<int>(frameWidth), static_cast<int>(frameHeight), frameStride));
     return Opened(std::move(capture));
 }
 
-WindowsCapture::WindowsCapture(const DeviceCameraPlugin& owner, ComPtr<IMFMediaSource> mediaSource, ComPtr<IMFSourceReader> sourceReader, HaylenObject videoStream, int frameWidth, int frameHeight, LONG frameStride) : plugin(owner), source(std::move(mediaSource)), reader(std::move(sourceReader)), video(videoStream), width(frameWidth), height(frameHeight), stride(frameStride), thread(&WindowsCapture::run, this) {}
+WindowsCapture::WindowsCapture(const DeviceCameraBridge& owner, ComPtr<IMFMediaSource> mediaSource, ComPtr<IMFSourceReader> sourceReader, HaylenObject videoStream, int frameWidth, int frameHeight, LONG frameStride) : bridge(owner), source(std::move(mediaSource)), reader(std::move(sourceReader)), video(videoStream), width(frameWidth), height(frameHeight), stride(frameStride), thread(&WindowsCapture::run, this) {}
 
 WindowsCapture::~WindowsCapture() {
     stopping = true;
@@ -118,7 +118,7 @@ ComPtr<IMFMediaType> WindowsCapture::closestType(IMFSourceReader* sourceReader, 
 }
 
 void WindowsCapture::run() {
-    RoInitialize(RO_INIT_MULTITHREADED);
+    const Microsoft::WRL::Wrappers::RoInitializeWrapper apartment(RO_INIT_MULTITHREADED);
     std::vector<std::uint8_t> pixels;
     const auto firstVideo = static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM);
     while (!stopping) {
@@ -130,20 +130,19 @@ void WindowsCapture::run() {
             break;
         }
         if (FAILED(result) || (flags & (MF_SOURCE_READERF_ERROR | MF_SOURCE_READERF_ENDOFSTREAM)) != 0) {
-            plugin.emitStopped("The camera went away, such as when the person unplugged it or another app took it.");
+            bridge.emitStopped("The camera went away, such as when the person unplugged it or another app took it.");
             break;
         }
         if (!sample || !copy(sample.Get(), pixels)) {
             continue;
         }
 
-        DeviceCameraPlugin::push(video, pixels.data(), width, height, width * 4, static_cast<double>(timestamp) / 1e7);
+        DeviceCameraBridge::push(video, pixels.data(), width, height, width * 4, static_cast<double>(timestamp) / 1e7);
         const std::lock_guard<std::mutex> guard(mutex);
         newest.pixels = pixels;
         newest.width = width;
         newest.height = height;
     }
-    RoUninitialize();
 }
 
 bool WindowsCapture::copy(IMFSample* sample, std::vector<std::uint8_t>& pixels) const {

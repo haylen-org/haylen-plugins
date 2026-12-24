@@ -6,17 +6,17 @@
 
 #include <nlohmann/json.hpp>
 
+#include "DeviceCameraBridge.hpp"
 #include "LinuxCameraDevices.hpp"
 
 namespace device_camera {
 
-class DeviceCameraPlugin;
 class LinuxCapture;
 
 // The cameras of Video4Linux on Linux. Linux gates no camera for an app outside a sandbox, so the permission is granted, while the files of the devices may still keep a person out, which the start then tells. Linux offers no JPEG encoder in its system API, so the plugin takes no photos. The handlers run on the frame thread, and a thread of each capture reads its frames.
 class LinuxCamera final {
   public:
-    explicit LinuxCamera(const DeviceCameraPlugin& owner);
+    explicit LinuxCamera(const DeviceCameraBridge& owner);
     ~LinuxCamera();
 
     LinuxCamera(const LinuxCamera&) = delete;
@@ -35,7 +35,7 @@ class LinuxCamera final {
 
     [[nodiscard]] static nlohmann::json describe(const LinuxCameraDevices::Device& device);
 
-    const DeviceCameraPlugin& plugin;
+    DeviceCameraBridge bridge;
     std::unique_ptr<LinuxCapture> capture;
 };
 

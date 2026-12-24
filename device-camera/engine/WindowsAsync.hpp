@@ -1,34 +1,56 @@
 #pragma once
 
+#include <array>
+#include <atomic>
+#include <memory>
+
+#include <windows.h>
+
 #include <windows.foundation.h>
+#include <wrl/client.h>
 #include <wrl/event.h>
 #include <wrl/wrappers/corewrappers.h>
 
 namespace device_camera {
 
-// Waits on the thread of the plugin for an asynchronous operation of the Windows Runtime and returns its status, which `GetResults` follows.
+// Waits on the thread of the plugin for an asynchronous operation of the Windows Runtime.
 class WindowsAsync final {
   public:
-    template <typename Result> static ABI::Windows::Foundation::AsyncStatus wait(ABI::Windows::Foundation::IAsyncOperation<Result>* operation) {
+    // Returns the status that the operation ended with, which its `GetResults` follows, or cancels it and returns `Canceled` once `ending` is set.
+    template <typename Result> static ABI::Windows::Foundation::AsyncStatus wait(ABI::Windows::Foundation::IAsyncOperation<Result>* operation, HANDLE ending) {
         using ABI::Windows::Foundation::AsyncStatus;
-        using ABI::Windows::Foundation::IAsyncOperation;
-        using ABI::Windows::Foundation::IAsyncOperationCompletedHandler;
+        using Completed = ABI::Windows::Foundation::IAsyncOperationCompletedHandler<Result>;
 
-        Microsoft::WRL::Wrappers::Event finished(CreateEventExW(nullptr, nullptr, CREATE_EVENT_MANUAL_RESET, EVENT_ALL_ACCESS));
-        AsyncStatus outcome = AsyncStatus::Error;
+        // The handler shares the outcome, since it may run after a wait that `ending` cut short.
+        const auto outcome = std::make_shared<Outcome>();
         // clang-format off
-        const auto completed = Microsoft::WRL::Callback<IAsyncOperationCompletedHandler<Result>>([&finished, &outcome](IAsyncOperation<Result>*, AsyncStatus status) {
-            outcome = status;
-            SetEvent(finished.Get());
+        const auto completed = Microsoft::WRL::Callback<Completed>([outcome](ABI::Windows::Foundation::IAsyncOperation<Result>*, AsyncStatus status) {
+            outcome->status = status;
+            SetEvent(outcome->finished.Get());
             return S_OK;
         });
         // clang-format on
         if (FAILED(operation->put_Completed(completed.Get()))) {
             return AsyncStatus::Error;
         }
-        WaitForSingleObject(finished.Get(), INFINITE);
-        return outcome;
+
+        const std::array<HANDLE, 2> events{outcome->finished.Get(), ending};
+        if (WaitForMultipleObjects(static_cast<DWORD>(events.size()), events.data(), FALSE, INFINITE) == WAIT_OBJECT_0) {
+            return outcome->status;
+        }
+
+        Microsoft::WRL::ComPtr<ABI::Windows::Foundation::IAsyncInfo> information;
+        if (SUCCEEDED(operation->QueryInterface(IID_PPV_ARGS(&information)))) {
+            information->Cancel();
+        }
+        return AsyncStatus::Canceled;
     }
+
+  private:
+    struct Outcome {
+        Microsoft::WRL::Wrappers::Event finished{CreateEventExW(nullptr, nullptr, CREATE_EVENT_MANUAL_RESET, EVENT_ALL_ACCESS)};
+        std::atomic<ABI::Windows::Foundation::AsyncStatus> status{ABI::Windows::Foundation::AsyncStatus::Error};
+    };
 };
 
 } // namespace device_camera

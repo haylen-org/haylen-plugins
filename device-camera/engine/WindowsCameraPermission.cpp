@@ -22,7 +22,7 @@ WindowsCameraPermission::Answer WindowsCameraPermission::check() {
     return answer(status);
 }
 
-WindowsCameraPermission::Answer WindowsCameraPermission::request() {
+WindowsCameraPermission::Answer WindowsCameraPermission::request(HANDLE ending) {
     const ComPtr<Capability> capability = create();
     Status status{};
     if (!capability || FAILED(capability->CheckAccess(&status))) {
@@ -36,7 +36,7 @@ WindowsCameraPermission::Answer WindowsCameraPermission::request() {
     if (FAILED(capability->RequestAccessAsync(&operation))) {
         return {.state = "prompt", .message = ""};
     }
-    if (WindowsAsync::wait(operation.Get()) != AsyncStatus::Completed || FAILED(operation->GetResults(&status))) {
+    if (WindowsAsync::wait(operation.Get(), ending) != AsyncStatus::Completed || FAILED(operation->GetResults(&status))) {
         return {.state = "unknown", .message = ""};
     }
     return answer(status);

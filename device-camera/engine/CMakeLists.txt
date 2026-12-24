@@ -4,7 +4,7 @@ project(device-camera-engine LANGUAGES CXX)
 
 find_package(haylen CONFIG REQUIRED)
 
-add_library(haylen-plugin-device-camera DeviceCameraEngine.cpp DeviceCameraPlugin.cpp)
+add_library(haylen-plugin-device-camera DeviceCameraBridge.cpp DeviceCameraEngine.cpp DeviceCameraPlugin.cpp DeviceCameraReplies.cpp)
 target_link_libraries(haylen-plugin-device-camera PRIVATE haylen::native)
 target_compile_features(haylen-plugin-device-camera PRIVATE cxx_std_20)
 if(APPLE)
