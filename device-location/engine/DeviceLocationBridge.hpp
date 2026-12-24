@@ -23,7 +23,7 @@ class DeviceLocationBridge final {
     // How the app receives an event: on its own, or in the one list of its name in each frame.
     enum class Delivery { Single, Batched };
 
-    static constexpr std::array<std::string_view, 6> kMethods{"device-location.reset", "device-location.current", "device-location.watch", "device-location.stop", "device-location.permission", "device-location.requestPermission"};
+    static constexpr std::array<std::string_view, 5> kMethods{"device-location.current", "device-location.watch", "device-location.stop", "device-location.permission", "device-location.requestPermission"};
     static constexpr std::string_view kLocationOff = "The location of the device is turned off. The person turns it on in the settings of the system.";
 
     // The bridge shares the replies with the engine part, so a copy that a callback of the system holds stays valid after the part stopped.

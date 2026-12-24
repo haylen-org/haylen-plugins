@@ -20,6 +20,9 @@ final class DeviceLocationPlugin: NSObject, HaylenPlugin {
     private let authorization = LocationAuthorization()
     private var updates: LocationUpdates?
 
+    // Counts the watches, the stops and the ends of apps, so a watch that awaits a permission learns that a later call took its place.
+    private var request = 0
+
     func start(with context: HaylenPluginContext) {
         let updates = LocationUpdates(context: context)
         self.updates = updates
@@ -28,10 +31,10 @@ final class DeviceLocationPlugin: NSObject, HaylenPlugin {
             Permissions.add(permission, on: context)
         }
 
-        // Every app that loads the Lua API sends `reset`, so updates that an earlier app of the process left running stop.
-        context.addHandler("reset") { (_: Empty) async throws -> Empty? in
+        // The updates end with the app that started them, while the plugin lives as long as the process.
+        context.on("appStopping") { [unowned self] _ in
+            self.request += 1
             updates.stop()
-            return nil
         }
 
         context.addHandler("current") { (params: Current) async throws -> LocationUpdates.Place in
@@ -40,17 +43,23 @@ final class DeviceLocationPlugin: NSObject, HaylenPlugin {
             return try await updates.current(precise: params.precise, timeout: params.timeout)
         }
 
-        context.addHandler("watch") { (params: Watch) async throws -> Empty? in
+        context.addHandler("watch") { [unowned self] (params: Watch) async throws -> Empty? in
+            self.request += 1
+            let request = self.request
             try await Permissions.require(params.precise ? "preciseLocation" : "location", on: context)
             if params.background {
                 try await Permissions.require("backgroundLocation", on: context)
             }
             try await Self.requireLocationOn()
+            guard request == self.request else {
+                throw HaylenFailure("The watch of the location stopped or started again before this one began.", code: "cancelled")
+            }
             try updates.watch(distance: params.distance, precise: params.precise, background: params.background)
             return nil
         }
 
-        context.addHandler("stop") { (_: Empty) async throws -> Empty? in
+        context.addHandler("stop") { [unowned self] (_: Empty) async throws -> Empty? in
+            self.request += 1
             updates.stop()
             return nil
         }

@@ -17,7 +17,7 @@ class DeviceMicrophonePlugin final {
   public:
     using Json = DeviceMicrophoneBridge::Json;
 
-    static constexpr std::array<std::string_view, 5> kMethods{"device-microphone.reset", "device-microphone.start", "device-microphone.stop", "device-microphone.permission", "device-microphone.requestPermission"};
+    static constexpr std::array<std::string_view, 4> kMethods{"device-microphone.start", "device-microphone.stop", "device-microphone.permission", "device-microphone.requestPermission"};
 
     explicit DeviceMicrophonePlugin(DeviceMicrophoneBridge value);
     DeviceMicrophonePlugin(const DeviceMicrophonePlugin&) = delete;

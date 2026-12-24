@@ -111,22 +111,17 @@ export default class DeviceCameraPlugin {
 
         this.stream = context.openVideoStream("camera");
         this.capture = null;
-        // Counts the starts, stops and resets, so a start that awaits the permission or the camera learns that a later call took its place.
+        // Counts the starts, the stops and the ends of apps, so a start that awaits the permission or the camera learns that a later call took its place.
         this.requests = 0;
 
-        // Every app that loads the Lua API sends `reset`, so a capture that an earlier app of the page left running stops.
-        context.addHandler("reset", () => {
-            this.requests += 1;
-            this.stopCapture();
-            return null;
-        });
+        // The capture ends with the app that started it, while the plugin lives as long as the page.
+        context.on("appStopping", () => this.stop());
 
         context.addHandler("cameras", () => this.cameras());
         context.addHandler("start", (params) => this.startCapture(params));
 
         context.addHandler("stop", () => {
-            this.requests += 1;
-            this.stopCapture();
+            this.stop();
             return null;
         });
 

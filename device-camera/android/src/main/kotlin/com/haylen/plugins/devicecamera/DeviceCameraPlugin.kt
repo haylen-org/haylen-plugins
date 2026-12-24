@@ -21,7 +21,7 @@ class DeviceCameraPlugin : HaylenPlugin() {
     // The handler of `takePhoto` reads the capture on a thread of the background.
     @Volatile
     private var capture: CameraCapture? = null
-    // Counts the starts, stops and resets, so a start that waits for the permission or for the captures before it to close learns that a later call took its place.
+    // Counts the starts, the stops and the ends of apps, so a start that waits for the permission or for the captures before it to close learns that a later call took its place.
     private var requests = 0
     // A capture opens only once the captures before it closed, so the start that waits for them runs once the last one did.
     private val mainThread = Handler(Looper.getMainLooper())
@@ -32,12 +32,8 @@ class DeviceCameraPlugin : HaylenPlugin() {
         this.context = context
         Permissions.add(context, Permission("camera", "the camera", Manifest.permission.CAMERA))
 
-        // Every app that loads the Lua API sends `reset`, so a capture that an earlier app of the process left running stops.
-        context.addHandler("reset") { _, reply ->
-            requests += 1
-            stopCapture()
-            reply.success(null)
-        }
+        // The capture ends with the app that started it, while the plugin lives as long as the process.
+        context.on("appStopping") { endCapture() }
 
         context.addHandler("cameras") { _, reply ->
             val cameras = cameraManager()
@@ -53,8 +49,7 @@ class DeviceCameraPlugin : HaylenPlugin() {
         }
 
         context.addHandler("stop") { _, reply ->
-            requests += 1
-            stopCapture()
+            endCapture()
             reply.success(null)
         }
 
@@ -113,6 +108,10 @@ class DeviceCameraPlugin : HaylenPlugin() {
 
     // The runtime stops the plugin once the app ended for good, so the camera turns off and a start that still waits for it ends.
     override fun stop(context: HaylenPluginContext) {
+        endCapture()
+    }
+
+    private fun endCapture() {
         requests += 1
         stopCapture()
     }

@@ -21,31 +21,38 @@ class DeviceMicrophonePlugin : HaylenPlugin() {
     private lateinit var context: HaylenPluginContext
     private var recording: Recording? = null
 
+    // Counts the starts, the stops and the ends of apps, so a start that waits for the permission learns that a later call took its place.
+    private var requests = 0
+
     override fun start(context: HaylenPluginContext) {
         this.context = context
         Permissions.add(context, Permission("microphone", "the microphone", Manifest.permission.RECORD_AUDIO))
 
-        // Every app that loads the Lua API sends `reset`, so a recording that an earlier app of the process left running stops.
-        context.addHandler("reset") { _, reply ->
-            stopRecording()
-            reply.success(null)
-        }
+        // The recording ends with the app that started it, while the plugin lives as long as the process.
+        context.on("appStopping") { endRecording() }
 
         context.addHandler("start") { params, reply ->
             val sampleRate = (params as JSONObject).getInt("sampleRate")
             if (!context.application().packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)) {
                 throw HaylenFailure("This device has no microphone.", "unsupported", null)
             }
-            Permissions.require(context, "microphone", reply) { start(sampleRate, reply) }
+            requests += 1
+            val request = requests
+            Permissions.require(context, "microphone", reply) { start(request, sampleRate, reply) }
         }
 
         context.addHandler("stop") { _, reply ->
-            stopRecording()
+            endRecording()
             reply.success(null)
         }
     }
 
-    private fun start(sampleRate: Int, reply: HaylenReply) {
+    private fun start(request: Int, sampleRate: Int, reply: HaylenReply) {
+        if (request != requests) {
+            reply.failure("The microphone stopped or started again before this start ended.", "cancelled", null)
+            return
+        }
+
         stopRecording()
         val record = Recording.open(sampleRate) ?: throw HaylenFailure("The microphone of this device does not record mono samples at $sampleRate Hz.", "microphoneFailed", null)
         val name = "microphone-$sampleRate"
@@ -58,6 +65,11 @@ class DeviceMicrophonePlugin : HaylenPlugin() {
 
     // The runtime stops the plugin once the app ended for good, so the microphone closes.
     override fun stop(context: HaylenPluginContext) {
+        endRecording()
+    }
+
+    private fun endRecording() {
+        requests += 1
         stopRecording()
     }
 

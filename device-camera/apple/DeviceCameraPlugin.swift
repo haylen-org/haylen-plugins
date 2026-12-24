@@ -32,7 +32,7 @@ final class DeviceCameraPlugin: NSObject, HaylenPlugin {
         let code: String
     }
 
-    // Counts the starts, stops and resets, so a start that awaits the permission or the camera learns that a later call took its place.
+    // Counts the starts, the stops and the ends of apps, so a start that awaits the permission or the camera learns that a later call took its place.
     private var request = 0
 
     // The capture of AVFoundation exists on Apple TV from tvOS 17 on, so the plugin keeps it as an object and reads it back through `capture`.
@@ -47,11 +47,10 @@ final class DeviceCameraPlugin: NSObject, HaylenPlugin {
     func start(with context: HaylenPluginContext) {
         Permissions.add(CameraPermission.make(), on: context)
 
-        // Every app that loads the Lua API sends `reset`, so a capture that an earlier app of the process left running stops.
-        context.addHandler("reset") { [unowned self] (_: Empty) async throws -> Empty? in
+        // The capture ends with the app that started it, while the plugin lives as long as the process.
+        context.on("appStopping") { [unowned self] _ in
             self.request += 1
             self.stopCapture()
-            return nil
         }
 
         context.addHandler("cameras") { (_: Empty) async throws -> [Camera] in

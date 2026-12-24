@@ -46,7 +46,6 @@ class LinuxLocation final {
 
     static constexpr std::string_view kNoThreads = "The D-Bus library of this system cannot serve threads, which the thread of GeoClue needs.";
 
-    void reset(std::uint64_t call);
     void current(std::uint64_t call, const Json& params);
     void forget(std::uint64_t call);
     void watch(std::uint64_t call, const Json& params);

@@ -40,7 +40,6 @@ WindowsLocation::~WindowsLocation() {
     worker->end([this] { watching.reset(); });
 }
 
-// A stop and a reset, which the Lua API of every app sends as it loads, end a watch that the module left running before a reload.
 void WindowsLocation::handle(const HaylenPlatformNativeCallsCall& call) {
     const std::string_view method = DeviceLocationBridge::method(call);
     if (method == "device-location.current") {

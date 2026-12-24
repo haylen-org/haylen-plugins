@@ -118,7 +118,7 @@ end)
 
 ### deviceLocation.watch(options)
 
-Starts the updates of the location and resolves once they run. The places reach the listeners of `deviceLocation.onChanged`. A watch that runs stops first. The table `options` is optional:
+Starts the updates of the location and resolves once they run. The places reach the listeners of `deviceLocation.onChanged`. A watch that runs stops first, and the watch stops with the app that started it, also when the app restarts. The table `options` is optional:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -206,14 +206,13 @@ end)
 | `locationOff` | `The location of the device is turned off. The person turns it on in the settings of the system.` | The person turned the location of the device off. |
 | `locationUnknown` | `The location is unknown: <reason>` | The device found no fix. |
 | `timeout` | `No fix of the location came within <seconds> seconds.` | No fix came within the timeout of `deviceLocation.current`. |
-| `cancelled` | A sentence such as `A new watch of the location replaced this one before it started.` | On Linux, a watch that a new watch or `deviceLocation.stop` replaced before GeoClue started, or a call of an app that ended. |
+| `cancelled` | A sentence such as `The watch of the location stopped or started again before this one began.` | A `deviceLocation.stop()` or another `deviceLocation.watch()` came while a watch still waited for the permission, or on Linux for GeoClue. |
 | `invalidParams` | A sentence that names the parameters that the call lacks. | On Windows and Linux, a call of the native API without the parameters that the Lua API sends. |
 
 ## Native API
 
 | Method or event | Params or payload | Answer |
 | --- | --- | --- |
-| `device-location.reset` | `{}` | `null` |
 | `device-location.current` | `{precise, timeout, desktopId}` | A place |
 | `device-location.watch` | `{distance, precise, background, desktopId}` | `null` |
 | `device-location.stop` | `{}` | `null` |

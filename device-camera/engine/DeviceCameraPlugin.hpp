@@ -21,7 +21,7 @@ namespace device_camera_plugin {
 // The desktop half of the Device Camera plugin on macOS, Windows and Linux: the cameras of the system into the video stream `camera`, photos as JPEG bytes and the handlers of the permission `camera`, which the camera of each system serves. The handlers run on the frame thread, and the camera answers and pushes frames from any thread, until it ends with the engine that the plugin belongs to.
 class DeviceCameraPlugin final {
   public:
-    static constexpr std::array<std::string_view, 7> kMethods{"device-camera.reset", "device-camera.cameras", "device-camera.start", "device-camera.stop", "device-camera.takePhoto", "device-camera.permission", "device-camera.requestPermission"};
+    static constexpr std::array<std::string_view, 6> kMethods{"device-camera.cameras", "device-camera.start", "device-camera.stop", "device-camera.takePhoto", "device-camera.permission", "device-camera.requestPermission"};
 
     explicit DeviceCameraPlugin(DeviceCameraBridge value);
     DeviceCameraPlugin(const DeviceCameraPlugin&) = delete;

@@ -11,7 +11,7 @@ The Device Location plugin reads the location of the device, one fix or its upda
 - The plugin respects every limit of the platforms: iOS asks for the location in the background once, Android asks for it after the location in a prompt or a page of its own, the precise location of iOS is temporary, and Apple TV, Apple Vision Pro and the web read the location only in use. A limit is an answer of `unsupported` or `denied` with its reason, never a workaround.
 - A place holds only what the system knows, and the altitude only above the sea.
 - The Android module never declares the permissions of the location in the background, which only the apps that use them add, and checks them with `HaylenRequirements`.
-- The updates belong to the engine in the engine part and to the process in the other native parts, so every native part stops them on `deviceLocation.reset`, which the Lua API sends when it loads, and an `owner` of `deviceLocation.watch` stops them through a task that the owner holds.
+- The updates belong to the engine in the engine part and to the process in the other native parts, so every native part stops them on the event `appStopping` of the engine, and an `owner` of `deviceLocation.watch` stops them through a task that the owner holds.
 - Every change updates `README.md`, the Lua API and every native part in the same change, and the sample in `sample/` shows every call.
 
 ## Verify

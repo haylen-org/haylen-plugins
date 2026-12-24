@@ -6,10 +6,9 @@ namespace device_camera_plugin {
 
 DeviceCameraPlugin::DeviceCameraPlugin(DeviceCameraBridge value) : bridge(std::move(value)), camera(bridge) {}
 
-// The Lua API sends `device-camera.reset` as it loads, which finds no capture here, since the one of an earlier app ended with its engine.
 void DeviceCameraPlugin::handle(const HaylenPlatformNativeCallsCall& call) {
     const std::string_view method(call.method.data, call.method.size);
-    if (method == "device-camera.reset" || method == "device-camera.stop") {
+    if (method == "device-camera.stop") {
         camera.stop(call.id);
     } else if (method == "device-camera.cameras") {
         camera.cameras(call.id);

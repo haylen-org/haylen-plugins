@@ -24,7 +24,6 @@ export default class LocalNetworkPlugin {
     start(context) {
         Permissions.add(context, { name: "localNetwork", capability: "the local network", query: "local-network", request: LocalNetworkPlugin.currentState });
 
-        context.addHandler("reset", () => null);
         context.addHandler("pickService", LocalNetworkPlugin.noServices);
         context.addHandler("advertise", LocalNetworkPlugin.noServices);
         context.addHandler("stopAdvertising", () => null);

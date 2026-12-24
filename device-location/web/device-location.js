@@ -61,6 +61,8 @@ export default class DeviceLocationPlugin {
     start(context) {
         this.context = context;
         this.watching = null;
+        // Counts the watches, the stops and the ends of apps, so a watch that awaits the permission learns that a later call took its place.
+        this.requests = 0;
 
         const needs = { secureContext: true, api: "navigator.geolocation", permissionsPolicy: "geolocation" };
         Permissions.add(context, { name: "location", capability: "the location", needs, query: "geolocation", request: DeviceLocationPlugin.requestLocation });
@@ -73,23 +75,21 @@ export default class DeviceLocationPlugin {
             request: () => ({ state: "unsupported", message: DeviceLocationPlugin.kForegroundOnly }),
         });
 
-        // Every app that loads the Lua API sends `reset`, so updates that an earlier app of the page left running stop.
-        context.addHandler("reset", () => {
-            this.stopWatching();
-            return null;
-        });
+        // The updates end with the app that started them, while the plugin lives as long as the page.
+        context.on("appStopping", () => this.stop());
 
         context.addHandler("current", (params) => this.current(params));
         context.addHandler("watch", (params) => this.watch(params));
 
         context.addHandler("stop", () => {
-            this.stopWatching();
+            this.stop();
             return null;
         });
     }
 
     // The page stops the plugin when the runtime ends or the page unloads for good, so the watch of the position ends.
     stop() {
+        this.requests += 1;
         this.stopWatching();
     }
 
@@ -112,7 +112,12 @@ export default class DeviceLocationPlugin {
         }
 
         const context = this.context;
+        this.requests += 1;
+        const request = this.requests;
         await Permissions.require(context, params.precise ? "preciseLocation" : "location");
+        if (request !== this.requests) {
+            throw DeviceLocationPlugin.failure("The watch of the location stopped or started again before this one began.", "cancelled");
+        }
         this.stopWatching();
 
         let last = null;

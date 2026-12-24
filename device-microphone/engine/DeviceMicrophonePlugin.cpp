@@ -6,10 +6,9 @@ namespace device_microphone_plugin {
 
 DeviceMicrophonePlugin::DeviceMicrophonePlugin(DeviceMicrophoneBridge value) : bridge(std::move(value)), device(bridge) {}
 
-// The Lua API of every app sends `device-microphone.reset` as it loads, which finds no recording here, since the one of an earlier app ended with its engine.
 void DeviceMicrophonePlugin::handle(const HaylenPlatformNativeCallsCall& call) {
     const std::string_view method(call.method.data, call.method.size);
-    if (method == "device-microphone.reset" || method == "device-microphone.stop") {
+    if (method == "device-microphone.stop") {
         device.stop(call.id);
         return;
     }

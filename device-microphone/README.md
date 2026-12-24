@@ -66,7 +66,7 @@ Every function that talks to the native part returns a promise of a call of `hay
 
 ### deviceMicrophone.start(options)
 
-Starts the microphone and gives `{sampleRate, channels, stream}`, with one channel and the name of the audio stream. A recording that runs stops first. The table `options` is optional:
+Starts the microphone and gives `{sampleRate, channels, stream}`, with one channel and the name of the audio stream. A recording that runs stops first, and the recording stops with the app that started it, also when the app restarts. The table `options` is optional:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -175,13 +175,12 @@ end)
 | `denied` | One of the two refusal sentences of [`deviceMicrophone.requestPermission()`](#microphonerequestpermission). | The person refused the microphone. |
 | `unsupported` | The reason, such as `Apple TV gives apps a microphone from tvOS 17 on.` or `This device has no microphone.`, with `data.missing` for a requirement that the project lacks. | The platform or the device has no microphone for the app. |
 | `microphoneFailed` | The reason of the system, such as `The microphone cannot record mono samples at <rate> Hz.` | The microphone did not start, or stopped while it ran. |
-| `cancelled` | `The person closed the picker of the Continuity Camera without a device.` | The person closed the picker of tvOS. |
+| `cancelled` | `The person closed the picker of the Continuity Camera without a device.` or `The microphone stopped or started again before this start ended.` | The person closed the picker of tvOS, or a `deviceMicrophone.stop()` or another `deviceMicrophone.start()` came while a start still waited for the permission or the microphone, on Apple platforms, Android and the web. |
 
 ## Native API
 
 | Method or event | Params or payload | Answer |
 | --- | --- | --- |
-| `device-microphone.reset` | `{}` | `null` |
 | `device-microphone.start` | `{sampleRate}` | `{sampleRate, channels, stream}` |
 | `device-microphone.stop` | `{}` | `null` |
 | `device-microphone.permission`, `device-microphone.requestPermission` | `{name}` | The name of the state, or a failure with the code `unsupported`, the reason and `data.missing`, which the System Permissions plugin answers for the permission that the native part adds on Apple platforms, Android and the web, and the engine part answers on desktops |

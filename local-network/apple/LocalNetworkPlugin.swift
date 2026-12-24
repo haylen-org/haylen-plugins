@@ -27,10 +27,9 @@ final class LocalNetworkPlugin: NSObject, HaylenPlugin {
     func start(with context: HaylenPluginContext) {
         Permissions.add(LocalNetworkPermission.make(), on: context)
 
-        // Every app that loads the Lua API sends `reset`, so an advertisement that an earlier app of the process left stops.
-        context.addHandler("reset") { [unowned self] (_: Empty) async throws -> Empty? in
+        // The advertisement ends with the app that started it, while the plugin lives as long as the process.
+        context.on("appStopping") { [unowned self] _ in
             self.stopAdvertising()
-            return nil
         }
 
         context.addHandler("advertise") { [unowned self] (params: Advertise) async throws -> LocalNetworkAdvertisement.Advertised in

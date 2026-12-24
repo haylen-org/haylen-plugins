@@ -19,6 +19,9 @@ class DeviceLocationPlugin : HaylenPlugin() {
     private lateinit var updates: LocationUpdates
     private var background = false
 
+    // Counts the watches, the stops and the ends of apps, so a watch that waits for a permission learns that a later call took its place.
+    private var requests = 0
+
     override fun start(context: HaylenPluginContext) {
         this.context = context
         updates = LocationUpdates(context.application()) { event, payload -> context.emit(event, payload, HaylenEmitOptions(false, event == "changed")) }
@@ -27,11 +30,8 @@ class DeviceLocationPlugin : HaylenPlugin() {
         Permissions.add(context, LocationPermissions.preciseLocation)
         Permissions.add(context, LocationPermissions.backgroundLocation)
 
-        // Every app that loads the Lua API sends `reset`, so updates that an earlier app of the process left running stop.
-        context.addHandler("reset") { _, reply ->
-            stopUpdates()
-            reply.success(null)
-        }
+        // The updates end with the app that started them, while the plugin lives as long as the process.
+        context.on("appStopping") { stopUpdates() }
 
         context.addHandler("current") { params, reply ->
             val options = params as JSONObject
@@ -50,7 +50,9 @@ class DeviceLocationPlugin : HaylenPlugin() {
             if (inBackground) {
                 requireForegroundService()
             }
-            Permissions.require(context, if (precise) "preciseLocation" else "location", reply) { watchWithLocation(precise, options, inBackground, reply) }
+            requests += 1
+            val request = requests
+            Permissions.require(context, if (precise) "preciseLocation" else "location", reply) { watchWithLocation(request, precise, options, inBackground, reply) }
         }
 
         context.addHandler("stop") { _, reply ->
@@ -73,15 +75,20 @@ class DeviceLocationPlugin : HaylenPlugin() {
     }
 
     // A watch in the background asks for the location in the background once the app holds the location.
-    private fun watchWithLocation(precise: Boolean, options: JSONObject, inBackground: Boolean, reply: HaylenReply) {
+    private fun watchWithLocation(request: Int, precise: Boolean, options: JSONObject, inBackground: Boolean, reply: HaylenReply) {
         if (!inBackground) {
-            watch(precise, options, false, reply)
+            watch(request, precise, options, false, reply)
             return
         }
-        Permissions.require(context, "backgroundLocation", reply) { watch(precise, options, true, reply) }
+        Permissions.require(context, "backgroundLocation", reply) { watch(request, precise, options, true, reply) }
     }
 
-    private fun watch(precise: Boolean, options: JSONObject, inBackground: Boolean, reply: HaylenReply) {
+    private fun watch(request: Int, precise: Boolean, options: JSONObject, inBackground: Boolean, reply: HaylenReply) {
+        if (request != requests) {
+            reply.failure("The watch of the location stopped or started again before this one began.", "cancelled", null)
+            return
+        }
+
         updates.watch(precise, options.getDouble("distance").toFloat())
         stopService()
 
@@ -100,6 +107,7 @@ class DeviceLocationPlugin : HaylenPlugin() {
     }
 
     private fun stopUpdates() {
+        requests += 1
         updates.stop()
         stopService()
     }

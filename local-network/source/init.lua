@@ -12,9 +12,6 @@ local permission = systemPermissions.declare('local-network', {'localNetwork'})
 
 local kApple = {ios = true, tvos = true, macos = true}
 
--- The advertisement belongs to the process, so the module of every app that starts, such as one that restarted, stops what an earlier app left advertised.
-handle:send('reset')
-
 -- Resolves the wait of the task that ties the advertisement to its owner.
 local releaseOwner = nil
 

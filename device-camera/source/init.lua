@@ -13,9 +13,6 @@ local kFacings = {front = true, back = true, external = true}
 local kDefaultWidth = 640
 local kDefaultHeight = 480
 
--- The capture belongs to the process, so the module of every app that starts, such as one that restarted, stops what an earlier app left running.
-handle:send('reset')
-
 -- Resolves the wait of the task that ties the running capture to its owner.
 local releaseOwner = nil
 

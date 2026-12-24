@@ -27,13 +27,9 @@ LinuxLocation::~LinuxLocation() {
     }
 }
 
-// A reset and a stop end only what the thread of GeoClue started, and every other call needs D-Bus to serve threads. GeoClue asks the person when a client starts and tells nothing before, so a check and a request answer the same, for every permission of the plugin.
+// A stop ends only what the thread of GeoClue started, and every other call needs D-Bus to serve threads. GeoClue asks the person when a client starts and tells nothing before, so a check and a request answer the same, for every permission of the plugin.
 void LinuxLocation::handle(const HaylenPlatformNativeCallsCall& call) {
     const std::string_view method = DeviceLocationBridge::method(call);
-    if (method == "device-location.reset") {
-        reset(call.id);
-        return;
-    }
     if (method == "device-location.stop") {
         stop(call.id);
         return;
@@ -54,15 +50,6 @@ void LinuxLocation::handle(const HaylenPlatformNativeCallsCall& call) {
 
 void LinuxLocation::cancel(std::uint64_t call) {
     forget(call);
-}
-
-// Ends what the module left running before a reload, after which the thread stops the client, since nothing wants the location.
-void LinuxLocation::reset(std::uint64_t call) {
-    std::unique_lock lock(mutex);
-    stopWatchLocked();
-    failAllLocked("cancelled", "The module that asked for the location loaded again.");
-    lock.unlock();
-    bridge.succeed(call, nullptr);
 }
 
 void LinuxLocation::current(std::uint64_t call, const Json& params) {

@@ -21,6 +21,9 @@ final class DeviceMicrophonePlugin: NSObject, HaylenPlugin {
         let code: String
     }
 
+    // Counts the starts, the stops and the ends of apps, so a start that awaits the permission or a device learns that a later call took its place.
+    private var request = 0
+
     // The recording of AVAudioEngine exists on Apple TV from tvOS 17 on, so the plugin keeps it as an object and reads it back through `recording`.
     private var recordingObject: AnyObject?
 
@@ -33,20 +36,25 @@ final class DeviceMicrophonePlugin: NSObject, HaylenPlugin {
     func start(with context: HaylenPluginContext) {
         Permissions.add(MicrophonePermission.make(), on: context)
 
-        // Every app that loads the Lua API sends `reset`, so a recording that an earlier app of the process left running stops.
-        context.addHandler("reset") { [unowned self] (_: Empty) async throws -> Empty? in
+        // The recording ends with the app that started it, while the plugin lives as long as the process.
+        context.on("appStopping") { [unowned self] _ in
+            self.request += 1
             self.stopRecording()
-            return nil
         }
 
         context.addHandler("start") { [unowned self] (params: Start) async throws -> Started in
             guard #available(tvOS 17.0, *) else {
                 throw MicrophonePermission.unavailable
             }
+            self.request += 1
+            let request = self.request
             try await Permissions.require("microphone", on: context)
             #if os(tvOS)
             try await MicrophoneContinuityPicker.connect(context)
             #endif
+            guard request == self.request else {
+                throw HaylenFailure("The microphone stopped or started again before this start ended.", code: "cancelled")
+            }
 
             self.stopRecording()
             let name = "microphone-\(params.sampleRate)"
@@ -58,6 +66,7 @@ final class DeviceMicrophonePlugin: NSObject, HaylenPlugin {
         }
 
         context.addHandler("stop") { [unowned self] (_: Empty) async throws -> Empty? in
+            self.request += 1
             self.stopRecording()
             return nil
         }

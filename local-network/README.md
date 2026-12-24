@@ -97,7 +97,7 @@ On Android the picker of the system shows the services and the person picks one.
 
 ### localNetwork.advertise(options)
 
-Advertises a service of the app on the local network until `localNetwork.stopAdvertising`, the end of `options.owner` or the next advertisement, which replaces it. The app listens on the port itself, such as with `socket.tcp.listen('0.0.0.0', 0)`.
+Advertises a service of the app on the local network until `localNetwork.stopAdvertising`, the end of `options.owner`, the end of the app, also when it restarts, or the next advertisement, which replaces it. The app listens on the port itself, such as with `socket.tcp.listen('0.0.0.0', 0)`.
 
 | Option | Meaning |
 | --- | --- |
@@ -128,8 +128,8 @@ haylen app test sample --target android
 
 ## Native API
 
-- **Apple platforms.** `LocalNetworkPlugin` adds the permission with `Permissions.add`, the handlers `reset`, `advertise` and `stopAdvertising` and the screen `servicePicker`, whose SwiftUI list `LocalNetworkPickerView` shows the services of `LocalNetworkBrowser`. `LocalNetworkAdvertisement` registers the service with `DNSServiceRegister`.
-- **Android.** `LocalNetworkPlugin` adds the permission `LocalNetworkPermission` with `Permissions.add` and the handlers `reset`, `pickService`, `advertise` and `stopAdvertising`. `LocalNetworkPicker` registers a `ServiceInfoCallback` with `DiscoveryRequest.FLAG_SHOW_PICKER`, and `LocalNetworkAdvertisement` registers the service with `NsdManager.registerService`.
+- **Apple platforms.** `LocalNetworkPlugin` adds the permission with `Permissions.add`, the handlers `advertise` and `stopAdvertising` and the screen `servicePicker`, whose SwiftUI list `LocalNetworkPickerView` shows the services of `LocalNetworkBrowser`. `LocalNetworkAdvertisement` registers the service with `DNSServiceRegister`.
+- **Android.** `LocalNetworkPlugin` adds the permission `LocalNetworkPermission` with `Permissions.add` and the handlers `pickService`, `advertise` and `stopAdvertising`. `LocalNetworkPicker` registers a `ServiceInfoCallback` with `DiscoveryRequest.FLAG_SHOW_PICKER`, and `LocalNetworkAdvertisement` registers the service with `NsdManager.registerService`.
 - **Web.** `local-network.js` adds the permission with `Permissions.add` of the System Permissions plugin.
 
 ## License

@@ -26,6 +26,8 @@ export default class DeviceMicrophonePlugin {
     start(context) {
         this.context = context;
         this.recording = null;
+        // Counts the starts, the stops and the ends of apps, so a start that awaits the permission or the microphone learns that a later call took its place.
+        this.requests = 0;
 
         Permissions.add(context, {
             name: "microphone",
@@ -35,23 +37,31 @@ export default class DeviceMicrophonePlugin {
             request: DeviceMicrophonePlugin.requestMicrophone,
         });
 
-        // Every app that loads the Lua API sends `reset`, so a recording that an earlier app of the page left running stops.
-        context.addHandler("reset", () => {
-            this.stopRecording();
-            return null;
-        });
+        // The recording ends with the app that started it, while the plugin lives as long as the page.
+        context.on("appStopping", () => this.stop());
 
         context.addHandler("start", (params) => this.startRecording(params));
 
         context.addHandler("stop", () => {
-            this.stopRecording();
+            this.stop();
             return null;
         });
     }
 
     // The page stops the plugin when the runtime ends or the page unloads for good, so the microphone and its audio context close.
     stop() {
+        this.requests += 1;
         this.stopRecording();
+    }
+
+    // Fails a start that a later call replaced, and lets go of the microphone that it opened already.
+    requireCurrent(request, media, audio) {
+        if (request === this.requests) {
+            return;
+        }
+        media?.getTracks().forEach((track) => track.stop());
+        audio?.close();
+        throw DeviceMicrophonePlugin.failure("The microphone stopped or started again before this start ended.", "cancelled");
     }
 
     stopRecording() {
@@ -67,7 +77,10 @@ export default class DeviceMicrophonePlugin {
     async startRecording(params) {
         const context = this.context;
         context.require({ api: "AudioWorkletNode" });
+        this.requests += 1;
+        const request = this.requests;
         await Permissions.require(context, "microphone");
+        this.requireCurrent(request);
         this.stopRecording();
 
         let media;
@@ -80,8 +93,11 @@ export default class DeviceMicrophonePlugin {
             throw DeviceMicrophonePlugin.failure(`The microphone did not start: ${error.message}`, "microphoneFailed");
         }
 
+        this.requireCurrent(request, media);
+
         const audio = new AudioContext({ sampleRate: params.sampleRate });
         await audio.audioWorklet.addModule(new URL("./microphone-worklet.js", import.meta.url));
+        this.requireCurrent(request, media, audio);
         const name = `microphone-${params.sampleRate}`;
         const stream = context.openAudioStream(name, { sampleRate: params.sampleRate, channels: 1 });
         const node = new AudioWorkletNode(audio, "microphone-recording");

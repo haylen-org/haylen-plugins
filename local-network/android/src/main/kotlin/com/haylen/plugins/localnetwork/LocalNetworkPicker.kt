@@ -22,13 +22,20 @@ class LocalNetworkPicker(private val context: Context) {
         show(type, reply)
     }
 
-    // The picker answers once: the service the person picked, after which the callback ends itself, or the end of the callback without a service when the person closed the picker.
+    // The picker answers once: the service the person picked, after which the callback ends itself, or the end of the callback without a service when the person closed the picker. A call that the app gives up, as its end does, closes the picker.
     @RequiresExtension(extension = Build.VERSION_CODES.TIRAMISU, version = PICKER_EXTENSION)
     private fun show(type: String, reply: HaylenReply) {
         val manager = context.getSystemService(NsdManager::class.java)
         val request = DiscoveryRequest.Builder(type).setFlags(DiscoveryRequest.FLAG_SHOW_PICKER).build()
         val callback = object : NsdManager.ServiceInfoCallback {
             private var answered = false
+
+            fun close() {
+                if (!answered) {
+                    answered = true
+                    manager.unregisterServiceInfoCallback(this)
+                }
+            }
 
             override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) {
                 answer { reply.failure("The system did not show the picker of the services of the type \"$type\", with the error $errorCode of NsdManager.", "failed", null) }
@@ -58,6 +65,7 @@ class LocalNetworkPicker(private val context: Context) {
             }
         }
         manager.registerServiceInfoCallback(request, context.mainExecutor, callback)
+        reply.onCancel { callback.close() }
     }
 
     private companion object {

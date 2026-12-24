@@ -88,7 +88,7 @@ scene.push({
 
 ### deviceCamera.start(options)
 
-Starts a camera and gives `{id, name, facing, width, height}`, with the size of the frames that the stream receives. A camera that runs stops first. The table `options` is optional:
+Starts a camera and gives `{id, name, facing, width, height}`, with the size of the frames that the stream receives. A camera that runs stops first, and the camera stops with the app that started it, also when the app restarts. The table `options` is optional:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -217,7 +217,6 @@ end)
 
 | Method or event | Params or payload | Answer |
 | --- | --- | --- |
-| `device-camera.reset` | `{}` | `null` |
 | `device-camera.cameras` | `{}` | `[{id, name, facing}]` |
 | `device-camera.start` | `{camera, facing, width, height}` | `{id, name, facing, width, height}` |
 | `device-camera.stop` | `{}` | `null` |

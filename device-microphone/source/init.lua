@@ -13,9 +13,6 @@ local permission = systemPermissions.declare('device-microphone', {'microphone'}
 local kDefaultRate = 48000
 local kLevelFrames = 1024
 
--- The recording belongs to the process, so the module of every app that starts, such as one that restarted, stops what an earlier app left running.
-handle:send('reset')
-
 -- A stream keeps the rate it opened with, so the native part opens one stream for each rate, named after it.
 local streamName = nil
 local levelSamples = collections.newFloatBuffer(kLevelFrames)

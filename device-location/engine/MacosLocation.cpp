@@ -6,10 +6,10 @@ namespace device_location_plugin {
 
 MacosLocation::MacosLocation(DeviceLocationBridge value) : bridge(std::move(value)) {}
 
-// A reset and a stop have nothing to end, and every other method needs Core Location.
+// A stop has nothing to end, and every other method needs Core Location.
 void MacosLocation::handle(const HaylenPlatformNativeCallsCall& call) const {
     const std::string_view method = DeviceLocationBridge::method(call);
-    if (method == "device-location.reset" || method == "device-location.stop") {
+    if (method == "device-location.stop") {
         bridge.succeed(call.id, nullptr);
         return;
     }

@@ -15,9 +15,6 @@ local kDefaultTimeout = 30
 -- GeoClue of Linux asks the person in the name of the desktop entry of the app, which the Linux project names after the identifier of the app.
 local kDesktopId = haylen.platform == 'linux' and haylen.config.identifier or nil
 
--- The updates belong to the process, so the module of every app that starts, such as one that restarted, stops what an earlier app left running.
-handle:send('reset')
-
 -- Resolves the wait of the task that ties the running updates to their owner.
 local releaseOwner = nil
 
