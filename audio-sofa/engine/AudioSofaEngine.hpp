@@ -52,14 +52,13 @@ class AudioSofaEngine final {
     static HaylenResult fail(HaylenError* error, HaylenResult code, std::string_view message) noexcept;
     static HaylenResult start(void* self, const HaylenKernel* kernel, HaylenError* error);
     static void stop(void* self);
+    static void release(void* self);
     static HaylenResult read(void* self, HaylenInstance target, std::uint32_t property, HaylenVariant* result, HaylenError* error);
     static HaylenResult write(void* self, HaylenInstance target, std::uint32_t property, HaylenVariant value, HaylenError* error);
     static HaylenResult invoke(void* self, HaylenInstance target, std::uint32_t method, const HaylenVariant* arguments, std::size_t argumentsCount, HaylenVariant* result, HaylenError* error);
     static bool isValid(void* self, HaylenInstance target);
 
     HaylenResult addSetType(HaylenError* error);
-
-    static AudioSofaEngine instance;
 
     HaylenObject lifetimes{};
     HaylenObject types{};

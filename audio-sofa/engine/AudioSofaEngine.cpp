@@ -1,5 +1,6 @@
 #include "AudioSofaEngine.hpp"
 
+#include <memory>
 #include <span>
 #include <utility>
 #include <vector>
@@ -16,19 +17,19 @@ extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_audio_sofa(const Hayl
 
 namespace audio_sofa {
 
-AudioSofaEngine AudioSofaEngine::instance;
 const HaylenCoreTypeAccessorsTable AudioSofaEngine::kAccessors{&AudioSofaEngine::read, &AudioSofaEngine::write, &AudioSofaEngine::invoke, &AudioSofaEngine::isValid};
 
 HaylenResult AudioSofaEngine::define(HaylenPluginDefinition* definition) {
+    auto part = std::make_unique<AudioSofaEngine>();
     const std::array<std::pair<const char*, HaylenObject*>, 5> services{{
-        {HAYLEN_CORE_LIFETIMES_SERVICE, &instance.lifetimes},
-        {HAYLEN_CORE_TYPES_SERVICE, &instance.types},
-        {HAYLEN_ASSETS_TYPES_SERVICE, &instance.assetTypes},
-        {HAYLEN_PLATFORM_DATA_VIEWS_SERVICE, &instance.dataViews},
-        {HAYLEN_AUDIO_MIXER_SERVICE, &instance.mixer},
+        {HAYLEN_CORE_LIFETIMES_SERVICE, &part->lifetimes},
+        {HAYLEN_CORE_TYPES_SERVICE, &part->types},
+        {HAYLEN_ASSETS_TYPES_SERVICE, &part->assetTypes},
+        {HAYLEN_PLATFORM_DATA_VIEWS_SERVICE, &part->dataViews},
+        {HAYLEN_AUDIO_MIXER_SERVICE, &part->mixer},
     }};
     for (std::size_t index = 0; index < services.size(); ++index) {
-        instance.requirements[index] = {.service = text(services[index].first), .flags = 0, .resolved = services[index].second};
+        part->requirements[index] = {.service = text(services[index].first), .flags = 0, .resolved = services[index].second};
     }
 
     *definition = {};
@@ -37,11 +38,12 @@ HaylenResult AudioSofaEngine::define(HaylenPluginDefinition* definition) {
     definition->id = text(kId);
     definition->name = text("Audio SOFA");
     definition->version = text("1.0.0");
-    definition->requirements = instance.requirements.data();
-    definition->requirementCount = instance.requirements.size();
-    definition->self = &instance;
+    definition->requirements = part->requirements.data();
+    definition->requirementCount = part->requirements.size();
     definition->start = &AudioSofaEngine::start;
     definition->stop = &AudioSofaEngine::stop;
+    definition->release = &AudioSofaEngine::release;
+    definition->self = part.release();
     return HAYLEN_RESULT_OK;
 }
 
@@ -96,6 +98,12 @@ void AudioSofaEngine::stop(void* self) {
     }
 
     part->type.reset();
+}
+
+// The engine stops only a part that started, so the owner that a failed start left ends here.
+void AudioSofaEngine::release(void* self) {
+    stop(self);
+    const std::unique_ptr<AudioSofaEngine> part(static_cast<AudioSofaEngine*>(self));
 }
 
 // The type of the values lives in the type registry of the engine, so every engine registers it again.
