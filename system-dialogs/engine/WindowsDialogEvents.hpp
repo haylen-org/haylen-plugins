@@ -12,7 +12,7 @@ namespace system_dialogs_plugin {
 // The events of a file dialog, which tell once the dialog opened, since a dialog that is not open yet cannot close.
 class WindowsDialogEvents final : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, IFileDialogEvents> {
   public:
-    explicit WindowsDialogEvents(std::function<void()> value);
+    explicit WindowsDialogEvents(std::function<void()> listener);
 
     IFACEMETHODIMP OnFileOk(IFileDialog* dialog) override;
     IFACEMETHODIMP OnFolderChanging(IFileDialog* dialog, IShellItem* folder) override;

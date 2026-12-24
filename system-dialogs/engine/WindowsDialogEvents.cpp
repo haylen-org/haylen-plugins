@@ -4,7 +4,7 @@
 
 namespace system_dialogs_plugin {
 
-WindowsDialogEvents::WindowsDialogEvents(std::function<void()> value) : opened(std::move(value)) {}
+WindowsDialogEvents::WindowsDialogEvents(std::function<void()> listener) : opened(std::move(listener)) {}
 
 IFACEMETHODIMP WindowsDialogEvents::OnFileOk(IFileDialog*) {
     return S_OK;

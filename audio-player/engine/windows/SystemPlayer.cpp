@@ -176,9 +176,9 @@ struct SystemPlayer::State : std::enable_shared_from_this<State> {
         const Queue queue = read();
         const playback::MediaPlaybackState session = player.PlaybackSession().PlaybackState();
         const bool waiting = session == playback::MediaPlaybackState::Buffering || session == playback::MediaPlaybackState::Opening;
-        const char* state = queue.durations.empty() ? "idle" : ended ? "ended" : playing ? "playing" : "paused";
+        const char* stateName = queue.durations.empty() ? "idle" : ended ? "ended" : playing ? "playing" : "paused";
         return {
-            {"state", state}, {"buffering", playing && waiting}, {"index", queue.getIndex()}, {"position", seconds(player.PlaybackSession().Position())}, {"duration", readDuration(queue)}, {"rate", player.PlaybackSession().PlaybackRate()}, {"repeat", queue.repeat}, {"shuffle", shuffle.load()},
+            {"state", stateName}, {"buffering", playing && waiting}, {"index", queue.getIndex()}, {"position", seconds(player.PlaybackSession().Position())}, {"duration", readDuration(queue)}, {"rate", player.PlaybackSession().PlaybackRate()}, {"repeat", queue.repeat}, {"shuffle", shuffle.load()},
         };
     }
 
@@ -544,8 +544,8 @@ struct SystemPlayer::State : std::enable_shared_from_this<State> {
             mixerItem = describe(*item);
         }
 
-        const std::string state = params.value("state", std::string());
-        if (mixerItem.is_null() || state == "idle") {
+        const std::string mixerState = params.value("state", std::string());
+        if (mixerItem.is_null() || mixerState == "idle") {
             controls.IsEnabled(false);
             return;
         }
@@ -555,7 +555,7 @@ struct SystemPlayer::State : std::enable_shared_from_this<State> {
         controls.IsStopEnabled(true);
         controls.IsNextEnabled(true);
         controls.IsPreviousEnabled(true);
-        controls.PlaybackStatus(state == "playing" ? media::MediaPlaybackStatus::Playing : state == "ended" ? media::MediaPlaybackStatus::Stopped : media::MediaPlaybackStatus::Paused);
+        controls.PlaybackStatus(mixerState == "playing" ? media::MediaPlaybackStatus::Playing : mixerState == "ended" ? media::MediaPlaybackStatus::Stopped : media::MediaPlaybackStatus::Paused);
         controls.PlaybackRate(params.value("rate", 1.0));
         controls.ShuffleEnabled(params.value("shuffle", false));
         const std::string mode = params.value("repeat", std::string("off"));
