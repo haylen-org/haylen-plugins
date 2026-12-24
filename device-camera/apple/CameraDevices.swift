@@ -74,10 +74,7 @@ enum CameraDevices {
     // The physical cameras, without the virtual ones that join several lenses of a phone, which AVFoundation lists as cameras of their own.
     private static func deviceTypes() -> [AVCaptureDevice.DeviceType] {
         #if os(macOS)
-        if #available(macOS 14.0, *) {
-            return [.builtInWideAngleCamera, .external, .continuityCamera]
-        }
-        return [.builtInWideAngleCamera, .externalUnknown]
+        return [.builtInWideAngleCamera, .external, .continuityCamera]
         #elseif os(tvOS)
         return [.continuityCamera]
         #elseif os(visionOS)
