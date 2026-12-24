@@ -120,7 +120,7 @@ The properties are read-only.
 | --- | --- | --- |
 | `loadStarted` | `{url}` | A page of the main frame started to load. |
 | `loaded` | `{url}` | The page loaded. |
-| `loadFailed` | `{url, code, message}` | The page did not load, with the code `loadFailed`, `invalidAddress` or `cancelled`. |
+| `loadFailed` | `{url, code, message}` | The page did not load, with the code `loadFailed`, `invalidAddress`, or `cancelled` once `view:stopLoading` or another page ended its load. |
 | `urlChanged` | `{url}` | The address changed, by a load, a link or a script of the page. |
 | `titleChanged` | `{title}` | The title of the page changed. |
 | `urlBlocked` | `{url, opened}` | The page tried to open an address outside `allow`, in its frame or in a new window. The field `opened` tells whether the browser of the system opened it. |
@@ -166,6 +166,7 @@ A wrong option raises a sentence at the call, such as `The option "url" is an ab
 | Pages of the web and of the package | Yes | Yes | Yes, the web for the sites that let other sites frame them | Yes | Yes |
 | `allow` and `urlBlocked` | Yes | Yes | For `view:load` alone, since a browser tells the app no address that a page opens by itself | Yes | Yes |
 | History, `urlChanged` and `titleChanged` | Yes | Yes | For the pages of the package and of the origin of the site, while `canGoBack` and `canGoForward` stay `false`, since a browser tells no page where it stands in its history | Yes | Yes |
+| `loadStarted` and `loading` | Yes | Yes | For `view:load` and for what a page of the package or of the origin of the site opens by itself, while a load that a page of another site starts sends only `loaded` | Yes | Yes |
 | `evaluateAsync`, `reload` and `stopLoading` | Yes | Yes | For the pages of the package and of the origin of the site | Yes | Yes |
 | Messages of the page | Main frame | Main frame | Main frame | Main frame | Every frame of an allowed page, since WebKitGTK names no frame of a message |
 | `transparent` | Yes, except macOS, whose web view offers no public setting for it | Yes | Yes | Yes | No, since the X server paints the window of the view |

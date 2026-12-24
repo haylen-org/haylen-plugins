@@ -27,6 +27,10 @@ class WebViewPage private constructor(private val request: HaylenViewRequest, pr
     private val web = WebView(request.context())
     private val files = WebViewFiles(request)
 
+    // The address that the app asked for and that the WebView has not started, and the address of the page that loads.
+    private var asked: String? = null
+    private var loading: String? = null
+
     init {
         configure()
         request.send("attached", JSONObject().put("view", request.id()))
@@ -48,18 +52,17 @@ class WebViewPage private constructor(private val request: HaylenViewRequest, pr
 
     // Opens the page of the parameters or of `load`: an address of the web, a file of the package or the text of a page with the package folder that its relative addresses start from.
     fun load(page: JSONObject) {
-        when {
-            page.has("file") -> {
-                web.loadUrl(WebViewSettings.packageUrl(page.getString("file")))
-            }
-            page.has("html") -> {
-                val base = page.optString("base")
-                web.loadDataWithBaseURL(WebViewSettings.packageUrl(if (base.isEmpty()) "" else "$base/"), page.getString("html"), "text/html", "utf-8", null)
-            }
-            else -> {
-                web.loadUrl(page.optString("url", "about:blank"))
-            }
+        cancel()
+        if (page.has("html")) {
+            val base = page.optString("base")
+            val url = WebViewSettings.packageUrl(if (base.isEmpty()) "" else "$base/")
+            asked = url
+            web.loadDataWithBaseURL(url, page.getString("html"), "text/html", "utf-8", null)
+            return
         }
+        val url = if (page.has("file")) WebViewSettings.packageUrl(page.getString("file")) else page.optString("url", "about:blank")
+        asked = url
+        web.loadUrl(url)
     }
 
     fun goBack() = web.goBack()
@@ -68,7 +71,10 @@ class WebViewPage private constructor(private val request: HaylenViewRequest, pr
 
     fun reload() = web.reload()
 
-    fun stopLoading() = web.stopLoading()
+    fun stopLoading() {
+        web.stopLoading()
+        cancel()
+    }
 
     fun clearCache() = web.clearCache(true)
 
@@ -125,6 +131,18 @@ class WebViewPage private constructor(private val request: HaylenViewRequest, pr
         request.send("urlBlocked", JSONObject().put("url", uri.toString()).put("opened", opened))
     }
 
+    // Reports the end of a load that a stop or another page ends early, for which the WebView reports a finished page.
+    private fun cancel() {
+        val url = loading ?: asked ?: return
+        ended()
+        request.send("loadFailed", JSONObject().put("url", url).put("code", "cancelled").put("message", "The load of the page was stopped."))
+    }
+
+    private fun ended() {
+        asked = null
+        loading = null
+    }
+
     private fun sendNavigation() {
         request.send("navigation", JSONObject().put("canGoBack", web.canGoBack()).put("canGoForward", web.canGoForward()))
     }
@@ -134,6 +152,7 @@ class WebViewPage private constructor(private val request: HaylenViewRequest, pr
             if (!target.isForMainFrame || settings.allows(target.url)) {
                 return false
             }
+            asked = null
             block(target.url)
             return true
         }
@@ -146,10 +165,17 @@ class WebViewPage private constructor(private val request: HaylenViewRequest, pr
         }
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+            asked = null
+            loading = url
             request.send("loadStarted", JSONObject().put("url", url))
         }
 
+        // The WebView also reports a finished page after a load that failed or stopped and after a step to an anchor, which starts no load.
         override fun onPageFinished(view: WebView, url: String) {
+            if (loading == null) {
+                return
+            }
+            ended()
             request.send("loaded", JSONObject().put("url", url))
         }
 
@@ -157,6 +183,7 @@ class WebViewPage private constructor(private val request: HaylenViewRequest, pr
             if (!target.isForMainFrame) {
                 return
             }
+            ended()
             request.send("loadFailed", JSONObject().put("url", target.url.toString()).put("code", "loadFailed").put("message", error.description.toString()))
         }
 

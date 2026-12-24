@@ -100,6 +100,9 @@ class WebViewFrame {
         this.html = null;
         this.files = new Map();
         this.next = 0;
+        this.loading = null;
+        // The page that a page of the package leaves for has its address in the frame only after the event.
+        this.leave = () => setTimeout(() => this.left());
         this.element = document.createElement("iframe");
         this.element.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads");
         this.element.style.cssText = `border:0;width:100%;height:100%;display:block;background:${this.settings.transparent ? "transparent" : "#ffffff"};`;
@@ -139,9 +142,38 @@ class WebViewFrame {
             this.block(url);
             return true;
         }
-        this.request.send("loadStarted", { url });
+        this.cancel();
+        this.started(url);
         this.element.src = url;
         return true;
+    }
+
+    started(url) {
+        this.loading = url;
+        this.request.send("loadStarted", { url });
+    }
+
+    // Reports the end of a load that a stop or another page ends early, after which the frame sends no event.
+    cancel() {
+        if (this.loading === null) {
+            return;
+        }
+        const url = this.loading;
+        this.loading = null;
+        this.request.send("loadFailed", { url, code: "cancelled", message: "The load of the page was stopped." });
+    }
+
+    // Reports the start of a load that the page of the package began itself, such as a link, a reload or a step in the history.
+    left() {
+        if (this.loading === null && this.element.isConnected) {
+            this.started(this.address());
+        }
+    }
+
+    // The address of the page, which a page of another site tells only through the address that the frame opened.
+    address() {
+        const target = this.sameOriginWindow();
+        return target ? target.location.href : this.element.src;
     }
 
     // The window of a page of the package, which shares the origin of the app, or null for a page of another site.
@@ -173,6 +205,7 @@ class WebViewFrame {
 
     stopLoading() {
         this.sameOrigin("stop the loading of").stop();
+        this.cancel();
         return true;
     }
 
@@ -194,12 +227,14 @@ class WebViewFrame {
         }
     }
 
-    // Reports the address, the title and the end of the loading of a page, which a page of another site tells only through the address that the frame opened.
+    // Reports the address, the title and the end of the loading of a page, and hears when a page of the package leaves for another one.
     loaded() {
         const target = this.sameOriginWindow();
-        const url = target ? target.location.href : this.element.src;
+        const url = this.address();
+        this.loading = null;
         this.request.send("urlChanged", { url });
-        if (target && target.document) {
+        if (target) {
+            target.addEventListener("pagehide", this.leave);
             this.request.send("titleChanged", { title: target.document.title });
         }
         this.request.send("loaded", { url });
@@ -213,10 +248,8 @@ class WebViewFrame {
         if (!event.data || typeof event.data.haylenWebView !== "string") {
             return true;
         }
-        const target = this.sameOriginWindow();
-        const url = target ? target.location.href : this.element.src;
-        if (target || this.allows(event.origin)) {
-            this.request.send("message", { text: event.data.haylenWebView, url });
+        if (this.sameOriginWindow() || this.allows(event.origin)) {
+            this.request.send("message", { text: event.data.haylenWebView, url: this.address() });
         }
         return true;
     }
