@@ -22,11 +22,9 @@ class AugmentedRealityEngine final {
 
     static constexpr std::array<HaylenString, 1> kBeforeXr{{{"haylen.xr", 9}}};
 
-    AugmentedRealityEngine() = default;
-
-    static AugmentedRealityEngine& getInstance();
     static HaylenResult start(void* self, const HaylenKernel* kernel, HaylenError* error);
     static void stop(void* self);
+    static void release(void* self);
     static HaylenResult update(void* self, const HaylenStageContext* context, HaylenError* error);
     static HaylenResult follow(void* user, const HaylenStruct* arguments, HaylenError* error);
 

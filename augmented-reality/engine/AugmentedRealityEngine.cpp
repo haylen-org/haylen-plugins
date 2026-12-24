@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <utility>
 
 #include <haylen/contract/c/HaylenContractVersion.h>
@@ -19,28 +20,29 @@ extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_augmented_reality(con
 
 namespace augmented_reality {
 
-// An app that removes the XR plugin of the engine has no runtimes, and the plugin then adds none.
+// An app that removes the XR plugin of the engine has no runtimes, and the plugin then adds none. An app that runs inside another one has no window, and the runtime then answers that it opens no session.
 HaylenResult AugmentedRealityEngine::define(HaylenPluginDefinition* definition) {
-    AugmentedRealityEngine& instance = getInstance();
+    auto part = std::make_unique<AugmentedRealityEngine>();
     const std::array<std::pair<const char*, HaylenObject*>, 7> services{{
-        {HAYLEN_CORE_LIFETIMES_SERVICE, &instance.lifetimes},
-        {HAYLEN_CORE_TYPES_SERVICE, &instance.types},
-        {HAYLEN_CORE_EVENTS_SERVICE, &instance.events},
-        {HAYLEN_CORE_LOG_SERVICE, &instance.log},
-        {HAYLEN_PLATFORM_WINDOW_SERVICE, &instance.window},
-        {HAYLEN_PLATFORM_NATIVE_HANDLES_SERVICE, &instance.handles},
-        {HAYLEN_XR_RUNTIMES_SERVICE, &instance.runtimes},
+        {HAYLEN_CORE_LIFETIMES_SERVICE, &part->lifetimes},
+        {HAYLEN_CORE_TYPES_SERVICE, &part->types},
+        {HAYLEN_CORE_EVENTS_SERVICE, &part->events},
+        {HAYLEN_CORE_LOG_SERVICE, &part->log},
+        {HAYLEN_PLATFORM_WINDOW_SERVICE, &part->window},
+        {HAYLEN_PLATFORM_NATIVE_HANDLES_SERVICE, &part->handles},
+        {HAYLEN_XR_RUNTIMES_SERVICE, &part->runtimes},
     }};
     for (std::size_t index = 0; index < services.size(); ++index) {
-        instance.requirements[index] = {.service = Contract::text(services[index].first), .flags = 0, .resolved = services[index].second};
+        part->requirements[index] = {.service = Contract::text(services[index].first), .flags = 0, .resolved = services[index].second};
     }
 
-    instance.requirements.back().flags = HAYLEN_REQUIREMENT_OPTIONAL;
+    part->requirements[4].flags = HAYLEN_REQUIREMENT_OPTIONAL;
+    part->requirements.back().flags = HAYLEN_REQUIREMENT_OPTIONAL;
 
-    instance.hook = {};
-    instance.hook.stage = Contract::text("haylen.stage.platform");
-    instance.hook.before = {.items = kBeforeXr.data(), .count = kBeforeXr.size()};
-    instance.hook.run = &AugmentedRealityEngine::update;
+    part->hook = {};
+    part->hook.stage = Contract::text("haylen.stage.platform");
+    part->hook.before = {.items = kBeforeXr.data(), .count = kBeforeXr.size()};
+    part->hook.run = &AugmentedRealityEngine::update;
 
     *definition = {};
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -48,19 +50,15 @@ HaylenResult AugmentedRealityEngine::define(HaylenPluginDefinition* definition) 
     definition->id = Contract::text("augmented-reality");
     definition->name = Contract::text("Augmented Reality");
     definition->version = Contract::text("1.0.0");
-    definition->requirements = instance.requirements.data();
-    definition->requirementCount = instance.requirements.size();
-    definition->stages = &instance.hook;
+    definition->requirements = part->requirements.data();
+    definition->requirementCount = part->requirements.size();
+    definition->stages = &part->hook;
     definition->stageCount = 1;
-    definition->self = &instance;
     definition->start = &AugmentedRealityEngine::start;
     definition->stop = &AugmentedRealityEngine::stop;
+    definition->release = &AugmentedRealityEngine::release;
+    definition->self = part.release();
     return HAYLEN_RESULT_OK;
-}
-
-AugmentedRealityEngine& AugmentedRealityEngine::getInstance() {
-    static auto* instance = new AugmentedRealityEngine();
-    return *instance;
 }
 
 HaylenResult AugmentedRealityEngine::start(void* self, const HaylenKernel*, HaylenError* error) {
@@ -84,6 +82,12 @@ void AugmentedRealityEngine::stop(void* self) {
     }
 
     plugin->runtime.stop();
+}
+
+// The engine stops only a part that started, so the owner that a failed start left ends here. The sessions that the engine released after the part stopped are gone by now.
+void AugmentedRealityEngine::release(void* self) {
+    stop(self);
+    const std::unique_ptr<AugmentedRealityEngine> plugin(static_cast<AugmentedRealityEngine*>(self));
 }
 
 HaylenResult AugmentedRealityEngine::update(void* self, const HaylenStageContext*, HaylenError* error) {

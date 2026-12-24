@@ -100,6 +100,8 @@ A session has one view, which fills the window of the app and turns with the scr
 | `local` | Where the device was when the session found its place in the room, upright and turned the way the device looked. |
 | `localFloor` and `unbounded` | The same place on the floor. The floor starts 1.4 meters under the device and moves to the lowest level surface once the session finds it, at least 0.4 meters under the start. |
 
+An app that runs inside another app has no window of its own, so `xr.sessionSupportAsync` answers `unsupported` there with the reason, and `xr.requestSessionAsync` fails with the code `unsupported`.
+
 A session refuses the spaces `stage` and `viewer` with the code `unsupported`, since a room has no bounds that the person set up and the views of a phone move with it. A hit test and `session:locate` take the space `viewer`, which is the device.
 
 ### Features

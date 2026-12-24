@@ -69,6 +69,11 @@ HaylenResult ArRuntime::getSupport(void* self, std::uint32_t mode, HaylenCallbac
             return HAYLEN_RESULT_OK;
         }
 
+        if (runtime->services.window.table == nullptr) {
+            answer(held, {.state = ArInquiry::State::Unsupported, .message = kNoWindow});
+            return HAYLEN_RESULT_OK;
+        }
+
         runtime->questions.push_back({.inquiry = runtime->platform->askSupport(), .done = std::move(held)});
         return HAYLEN_RESULT_OK;
     });
@@ -128,6 +133,10 @@ void ArRuntime::openSession(const HaylenXrRuntimeRequest& request, HaylenCallbac
     haylen::core::ContractCallback reports(events);
     if (request.mode != HAYLEN_XR_RUNTIME_MODE_IMMERSIVE_AR) {
         throw ArFailure(HAYLEN_RESULT_UNSUPPORTED, "The plugin \"augmented-reality\" opens only sessions of the mode \"immersiveAr\".");
+    }
+
+    if (services.window.table == nullptr) {
+        throw ArFailure(HAYLEN_RESULT_UNSUPPORTED, kNoWindow);
     }
 
     if (request.space == HAYLEN_XR_SESSION_SPACE_STAGE || request.space == HAYLEN_XR_SESSION_SPACE_VIEWER) {

@@ -15,10 +15,10 @@
 
 namespace augmented_reality {
 
-// The runtime of XR of every engine of the process, one after the other, that opens sessions of the mode `immersiveAr` over the augmented reality of the system, and leaves every other mode to the other runtimes. The engine may release a session after the plugin stopped, so the runtime lives as long as the process.
+// The runtime of XR of one engine, which opens sessions of the mode `immersiveAr` over the augmented reality of the system and leaves every other mode to the other runtimes. The engine may release a session after the plugin stopped, so the runtime lives until the engine releases the plugin.
 class ArRuntime final {
   public:
-    // The services of the engine that a session reads: the window, whose shape its view takes, and the log.
+    // The services of the engine that a session reads: the window, whose shape its view takes and which an app that runs inside another one lacks, and the log.
     struct Services {
         HaylenObject window{};
         HaylenObject log{};
@@ -55,6 +55,8 @@ class ArRuntime final {
     void forget(const ArSession& session) noexcept;
 
   private:
+    static constexpr const char* kNoWindow = "The plugin \"augmented-reality\" opens no session in an app that runs inside another app, since such an app has no window of its own.";
+
     // A question of the engine about the support, which waits for the answer of the system.
     struct Question {
         std::unique_ptr<ArInquiry> inquiry;
