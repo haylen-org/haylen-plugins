@@ -173,7 +173,7 @@ end)
 
 | Code | Message | When |
 | --- | --- | --- |
-| `denied` | One of the two refusal sentences of [`deviceMicrophone.requestPermission()`](#microphonerequestpermission). | The person refused the microphone. |
+| `denied` | One of the two refusal sentences of [`deviceMicrophone.requestPermission()`](#devicemicrophonerequestpermission). | The person refused the microphone. |
 | `unsupported` | The reason, such as `Apple TV gives apps a microphone from tvOS 17 on.` or `This device has no microphone.`, with `data.missing` for a requirement that the project lacks. | The platform or the device has no microphone for the app. |
 | `microphoneFailed` | The reason of the system, such as `The microphone cannot record mono samples at <rate> Hz.` | The microphone did not start, or stopped while it ran. |
 | `cancelled` | `The person closed the picker of the Continuity Camera without a device.` or `The microphone stopped or started again before this start ended.` | The person closed the picker of tvOS, or a `deviceMicrophone.stop()` or another `deviceMicrophone.start()` came while a start still waited for the permission or the microphone, on Apple platforms, Android and the web. |

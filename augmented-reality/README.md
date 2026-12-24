@@ -198,11 +198,11 @@ The exposure, `math.pi / 500`, of a camera of `graphics3d.newCamera` that shows 
 
 ### ar.permission()
 
-The function [`deviceCamera.permission`](../device-camera/README.md#camerapermission) of the Device Camera plugin, which tells the state of the permission `camera` without asking the person.
+The function [`deviceCamera.permission`](../device-camera/README.md#devicecamerapermission) of the Device Camera plugin, which tells the state of the permission `camera` without asking the person.
 
 ### ar.requestPermission()
 
-The function [`deviceCamera.requestPermission`](../device-camera/README.md#camerarequestpermission) of the Device Camera plugin, which asks the person for the camera, such as after the app explained why. A session asks by itself where the app does not hold the permission yet.
+The function [`deviceCamera.requestPermission`](../device-camera/README.md#devicecamerarequestpermission) of the Device Camera plugin, which asks the person for the camera, such as after the app explained why. A session asks by itself where the app does not hold the permission yet.
 
 ```lua
 local ar = require('augmented-reality')

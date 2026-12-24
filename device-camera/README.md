@@ -207,7 +207,7 @@ end)
 
 | Code | Message | When |
 | --- | --- | --- |
-| `denied` | One of the two refusal sentences of [`deviceCamera.requestPermission()`](#camerarequestpermission). | The person refused the camera. |
+| `denied` | One of the two refusal sentences of [`deviceCamera.requestPermission()`](#devicecamerarequestpermission). | The person refused the camera. |
 | `unsupported` | The reason, such as `Apple TV gives apps a camera from tvOS 17 on.` or `This device has no camera.`, with `data.missing` for a requirement that the project lacks. | The platform or the device has no camera for the app. |
 | `noCamera` | `This device has no camera with the id "<id>". The function "deviceCamera.cameras" lists the cameras.`, `This device has no camera that faces "<facing>".` or `This device has no camera.` | No camera matches the options. |
 | `cameraFailed` | The reason of the system, such as `The camera "<name>" did not open: <reason>`, or `The frame of the camera did not encode as a JPEG file.` | The camera did not start, stopped while it ran, or gave a photo that did not encode. |
