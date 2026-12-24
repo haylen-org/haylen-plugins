@@ -1,31 +1,37 @@
 #include "SystemDialogsBridge.hpp"
 
+#include <utility>
+
 namespace system_dialogs {
 
-SystemDialogsBridge::SystemDialogsBridge(const Services& value) : services(value) {}
+SystemDialogsBridge::SystemDialogsBridge(std::shared_ptr<SystemDialogsReplies> engine, const Services& value) : replies(std::move(engine)), services(value) {}
 
-void SystemDialogsBridge::resolve(std::uint64_t call, bool ok, std::string_view json, std::span<const HaylenBytes> buffers) const {
-    HaylenPlatformNativeRepliesReply reply{};
-    reply.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_REPLY_TYPE;
-    reply.id = call;
-    reply.ok = ok;
-    reply.value = text(json);
-    reply.buffers = buffers.data();
-    reply.buffersCount = buffers.size();
-    static_cast<const HaylenPlatformNativeRepliesTable*>(services.replies.table)->resolve(services.replies.self, &reply, nullptr);
+void SystemDialogsBridge::button(std::uint64_t call, std::size_t number) const {
+    resolve(call, true, number);
 }
 
-void SystemDialogsBridge::emit(std::string_view event, std::string_view json, Delivery delivery, std::span<const HaylenBytes> buffers) const {
-    HaylenPlatformNativeRepliesEvent sent{};
-    sent.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_EVENT_TYPE;
-    sent.name = text(event);
-    sent.payload = text(json);
-    sent.buffers = buffers.data();
-    sent.buffersCount = buffers.size();
-    sent.retain = delivery == Delivery::Retained;
-    sent.batched = delivery == Delivery::Batched;
-    sent.keep = sent.retain;
-    static_cast<const HaylenPlatformNativeRepliesTable*>(services.replies.table)->emit(services.replies.self, &sent, nullptr);
+void SystemDialogsBridge::files(std::uint64_t call, const std::vector<File>& picked) const {
+    Json list = Json::array();
+    for (const File& file : picked) {
+        list.push_back(describe(file));
+    }
+    resolve(call, true, list);
+}
+
+void SystemDialogsBridge::saved(std::uint64_t call, const File& file) const {
+    resolve(call, true, describe(file));
+}
+
+void SystemDialogsBridge::folder(std::uint64_t call, std::string_view path) const {
+    resolve(call, true, path);
+}
+
+void SystemDialogsBridge::dismissed(std::uint64_t call) const {
+    resolve(call, true, nullptr);
+}
+
+void SystemDialogsBridge::fail(std::uint64_t call, std::string_view code, std::string_view message) const {
+    resolve(call, false, {{"message", message}, {"code", code}});
 }
 
 HaylenPlatformNativeHandlesHandles SystemDialogsBridge::getHandles() const {
@@ -35,8 +41,19 @@ HaylenPlatformNativeHandlesHandles SystemDialogsBridge::getHandles() const {
     return handles;
 }
 
-HaylenString SystemDialogsBridge::text(std::string_view value) {
-    return {value.data(), value.size()};
+// A path of Linux may hold bytes that are not UTF-8, which the JSON replaces, since the text crosses into the engine.
+void SystemDialogsBridge::resolve(std::uint64_t call, bool ok, const Json& value) const {
+    const std::string text = value.dump(-1, ' ', false, Json::error_handler_t::replace);
+    HaylenPlatformNativeRepliesReply reply{};
+    reply.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_REPLY_TYPE;
+    reply.id = call;
+    reply.ok = ok;
+    reply.value = {text.data(), text.size()};
+    replies->resolve(reply);
+}
+
+SystemDialogsBridge::Json SystemDialogsBridge::describe(const File& file) {
+    return {{"name", file.name}, {"path", file.path}};
 }
 
 } // namespace system_dialogs

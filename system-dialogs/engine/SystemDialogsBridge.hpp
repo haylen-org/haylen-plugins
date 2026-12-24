@@ -1,37 +1,52 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
-#include <span>
+#include <memory>
+#include <string>
 #include <string_view>
+#include <vector>
 
+#include <nlohmann/json.hpp>
+
+#include "SystemDialogsReplies.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
 namespace system_dialogs {
 
-// The way back to the app through the services of the process, which outlive every engine, so every method may run on any thread.
+// The way back to the app, whose every method may run on any thread. It answers the calls with the JSON that the Lua API reads: the button of a message counted from 1, the opened files, the saved file, the picked folder, `null` for a dialog that the person dismissed, or a failure. The engine drops an answer to a call that the app gave up.
 class SystemDialogsBridge final {
   public:
-    // The services of the process that the engine part hands the bridge once.
+    // The services of the engine that the engine part hands the bridge.
     struct Services {
-        HaylenObject replies{};
         HaylenObject nativeHandles{};
     };
 
-    // How the app receives an event: on its own, in the one list of its name in each frame, or kept for the next app while no app runs.
-    enum class Delivery { Single, Batched, Retained };
+    struct File {
+        std::string name;
+        std::string path;
+    };
 
-    explicit SystemDialogsBridge(const Services& value);
+    SystemDialogsBridge(std::shared_ptr<SystemDialogsReplies> engine, const Services& value);
 
-    // Answers a call of the app once, with JSON text that names each buffer as `{"$bytes": <index>}`.
-    void resolve(std::uint64_t call, bool ok, std::string_view json, std::span<const HaylenBytes> buffers = {}) const;
-    void emit(std::string_view event, std::string_view json, Delivery delivery = Delivery::Single, std::span<const HaylenBytes> buffers = {}) const;
+    void button(std::uint64_t call, std::size_t number) const;
+    void files(std::uint64_t call, const std::vector<File>& picked) const;
+    void saved(std::uint64_t call, const File& file) const;
+    void folder(std::uint64_t call, std::string_view path) const;
+    void dismissed(std::uint64_t call) const;
+    void fail(std::uint64_t call, std::string_view code, std::string_view message) const;
+
     // The handles of the window of the app, whose `window` is 0 while no window is open.
     [[nodiscard]] HaylenPlatformNativeHandlesHandles getHandles() const;
 
   private:
-    [[nodiscard]] static HaylenString text(std::string_view value);
+    using Json = nlohmann::json;
 
+    void resolve(std::uint64_t call, bool ok, const Json& value) const;
+    [[nodiscard]] static Json describe(const File& file);
+
+    std::shared_ptr<SystemDialogsReplies> replies;
     Services services;
 };
 
