@@ -130,6 +130,29 @@ async.spawn(function()
 end)
 ```
 
+## Sample
+
+The app in `sample/` references the plugin with `"path": ".."` and has a button for every call, with the state of the permission, what it means and the answer of each call:
+
+```sh
+haylen app run sample --target ios-simulator
+haylen app run sample --target tvos-simulator
+haylen app run sample --target macos
+haylen app run sample --target android
+haylen app run sample --target web
+```
+
+The UI tests in `sample/ui-tests` allow the prompt of the system on Apple platforms and read the identifier, then refuse it and check that the identifier stays closed and that a second request shows no prompt. On Android they check that a request answers `granted` without a prompt and that the identifier says why it is missing. They run on the simulators, the emulator and devices:
+
+```sh
+haylen app test sample --target ios-simulator
+haylen app test sample --target tvos-simulator
+haylen app test sample --target android
+haylen app test sample --target ios --device <name or UDID>
+```
+
+A device shows the prompt only while `Allow Apps to Request to Track` is on in its settings, under `Privacy & Security` and `Tracking`.
+
 ## Native API
 
 | Method | Params | Answer |

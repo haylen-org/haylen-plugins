@@ -1,0 +1,35 @@
+{
+    "name": "Haylen Tracking",
+    "identifier": "com.haylen.app.tracking",
+    "version": "1.0.0",
+    "category": "utility",
+    "description": "Shows the state of the permission tracking of the App Tracking Transparency plugin, asks the person for it and reads the advertising identifier.",
+    "orientation": "any",
+    "window": {
+        "title": "Haylen Tracking",
+        "width": 1280,
+        "height": 720,
+        "resizable": true
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "clearColor": "#FF101418",
+    "splash": {
+        "logo": "logo.png",
+        "background": "#FF101418"
+    },
+    "plugins": {
+        "system-permissions": {
+            "path": "../../system-permissions"
+        },
+        "app-tracking-transparency": {
+            "path": "..",
+            "parameters": {
+                "trackingDescription": "The sample reads the advertising identifier to show it on the screen and sends it nowhere."
+            }
+        }
+    }
+}

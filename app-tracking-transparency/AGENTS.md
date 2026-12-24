@@ -11,12 +11,12 @@ This folder is the App Tracking Transparency plugin of Haylen: the permission `t
 - Every call that needs tracking asks for the permission through `Permissions.require` first, so it fails with the code `denied` while the person does not allow it, instead of answering the identifier of zeros that the system gives then.
 - The plugin maps the authorization of the system to the states of the System Permissions plugin without retries: `notDetermined` is `prompt` and `restricted` is `denied`. The system shows the prompt only to an active app, and a request of an app that is not active answers `notDetermined` at once and leaves a prompt that shows later without telling the app, so the plugin asks only while the app is active and answers `prompt` otherwise.
 - The Lua API of `source/init.lua` is the same on every platform. A platform without the plugin is a gap that `README.md` states with its reason.
-- Every change updates `README.md`, which documents the complete Lua API, the setup and what each platform answers.
+- Every change updates `README.md`, which documents the complete Lua API, the setup and what each platform answers, and the sample in `sample/`, which shows every call.
 
 ## Verify
 
-- Lua: `luac -p source/init.lua`.
+- Lua: `luac -p source/init.lua sample/source/main.lua`.
 - Web: `node --check web/app-tracking-transparency.js`.
 - Apple: `swiftc -typecheck` of `apple/*.swift` and `../system-permissions/apple/*.swift` with the Swift helpers and the plugin headers of the engine, for the SDKs of iOS, Mac Catalyst, tvOS and macOS.
-- A test app made with `haylen new` that references the plugin and the `system-permissions` plugin with `haylen plugin add <folder> --reference`, and whose `source/main.lua` reads the permission, requests it and asks for the advertising identifier: `haylen app build` and `haylen app run` with `--target ios-simulator`, `tvos-simulator`, `catalyst`, `macos`, `android` and `web`, and the same in a C++ app made with `haylen new --kind cpp`.
-- Its UI tests with `haylen app test <app> --target ios-simulator`, which tap `Allow` in the prompt of the system in one run and `Ask App Not to Track` in another, and check the states and the identifier that the app shows.
+- The sample: `haylen app build sample` and `haylen app run sample` with `--target ios-simulator`, `tvos-simulator`, `catalyst`, `macos`, `android` and `web`, and the same calls in a C++ app made with `haylen app new --kind cpp`.
+- The UI tests of `sample/ui-tests`: `haylen app test sample` with `--target ios-simulator`, `tvos-simulator` and `android`, and `ios` or `tvos` with `--device`, which allow the prompt of the system in one test and refuse it in another, and check the states and the identifier that the sample shows.
