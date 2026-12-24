@@ -119,7 +119,7 @@ return scanner
 | `The permission "<name>" belongs to the plugin "<other>", so the plugin "<id>" cannot declare it too. One plugin of an app owns each permission.` | A plugin declares a permission of another plugin. It raises. |
 | `The plugin "<id>" owns the permissions "<a>" and "<b>", so "<id>.<method>" takes the name of one of them.` | A function of a plugin with several permissions takes no name. It raises. |
 | `The plugin "<id>" owns no permission "<name>". It owns "<names>".` | A function of a plugin takes a name that the plugin does not own. It raises. |
-| `No native handler is registered for "<id>.<method>".`, or `No page handler is registered for "<id>.<method>".` on the web | The owner has no native part on this platform, or its native part added no permission. The call fails with the code `noHandler`. |
+| `Nothing answers "<id>.<method>" on this platform. Check that "plugins" of "haylen.json" lists the plugin that adds it, that the plugin supports this platform and that the name is right.` | The owner has no native part on this platform, or its native part added no permission. The call fails with the code `noHandler`. |
 | `The plugin "<id>" adds no permission "<name>" on this platform.` | The native part of the owner added other permissions but not this one. The call fails with the code `unsupported`. |
 | The reason of the platform | The platform has no such capability, or the project lacks a requirement, which `data.missing` lists. The call fails with the code `unsupported`. |
 
