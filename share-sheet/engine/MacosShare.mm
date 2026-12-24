@@ -2,12 +2,13 @@
 
 #include "MacosShare.hpp"
 
-#include "ShareAnswer.hpp"
+#include <utility>
 
-// The delegate of the picker that shows, which ends the share once the person picks a service or closes the picker.
+// The delegate of the picker that shows, which calls `ended` once the person picks a service or closes the picker.
 @interface MacosSharePicker : NSObject <NSSharingServicePickerDelegate>
 
 @property(nonatomic, copy) NSString* subject;
+@property(nonatomic, copy) void (^ended)(BOOL shared, NSString* target);
 
 @end
 
@@ -24,24 +25,29 @@ struct share_sheet::MacosShare::Showing {
     if (service != nil && self.subject != nil) {
         service.subject = self.subject;
     }
-    NSString* title = service.title != nil ? service.title : @"";
-    share_sheet::MacosShare::end(service != nil, title.UTF8String);
+    // The share lets this delegate go as it ends, so the block runs from a reference of its own.
+    void (^ended)(BOOL, NSString*) = self.ended;
+    ended(service != nil, service.title != nil ? service.title : @"");
 }
 
 @end
 
 namespace share_sheet {
 
-const ShareSheetBridge* MacosShare::bridge = nullptr;
+MacosShare::MacosShare(ShareSheetBridge value) : bridge(std::move(value)) {}
 
-void MacosShare::use(const ShareSheetBridge& value) noexcept {
-    bridge = &value;
+MacosShare::~MacosShare() {
+    if (!showing) {
+        return;
+    }
+    showing->picker.delegate = nil;
+    [showing->picker close];
+    ShareSheetBridge::release(showing->cover);
 }
 
 void MacosShare::show(std::uint64_t call, const HaylenPlatformNativeHandlesHandles& handles, ShareRequest request) {
-    Showing& showing = getShowing();
-    if (showing.picker != nil) {
-        ShareAnswer::fail(call, "busy", "The share sheet already shows.");
+    if (showing) {
+        bridge.fail(call, "busy", "The share sheet already shows.");
         return;
     }
 
@@ -60,7 +66,7 @@ void MacosShare::show(std::uint64_t call, const HaylenPlatformNativeHandlesHandl
         NSError* error = nil;
         const BOOL created = [files createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:nil error:&error];
         if (!created || ![bytes writeToURL:destination options:NSDataWritingAtomic error:&error]) {
-            ShareAnswer::fail(call, "failed", "The file \"" + file.name + "\" of the share could not be written: " + error.localizedDescription.UTF8String);
+            bridge.fail(call, "failed", "The file \"" + file.name + "\" of the share could not be written: " + error.localizedDescription.UTF8String);
             return;
         }
         [items addObject:destination];
@@ -69,7 +75,7 @@ void MacosShare::show(std::uint64_t call, const HaylenPlatformNativeHandlesHandl
     if (request.url) {
         NSURL* url = [NSURL URLWithString:@(request.url->c_str())];
         if (url == nil) {
-            ShareAnswer::fail(call, "invalidUrl", "The url \"" + *request.url + "\" of the share is not valid.");
+            bridge.fail(call, "invalidUrl", "The url \"" + *request.url + "\" of the share is not valid.");
             return;
         }
         [items addObject:url];
@@ -87,26 +93,23 @@ void MacosShare::show(std::uint64_t call, const HaylenPlatformNativeHandlesHandl
         rect = NSMakeRect(x, y, anchor.width * bounds.size.width, anchor.height * bounds.size.height);
     }
 
-    showing.call = call;
-    showing.delegate = [[MacosSharePicker alloc] init];
-    showing.delegate.subject = request.title ? @(request.title->c_str()) : nil;
-    showing.picker = [[NSSharingServicePicker alloc] initWithItems:items];
-    showing.picker.delegate = showing.delegate;
-    showing.cover = bridge->cover();
-    [showing.picker showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMinY];
+    MacosSharePicker* delegate = [[MacosSharePicker alloc] init];
+    delegate.subject = request.title ? @(request.title->c_str()) : nil;
+    // clang-format off
+    delegate.ended = ^(BOOL shared, NSString* target) {
+        end(shared, target.UTF8String);
+    };
+    // clang-format on
+    NSSharingServicePicker* picker = [[NSSharingServicePicker alloc] initWithItems:items];
+    picker.delegate = delegate;
+    showing = std::make_unique<Showing>(Showing{.call = call, .cover = bridge.cover(), .delegate = delegate, .picker = picker});
+    [picker showRelativeToRect:rect ofView:view preferredEdge:NSRectEdgeMinY];
 }
 
-// The record of the share holds the only references to the picker and its delegate, so it lets them go last, once the call has its answer.
 void MacosShare::end(bool shared, const std::string& target) {
-    Showing& showing = getShowing();
-    ShareSheetBridge::release(showing.cover);
-    ShareAnswer::finish(showing.call, shared, target);
-    showing = {};
-}
-
-MacosShare::Showing& MacosShare::getShowing() {
-    static Showing* showing = new Showing();
-    return *showing;
+    const std::unique_ptr<Showing> ended = std::move(showing);
+    ShareSheetBridge::release(ended->cover);
+    bridge.finish(ended->call, shared, target);
 }
 
 } // namespace share_sheet

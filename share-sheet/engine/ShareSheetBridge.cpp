@@ -1,31 +1,22 @@
 #include "ShareSheetBridge.hpp"
 
+#include <string>
+#include <utility>
+
 namespace share_sheet {
 
-ShareSheetBridge::ShareSheetBridge(const Services& value) : services(value) {}
+ShareSheetBridge::ShareSheetBridge(std::shared_ptr<ShareSheetReplies> engine, const Services& value) : replies(std::move(engine)), services(value) {}
 
-void ShareSheetBridge::resolve(std::uint64_t call, bool ok, std::string_view json, std::span<const HaylenBytes> buffers) const {
-    HaylenPlatformNativeRepliesReply reply{};
-    reply.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_REPLY_TYPE;
-    reply.id = call;
-    reply.ok = ok;
-    reply.value = text(json);
-    reply.buffers = buffers.data();
-    reply.buffersCount = buffers.size();
-    static_cast<const HaylenPlatformNativeRepliesTable*>(services.replies.table)->resolve(services.replies.self, &reply, nullptr);
+void ShareSheetBridge::finish(std::uint64_t call, bool shared, std::string_view target) const {
+    Json result = {{"shared", shared}};
+    if (shared && !target.empty()) {
+        result["target"] = target;
+    }
+    resolve(call, true, result);
 }
 
-void ShareSheetBridge::emit(std::string_view event, std::string_view json, Delivery delivery, std::span<const HaylenBytes> buffers) const {
-    HaylenPlatformNativeRepliesEvent sent{};
-    sent.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_EVENT_TYPE;
-    sent.name = text(event);
-    sent.payload = text(json);
-    sent.buffers = buffers.data();
-    sent.buffersCount = buffers.size();
-    sent.retain = delivery == Delivery::Retained;
-    sent.batched = delivery == Delivery::Batched;
-    sent.keep = sent.retain;
-    static_cast<const HaylenPlatformNativeRepliesTable*>(services.replies.table)->emit(services.replies.self, &sent, nullptr);
+void ShareSheetBridge::fail(std::uint64_t call, std::string_view code, std::string_view message) const {
+    resolve(call, false, {{"message", message}, {"code", code}});
 }
 
 HaylenPlatformNativeHandlesHandles ShareSheetBridge::getHandles() const {
@@ -33,6 +24,10 @@ HaylenPlatformNativeHandlesHandles ShareSheetBridge::getHandles() const {
     handles.header.type = HAYLEN_PLATFORM_NATIVE_HANDLES_HANDLES_TYPE;
     static_cast<const HaylenPlatformNativeHandlesTable*>(services.nativeHandles.table)->get(services.nativeHandles.self, &handles);
     return handles;
+}
+
+bool ShareSheetBridge::canCover() const {
+    return services.covers.table != nullptr;
 }
 
 HaylenObject ShareSheetBridge::cover() const {
@@ -43,8 +38,15 @@ void ShareSheetBridge::release(HaylenObject cover) {
     static_cast<const HaylenPlatformCoverTable*>(cover.table)->release(cover.self);
 }
 
-HaylenString ShareSheetBridge::text(std::string_view value) {
-    return {value.data(), value.size()};
+// The text may hold bytes that are not UTF-8, such as a name that the system reports, which the JSON replaces, since the text crosses into the engine.
+void ShareSheetBridge::resolve(std::uint64_t call, bool ok, const Json& value) const {
+    const std::string text = value.dump(-1, ' ', false, Json::error_handler_t::replace);
+    HaylenPlatformNativeRepliesReply reply{};
+    reply.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_REPLY_TYPE;
+    reply.id = call;
+    reply.ok = ok;
+    reply.value = {text.data(), text.size()};
+    replies->resolve(reply);
 }
 
 } // namespace share_sheet

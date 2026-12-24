@@ -2,11 +2,19 @@
 
 #include <utility>
 
-#include <winrt/base.h>
-
 namespace share_sheet {
 
-WindowsShareWorker::WindowsShareWorker() : thread(&WindowsShareWorker::run, this) {}
+WindowsShareWorker::WindowsShareWorker() : ending(winrt::check_pointer(CreateEventExW(nullptr, nullptr, CREATE_EVENT_MANUAL_RESET, EVENT_ALL_ACCESS))), thread(&WindowsShareWorker::run, this) {}
+
+WindowsShareWorker::~WindowsShareWorker() {
+    {
+        const std::scoped_lock lock(mutex);
+        ended = true;
+    }
+    SetEvent(ending.get());
+    wake.notify_one();
+    thread.join();
+}
 
 void WindowsShareWorker::post(std::function<void()> job) {
     {
@@ -22,7 +30,10 @@ void WindowsShareWorker::run() {
         std::function<void()> job;
         {
             std::unique_lock lock(mutex);
-            wake.wait(lock, [this] { return !jobs.empty(); });
+            wake.wait(lock, [this] { return ended || !jobs.empty(); });
+            if (jobs.empty()) {
+                return;
+            }
             job = std::move(jobs.front());
             jobs.pop_front();
         }

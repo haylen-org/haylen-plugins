@@ -3,135 +3,119 @@
 #include <shobjidl_core.h>
 
 #include <fstream>
+#include <optional>
 #include <string_view>
 #include <system_error>
 #include <utility>
 
-#include "ShareAnswer.hpp"
-
 namespace share_sheet {
 
-const ShareSheetBridge* WindowsShare::bridge = nullptr;
-WindowsShare::Session* WindowsShare::session = nullptr;
+WindowsShare::WindowsShare(ShareSheetBridge value) : bridge(std::move(value)), session(std::make_shared<WindowsShareSession>(bridge)) {}
 
-void WindowsShare::use(const ShareSheetBridge& value) {
-    bridge = &value;
-    session = new Session();
+WindowsShare::~WindowsShare() {
+    requests.revoke();
+    choices.revoke();
+    session->close();
 }
 
 void WindowsShare::show(std::uint64_t call, const HaylenPlatformNativeHandlesHandles& handles, ShareRequest request) {
-    const auto handle = reinterpret_cast<HWND>(static_cast<std::uintptr_t>(handles.window));
-    {
-        const std::scoped_lock lock(session->mutex);
-        if (session->showing) {
-            ShareAnswer::fail(call, "busy", "The share sheet already shows.");
-            return;
-        }
+    if (session->isShowing()) {
+        bridge.fail(call, "busy", "The share sheet already shows.");
+        return;
     }
 
-    Showing showing{.call = call};
+    const auto handle = reinterpret_cast<HWND>(static_cast<std::uintptr_t>(handles.window));
+    WindowsShareSession::Content content;
     if (request.text) {
-        showing.text = winrt::to_hstring(*request.text).c_str();
+        content.text = winrt::to_hstring(*request.text).c_str();
     }
     if (request.url) {
         try {
-            showing.url = Uri(winrt::to_hstring(*request.url));
+            content.url = Uri(winrt::to_hstring(*request.url));
         } catch (const winrt::hresult_error&) {
-            ShareAnswer::fail(call, "invalidUrl", "The url \"" + *request.url + "\" of the share is not valid.");
+            bridge.fail(call, "invalidUrl", "The url \"" + *request.url + "\" of the share is not valid.");
             return;
         }
     }
-    showing.files = std::move(request.files);
+    content.files = std::move(request.files);
 
     // Windows refuses a share without a title, so a share without one takes the title of the window of the app.
-    showing.title = request.title ? std::wstring(winrt::to_hstring(*request.title).c_str()) : readTitle(handle);
+    content.title = request.title ? std::wstring(winrt::to_hstring(*request.title).c_str()) : readTitle(handle);
 
     try {
-        present(handle, std::move(showing));
+        present(handle, {.call = call, .content = std::move(content)});
     } catch (const winrt::hresult_error& error) {
-        {
-            const std::scoped_lock lock(session->mutex);
-            session->showing.reset();
-        }
-        ShareAnswer::fail(call, "failed", "Windows did not show its share UI: " + winrt::to_string(error.message()));
+        session->close();
+        bridge.fail(call, "failed", "Windows did not show its share UI: " + winrt::to_string(error.message()));
     }
 }
 
-// The frame thread joins a single-threaded apartment of COM if it is in none yet, which the share UI of the window needs. The data manager of a window lives as long as the window, so the library hears its events once per window, and each event serves the share that shows.
-void WindowsShare::present(HWND window, Showing showing) {
+// The frame thread joins a single-threaded apartment of COM if it is in none yet, which the share UI of the window needs.
+void WindowsShare::present(HWND handle, WindowsShareSession::Showing showing) {
     const HRESULT joined = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (FAILED(joined) && joined != RPC_E_CHANGED_MODE) {
         winrt::throw_hresult(joined);
     }
+
     const auto interop = winrt::get_activation_factory<DataTransferManager, IDataTransferManagerInterop>();
-    if (session->window != window) {
+    if (window != handle) {
         DataTransferManager manager{nullptr};
-        winrt::check_hresult(interop->GetForWindow(window, winrt::guid_of<DataTransferManager>(), winrt::put_abi(manager)));
-        // clang-format off
-        manager.DataRequested([](const DataTransferManager&, const DataRequestedEventArgs& args) {
-            requested(args);
-        });
-        manager.TargetApplicationChosen([](const DataTransferManager&, const winrt::Windows::ApplicationModel::DataTransfer::TargetApplicationChosenEventArgs& args) {
-            const std::scoped_lock lock(session->mutex);
-            if (session->showing) {
-                session->showing->target = winrt::to_string(args.ApplicationName());
-            }
-        });
-        // clang-format on
-        session->manager = manager;
-        session->window = window;
+        winrt::check_hresult(interop->GetForWindow(handle, winrt::guid_of<DataTransferManager>(), winrt::put_abi(manager)));
+        listen(handle, manager);
     }
 
-    {
-        const std::scoped_lock lock(session->mutex);
-        session->showing = std::move(showing);
-    }
-    cover();
-    const HRESULT shown = interop->ShowShareUIForWindow(window);
-    if (FAILED(shown)) {
-        uncover();
-        winrt::throw_hresult(shown);
-    }
+    session->begin(std::move(showing));
+    winrt::check_hresult(interop->ShowShareUIForWindow(handle));
 }
 
-// Windows asks for the data on a thread that must not block, so the library fills it on its own thread under a deferral.
-void WindowsShare::requested(const DataRequestedEventArgs& args) {
-    const DataRequestDeferral deferral = args.Request().GetDeferral();
-    session->worker.post([args, deferral] { fill(args, deferral); });
+// The data manager of a window lives as long as the window, so the plugin hears its events once per window, and each event serves the share that shows. Windows asks for the data in an event that must not block, so the plugin fills it on its own thread under a deferral.
+void WindowsShare::listen(HWND handle, const DataTransferManager& manager) {
+    // clang-format off
+    requests = manager.DataRequested(winrt::auto_revoke, [this](const DataTransferManager&, const DataRequestedEventArgs& args) {
+        const DataRequestDeferral deferral = args.Request().GetDeferral();
+        worker.post([this, args, deferral] { fill(args, deferral); });
+    });
+    choices = manager.TargetApplicationChosen(winrt::auto_revoke, [this](const DataTransferManager&, const winrt::Windows::ApplicationModel::DataTransfer::TargetApplicationChosenEventArgs& args) {
+        session->setTarget(winrt::to_string(args.ApplicationName()));
+    });
+    // clang-format on
+    window = handle;
 }
 
-// Writes the files of the share, opens them as storage files and hands Windows the data, on the thread of the library. The package of each share answers the call of that share alone.
-void WindowsShare::fill(const DataRequestedEventArgs& args, const DataRequestDeferral& deferral) {
-    std::optional<Showing> showing;
-    {
-        const std::scoped_lock lock(session->mutex);
-        showing = session->showing;
-    }
+// Writes the files of the share, opens them as storage files and hands Windows the data, on the thread of the plugin. The package of each share answers the call of that share alone.
+void WindowsShare::fill(const DataRequestedEventArgs& args, const DataRequestDeferral& deferral) const {
+    const std::optional<WindowsShareSession::Showing> showing = session->getShowing();
     if (!showing) {
         deferral.Complete();
         return;
     }
 
     const std::uint64_t call = showing->call;
+    const WindowsShareSession::Content& content = showing->content;
+    const std::weak_ptr<WindowsShareSession> sharing = session;
     try {
         const DataPackage package = args.Request().Data();
-        package.Properties().Title(showing->title);
-        if (showing->text) {
-            package.SetText(*showing->text);
+        package.Properties().Title(content.title);
+        if (content.text) {
+            package.SetText(*content.text);
         }
-        if (showing->url) {
-            package.SetWebLink(*showing->url);
+        if (content.url) {
+            package.SetWebLink(*content.url);
         }
-        if (!showing->files.empty()) {
-            package.SetStorageItems(stage(showing->files));
+        if (!content.files.empty()) {
+            package.SetStorageItems(stage(content.files));
         }
         // clang-format off
-        package.ShareCompleted([call](const DataPackage&, const winrt::Windows::ApplicationModel::DataTransfer::ShareCompletedEventArgs& completion) {
+        package.ShareCompleted([call, sharing](const DataPackage&, const winrt::Windows::ApplicationModel::DataTransfer::ShareCompletedEventArgs& completion) {
             const auto shareTarget = completion.ShareTarget();
-            finish(call, true, shareTarget ? winrt::to_string(shareTarget.AppUserModelId()) : std::string());
+            if (const auto living = sharing.lock()) {
+                living->finish(call, true, shareTarget ? winrt::to_string(shareTarget.AppUserModelId()) : std::string());
+            }
         });
-        package.ShareCanceled([call](const DataPackage&, const winrt::Windows::Foundation::IInspectable&) {
-            finish(call, false, std::string());
+        package.ShareCanceled([call, sharing](const DataPackage&, const winrt::Windows::Foundation::IInspectable&) {
+            if (const auto living = sharing.lock()) {
+                living->finish(call, false, {});
+            }
         });
         // clang-format on
         deferral.Complete();
@@ -143,17 +127,15 @@ void WindowsShare::fill(const DataRequestedEventArgs& args, const DataRequestDef
 }
 
 // Tells the share UI why the data is missing and fails the call.
-void WindowsShare::refuse(const DataRequestedEventArgs& args, const DataRequestDeferral& deferral, std::uint64_t call, const std::string& message) {
+void WindowsShare::refuse(const DataRequestedEventArgs& args, const DataRequestDeferral& deferral, std::uint64_t call, const std::string& message) const {
     args.Request().FailWithDisplayText(winrt::to_hstring(message));
     deferral.Complete();
-    if (end(call)) {
-        ShareAnswer::fail(call, "failed", message);
-    }
+    session->fail(call, message);
 }
 
-std::wstring WindowsShare::readTitle(HWND window) {
-    std::wstring caption(static_cast<std::size_t>(GetWindowTextLengthW(window)) + 1, L'\0');
-    caption.resize(static_cast<std::size_t>(GetWindowTextW(window, caption.data(), static_cast<int>(caption.size()))));
+std::wstring WindowsShare::readTitle(HWND handle) {
+    std::wstring caption(static_cast<std::size_t>(GetWindowTextLengthW(handle)) + 1, L'\0');
+    caption.resize(static_cast<std::size_t>(GetWindowTextW(handle, caption.data(), static_cast<int>(caption.size()))));
     return caption;
 }
 
@@ -164,7 +146,7 @@ std::filesystem::path WindowsShare::getFolder() {
     return std::filesystem::temp_directory_path() / (std::filesystem::path(executable).stem().wstring() + L"-share-sheet");
 }
 
-WindowsShare::StorageItems WindowsShare::stage(const std::vector<ShareRequest::File>& files) {
+WindowsShare::StorageItems WindowsShare::stage(const std::vector<ShareRequest::File>& files) const {
     const std::filesystem::path folder = getFolder();
     std::filesystem::remove_all(folder);
     std::filesystem::create_directories(folder);
@@ -179,54 +161,9 @@ WindowsShare::StorageItems WindowsShare::stage(const std::vector<ShareRequest::F
         if (!stream) {
             throw std::filesystem::filesystem_error("The file did not write", path, std::make_error_code(std::errc::io_error));
         }
-        items.Append(winrt::Windows::Storage::StorageFile::GetFileFromPathAsync(path.wstring()).get());
+        items.Append(worker.finish(winrt::Windows::Storage::StorageFile::GetFileFromPathAsync(path.wstring())));
     }
     return items;
-}
-
-// Ends the share of the call, if it still shows, and uncovers the app.
-bool WindowsShare::end(std::uint64_t call) {
-    {
-        const std::scoped_lock lock(session->mutex);
-        if (!session->showing || session->showing->call != call) {
-            return false;
-        }
-        session->showing.reset();
-    }
-    uncover();
-    return true;
-}
-
-void WindowsShare::cover() {
-    const HaylenObject value = bridge->cover();
-    const std::scoped_lock lock(session->mutex);
-    session->cover = value;
-}
-
-void WindowsShare::uncover() {
-    HaylenObject value{};
-    {
-        const std::scoped_lock lock(session->mutex);
-        value = std::exchange(session->cover, {});
-    }
-    if (value.table != nullptr) {
-        ShareSheetBridge::release(value);
-    }
-}
-
-// Answers the call with whether the person shared and where, the app that the person picked or the identity of the target that Windows reports.
-void WindowsShare::finish(std::uint64_t call, bool shared, const std::string& reported) {
-    std::string target;
-    {
-        const std::scoped_lock lock(session->mutex);
-        if (session->showing && session->showing->call == call) {
-            target = session->showing->target.empty() ? reported : session->showing->target;
-        }
-    }
-    if (!end(call)) {
-        return;
-    }
-    ShareAnswer::finish(call, shared, target);
 }
 
 } // namespace share_sheet
