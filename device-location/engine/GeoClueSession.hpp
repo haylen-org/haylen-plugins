@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -33,17 +34,18 @@ class GeoClueSession final {
     static constexpr std::string_view kMissingService = "GeoClue, the location service of Linux, does not run on this system, so the plugin cannot tell the location there.";
     static constexpr std::string_view kMissingBus = "The system bus of D-Bus does not run, so GeoClue, the location service of Linux, cannot tell the location.";
 
-    GeoClueSession() = default;
+    // Every wait for an answer of the bus ends within a moment once `stopping` is true.
+    explicit GeoClueSession(const std::atomic<bool>& stopping);
     GeoClueSession(const GeoClueSession&) = delete;
     GeoClueSession& operator=(const GeoClueSession&) = delete;
     ~GeoClueSession();
 
     // Tells why GeoClue cannot serve the app, or nothing when it runs on the system bus or starts there when asked.
-    [[nodiscard]] static std::optional<std::string_view> findMissing();
+    [[nodiscard]] static std::optional<std::string_view> findMissing(const std::atomic<bool>& stopping);
 
     // Connects to the system bus, makes the client of the app that GeoClue knows by `desktopId` and starts it, which makes the agent of the desktop ask the person. It asks `isWanted` while it waits, and stops once the app no longer wants the location.
     [[nodiscard]] std::optional<Failure> begin(const std::string& desktopId, std::uint32_t distance, const std::function<bool()>& isWanted);
-    // Stops the client and closes the connection, after which the session begins again.
+    // Stops the client and closes the connection, after which the session begins again. A client that the end of the plugin does not wait for stops as its connection leaves the bus.
     void end();
 
     [[nodiscard]] bool isOpen() const;
@@ -56,7 +58,7 @@ class GeoClueSession final {
     bool dispatch();
 
   private:
-    // How a call that waits for the app ended: with its reply, unanswered within its bound or unsent, or abandoned because the app no longer wants the location.
+    // How a call that waits ended: with its reply, unanswered within its bound or unsent, or abandoned because the app no longer wants its answer.
     enum class Waited { Answered, Unanswered, Abandoned };
 
     struct ConnectionClose {
@@ -93,26 +95,28 @@ class GeoClueSession final {
     static constexpr const char* kProperties = "org.freedesktop.DBus.Properties";
     static constexpr std::string_view kMissingAgent = "GeoClue, the location service of Linux, gives the location only through the agent of the desktop that asks the person, and no agent of this session registered within 10 seconds.";
     static constexpr std::string_view kNoLongerWanted = "The app no longer wanted the location.";
-    static constexpr int kCallMilliseconds = 5000;
     static constexpr int kDispatchMilliseconds = 100;
+    static constexpr std::chrono::seconds kCallSeconds{5};
     static constexpr std::chrono::seconds kAgentSeconds{10};
     static constexpr std::uint32_t kAccuracyExact = 8;
 
     [[nodiscard]] static Connection connectSystemBus(BusError& error);
     [[nodiscard]] static Message method(const char* path, const char* interface, const char* member);
-    // Sends a method call and waits for its reply a bounded time.
-    [[nodiscard]] static Message call(DBusConnection* bus, const Message& message, DBusError* error);
+    // Sends a method call and waits for its reply a bounded time, and returns nothing for an error, whose reason `error` takes, or once `stopping` is true.
+    [[nodiscard]] static Message call(DBusConnection* bus, const Message& message, DBusError* error, const std::atomic<bool>& stopping);
+    // Sends a method call and waits for its reply while `isWanted` is true and, with a bound above zero, for at most that long. The signals that arrive meanwhile reach the filter.
+    [[nodiscard]] static Waited wait(DBusConnection* bus, const Message& message, std::chrono::duration<double> bound, const std::function<bool()>& isWanted, Message& reply);
     [[nodiscard]] static double now();
     static DBusHandlerResult filter(DBusConnection* bus, DBusMessage* message, void* user);
 
     [[nodiscard]] std::optional<Failure> start(const std::string& desktopId, std::uint32_t distance, const std::function<bool()>& isWanted);
-    [[nodiscard]] Waited wait(const Message& message, std::chrono::duration<double> bound, const std::function<bool()>& isWanted, Message& reply);
     bool setProperty(const char* path, const char* interface, const char* name, int type, const void* value, DBusError* error);
     // Reads a property of a basic type into `value`, and returns false when the call fails or the property has another type.
     bool getProperty(const char* path, const char* interface, const char* name, int type, void* value, DBusError* error);
     [[nodiscard]] std::optional<Json> readPlace(const std::string& path);
     DBusHandlerResult receive(DBusMessage* message);
 
+    const std::atomic<bool>& ending;
     Connection connection;
     std::string client;
     std::string updated;

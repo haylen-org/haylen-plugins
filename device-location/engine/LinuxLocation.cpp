@@ -18,7 +18,7 @@ LinuxLocation::~LinuxLocation() {
     std::unique_lock lock(mutex);
     watching = false;
     requests.clear();
-    shutdown = true;
+    stopping = true;
     wake.notify_one();
     lock.unlock();
 
@@ -129,7 +129,7 @@ void LinuxLocation::answerPermission(std::uint64_t call) {
     try {
         // clang-format off
         checks.push_back(std::async(std::launch::async, [this, call] {
-            const std::optional<std::string_view> missing = GeoClueSession::findMissing();
+            const std::optional<std::string_view> missing = GeoClueSession::findMissing(stopping);
             if (missing) {
                 bridge.fail(call, *missing, "unsupported");
                 return;
@@ -143,23 +143,23 @@ void LinuxLocation::answerPermission(std::uint64_t call) {
 }
 
 void LinuxLocation::run() {
-    GeoClueSession session;
+    GeoClueSession session(stopping);
     std::uint32_t appliedDistance = 0;
     const std::function<bool()> isWanted = [this] { return isStillWanted(); };
 
     for (;;) {
         std::unique_lock lock(mutex);
-        wake.wait(lock, [this, &session] { return shutdown || isWantedLocked() || session.isOpen(); });
-        const bool stopping = shutdown;
+        wake.wait(lock, [this, &session] { return stopping || isWantedLocked() || session.isOpen(); });
+        const bool ending = stopping;
         const bool wanted = isWantedLocked();
         const std::uint32_t distance = watching ? watchDistance : 0;
         const std::string desktop = desktopId;
         lock.unlock();
 
-        if (stopping || !wanted) {
+        if (ending || !wanted) {
             session.end();
             markStopped();
-            if (stopping) {
+            if (ending) {
                 return;
             }
             continue;
@@ -225,7 +225,7 @@ bool LinuxLocation::isWantedLocked() const {
 
 bool LinuxLocation::isStillWanted() {
     const std::lock_guard lock(mutex);
-    return !shutdown && isWantedLocked();
+    return !stopping && isWantedLocked();
 }
 
 // The client started, so a watch that waited for it answers.

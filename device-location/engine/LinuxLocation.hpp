@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstddef>
@@ -22,7 +23,7 @@ class LinuxLocation final {
     static constexpr const auto& kMethods = DeviceLocationBridge::kMethods;
 
     explicit LinuxLocation(DeviceLocationBridge value);
-    // Ends the watch and the calls that wait without an answer, and waits for the threads, which stop at the next call to the system bus that returns.
+    // Ends the watch and the calls that wait without an answer, and waits for the threads, which leave every wait for a service of the system bus within a moment.
     ~LinuxLocation();
     LinuxLocation(const LinuxLocation&) = delete;
     LinuxLocation& operator=(const LinuxLocation&) = delete;
@@ -72,6 +73,7 @@ class LinuxLocation final {
     void stopWatchLocked();
 
     DeviceLocationBridge bridge;
+    std::atomic<bool> stopping = false;
     std::mutex mutex;
     std::condition_variable wake;
     std::vector<Request> requests;
@@ -83,7 +85,6 @@ class LinuxLocation final {
     bool watchAnswering = false;
     bool threaded = false;
     bool started = false;
-    bool shutdown = false;
     std::thread worker;
     // The questions about GeoClue that wait for the system bus, each on a thread of its own.
     std::vector<std::future<void>> checks;

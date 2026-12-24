@@ -37,22 +37,30 @@ std::string GeoClueSession::BusError::describe() const {
     return value.message != nullptr ? value.message : "no reason";
 }
 
+GeoClueSession::GeoClueSession(const std::atomic<bool>& stopping) : ending(stopping) {}
+
 GeoClueSession::~GeoClueSession() {
     end();
 }
 
-std::optional<std::string_view> GeoClueSession::findMissing() {
+std::optional<std::string_view> GeoClueSession::findMissing(const std::atomic<bool>& stopping) {
     BusError error;
     const Connection bus = connectSystemBus(error);
     if (!bus) {
         return kMissingBus;
     }
 
-    if (dbus_bus_name_has_owner(bus.get(), kService, nullptr)) {
+    const Message asking(dbus_message_new_method_call(DBUS_SERVICE_DBUS, DBUS_PATH_DBUS, DBUS_INTERFACE_DBUS, "NameHasOwner"));
+    const char* service = kService;
+    dbus_message_append_args(asking.get(), DBUS_TYPE_STRING, &service, DBUS_TYPE_INVALID);
+    const Message told = call(bus.get(), asking, nullptr, stopping);
+    dbus_bool_t owned = FALSE;
+    if (told && dbus_message_get_args(told.get(), nullptr, DBUS_TYPE_BOOLEAN, &owned, DBUS_TYPE_INVALID) && owned) {
         return std::nullopt;
     }
+
     const Message listing(dbus_message_new_method_call(DBUS_SERVICE_DBUS, DBUS_PATH_DBUS, DBUS_INTERFACE_DBUS, "ListActivatableNames"));
-    const Message reply = call(bus.get(), listing, nullptr);
+    const Message reply = call(bus.get(), listing, nullptr, stopping);
     char** names = nullptr;
     int count = 0;
     if (!reply || !dbus_message_get_args(reply.get(), nullptr, DBUS_TYPE_ARRAY, DBUS_TYPE_STRING, &names, &count, DBUS_TYPE_INVALID)) {
@@ -85,7 +93,7 @@ void GeoClueSession::end() {
     }
     if (!client.empty()) {
         const Message stopping = method(client.c_str(), kClientInterface, "Stop");
-        const Message stopped = call(connection.get(), stopping, nullptr);
+        const Message stopped = call(connection.get(), stopping, nullptr, ending);
     }
     if (filtering) {
         dbus_connection_remove_filter(connection.get(), &GeoClueSession::filter, this);
@@ -120,11 +128,10 @@ bool GeoClueSession::setDistance(std::uint32_t distance) {
 
 // A new place goes to the watch and the waiting calls, and the last place answers the calls that came while the client ran. The signal of the first place may repeat the place that the start read already.
 std::optional<GeoClueSession::Place> GeoClueSession::takePlace() {
-    const bool fresh = !updated.empty() && updated != delivered;
-    std::optional<Json> read = fresh ? readPlace(updated) : std::nullopt;
-    if (!updated.empty()) {
-        delivered = std::move(updated);
-        updated.clear();
+    const std::string path = std::exchange(updated, {});
+    const bool fresh = !path.empty() && path != delivered;
+    if (!path.empty()) {
+        delivered = path;
     }
 
     if (!fresh) {
@@ -133,6 +140,9 @@ std::optional<GeoClueSession::Place> GeoClueSession::takePlace() {
         }
         return Place{.value = *place, .updated = false};
     }
+
+    // An update that arrives while the place is read waits for the next turn.
+    std::optional<Json> read = readPlace(path);
     if (!read) {
         return std::nullopt;
     }
@@ -156,8 +166,18 @@ GeoClueSession::Message GeoClueSession::method(const char* path, const char* int
     return Message(dbus_message_new_method_call(kService, path, interface, member));
 }
 
-GeoClueSession::Message GeoClueSession::call(DBusConnection* bus, const Message& message, DBusError* error) {
-    return Message(dbus_connection_send_with_reply_and_block(bus, message.get(), kCallMilliseconds, error));
+GeoClueSession::Message GeoClueSession::call(DBusConnection* bus, const Message& message, DBusError* error, const std::atomic<bool>& stopping) {
+    Message reply;
+    const Waited waited = wait(bus, message, kCallSeconds, [&stopping] { return !stopping; }, reply);
+    if (waited != Waited::Answered) {
+        dbus_set_error_const(error, DBUS_ERROR_NO_REPLY, "The service did not answer in time.");
+        return nullptr;
+    }
+
+    if (dbus_set_error_from_message(error, reply.get())) {
+        return nullptr;
+    }
+    return reply;
 }
 
 double GeoClueSession::now() {
@@ -240,7 +260,7 @@ std::optional<GeoClueSession::Failure> GeoClueSession::start(const std::string& 
 
     // GeoClue makes the client once the agent of the session of the person registered, which a desktop does as its session starts, so a desktop without an agent gives no app the location.
     Message reply;
-    const Waited made = wait(method(kManager, kManagerInterface, "GetClient"), kAgentSeconds, isWanted, reply);
+    const Waited made = wait(connection.get(), method(kManager, kManagerInterface, "GetClient"), kAgentSeconds, isWanted, reply);
     if (made == Waited::Abandoned) {
         return Failure{.code = "cancelled", .message = std::string(kNoLongerWanted)};
     }
@@ -277,7 +297,7 @@ std::optional<GeoClueSession::Failure> GeoClueSession::start(const std::string& 
     }
 
     // The agent of GeoClue may ask the person before the start answers, so the start waits as long as the app wants the location.
-    const Waited started = wait(method(client.c_str(), kClientInterface, "Start"), std::chrono::duration<double>::zero(), isWanted, reply);
+    const Waited started = wait(connection.get(), method(client.c_str(), kClientInterface, "Start"), std::chrono::duration<double>::zero(), isWanted, reply);
     if (started == Waited::Abandoned) {
         return Failure{.code = "cancelled", .message = std::string(kNoLongerWanted)};
     }
@@ -294,10 +314,9 @@ std::optional<GeoClueSession::Failure> GeoClueSession::start(const std::string& 
     return std::nullopt;
 }
 
-// Sends a method call and waits for its reply while the app still wants the location and, with a bound above zero, for at most that long.
-GeoClueSession::Waited GeoClueSession::wait(const Message& message, std::chrono::duration<double> bound, const std::function<bool()>& isWanted, Message& reply) {
+GeoClueSession::Waited GeoClueSession::wait(DBusConnection* bus, const Message& message, std::chrono::duration<double> bound, const std::function<bool()>& isWanted, Message& reply) {
     DBusPendingCall* sent = nullptr;
-    const bool queued = dbus_connection_send_with_reply(connection.get(), message.get(), &sent, DBUS_TIMEOUT_INFINITE);
+    const bool queued = dbus_connection_send_with_reply(bus, message.get(), &sent, DBUS_TIMEOUT_INFINITE);
     const Pending pending(sent);
     if (!queued || !pending) {
         return Waited::Unanswered;
@@ -305,7 +324,7 @@ GeoClueSession::Waited GeoClueSession::wait(const Message& message, std::chrono:
 
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::duration_cast<std::chrono::steady_clock::duration>(bound);
     while (!dbus_pending_call_get_completed(pending.get())) {
-        if (!isWanted() || !dbus_connection_read_write_dispatch(connection.get(), kDispatchMilliseconds)) {
+        if (!isWanted() || !dbus_connection_read_write_dispatch(bus, kDispatchMilliseconds)) {
             dbus_pending_call_cancel(pending.get());
             return Waited::Abandoned;
         }
@@ -329,13 +348,13 @@ bool GeoClueSession::setProperty(const char* path, const char* interface, const 
     dbus_message_iter_open_container(&arguments, DBUS_TYPE_VARIANT, signature.data(), &variant);
     dbus_message_iter_append_basic(&variant, type, value);
     dbus_message_iter_close_container(&arguments, &variant);
-    return call(connection.get(), message, error) != nullptr;
+    return call(connection.get(), message, error, ending) != nullptr;
 }
 
 bool GeoClueSession::getProperty(const char* path, const char* interface, const char* name, int type, void* value, DBusError* error) {
     const Message message = method(path, kProperties, "Get");
     dbus_message_append_args(message.get(), DBUS_TYPE_STRING, &interface, DBUS_TYPE_STRING, &name, DBUS_TYPE_INVALID);
-    const Message reply = call(connection.get(), message, error);
+    const Message reply = call(connection.get(), message, error, ending);
     if (!reply) {
         return false;
     }
@@ -358,7 +377,7 @@ std::optional<GeoClueSession::Json> GeoClueSession::readPlace(const std::string&
     const char* interface = kLocationInterface;
     const Message message = method(path.c_str(), kProperties, "GetAll");
     dbus_message_append_args(message.get(), DBUS_TYPE_STRING, &interface, DBUS_TYPE_INVALID);
-    const Message reply = call(connection.get(), message, nullptr);
+    const Message reply = call(connection.get(), message, nullptr, ending);
     DBusMessageIter arguments;
     if (!reply || !dbus_message_iter_init(reply.get(), &arguments) || dbus_message_iter_get_arg_type(&arguments) != DBUS_TYPE_ARRAY) {
         return std::nullopt;
