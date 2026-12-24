@@ -133,6 +133,7 @@ function WebView.new(options)
     view.layer = nil
     view.place = nil
     view.back = nil
+    view.focusBefore = nil
     return view
 end
 
@@ -182,7 +183,28 @@ function WebView:node(properties)
     return ui.nativeView(node)
 end
 
--- Shows the view over the GUIs of the app in a GUI of its own: over the whole screen for `screen`, inside the safe area for `safeArea`, or in the rectangle `{left, top, width, height}` in units of the UI over the screen. A view that moves between the safe area and the screen or to another layer opens its page again.
+-- Gives the page the focus once it shows, and keeps what had the focus, so a gamepad or a remote never presses what the page hides.
+function WebView:takeFocus()
+    self.focusBefore = self.focusBefore or ui.focused() or {}
+    self.gui:command(Module.kNodeId, 'focus')
+end
+
+-- Gives the focus back to what had it before the page took it, unless the person or the app moved it off the page meanwhile.
+function WebView:giveFocusBack()
+    local before = self.focusBefore
+    self.focusBefore = nil
+    local focus = ui.focused()
+    if not before or not focus or focus.gui ~= self.gui then
+        return
+    end
+    if before.gui and before.gui.mounted and before.id and before.gui:bounds(before.id) then
+        before.gui:command(before.id, 'focus')
+    else
+        ui.clearFocus()
+    end
+end
+
+-- Shows the view over the GUIs of the app in a GUI of its own: over the whole screen for `screen`, inside the safe area for `safeArea`, or in the rectangle `{left, top, width, height}` in units of the UI over the screen. A view that moves between the safe area and the screen or to another layer opens its page again. A page over the screen or the safe area takes the focus until it hides, closes or moves into a rectangle.
 function WebView:show(placement, options)
     options = Module.options(options, 'show', Module.kShowOptions)
     local properties = {id = Module.kNodeId, position = 'absolute'}
@@ -207,22 +229,38 @@ function WebView:show(placement, options)
         error(string.format('A web view shows over the "screen", inside the "safeArea" or in a rectangle, not %s.', tostring(placement)), 2)
     end
 
+    local covers = type(placement) == 'string'
+    if not shown then
+        self.focusBefore = nil
+    elseif not covers then
+        self:giveFocusBack()
+    end
     if shown and self.placement == mount.placement and self.layer == mount.layer then
         properties.id = nil
         properties.position = nil
         properties.visible = true
         self.gui:set(Module.kNodeId, properties)
+        -- A page that covers the app already leaves the focus where the person moved it.
+        if covers and not self.focusBefore then
+            self:takeFocus()
+        end
         return
     end
-    self:close()
+    if self.gui then
+        self.gui:close()
+    end
     self.placement = mount.placement
     self.layer = mount.layer
     self.gui = ui.mount(ui.stack{self:node(properties)}, mount)
+    if covers then
+        self:takeFocus()
+    end
 end
 
 -- Hides the view that `show` placed, which keeps its page until `show` places it again.
 function WebView:hide()
     if self.gui and self.gui.mounted then
+        self:giveFocusBack()
         self.gui:set(Module.kNodeId, {visible = false})
     end
 end
@@ -230,6 +268,7 @@ end
 -- Closes the GUI that `show` mounted with the page of the view. A view in a node of the app ends with its node.
 function WebView:close()
     if self.gui then
+        self:giveFocusBack()
         self.gui:close()
         self.gui = nil
     end
