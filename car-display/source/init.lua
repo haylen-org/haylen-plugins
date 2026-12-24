@@ -97,18 +97,20 @@ function State.check(template)
     end
 end
 
--- A promise that rejects at once, for a platform whose native part runs while the app names no category for it, which reaches the error screen only when the app does not await it.
-function State.withoutCategory()
-    local parameter = haylen.platform == 'ios' and 'carPlayEntitlement' or 'androidCategory'
-    local message = string.format('The app shows nothing in the car, since the parameter "%s" of the plugin "car-display" names no category.', parameter)
+-- A promise that rejects at once with the code `unsupported`, which reaches the error screen only when the app does not await it.
+function State.unsupported(message)
     return async.promise(function()
         error({code = 'unsupported', message = message}, 0)
     end)
 end
 
 function State.call(method, payload, options)
-    if carDisplay.available and carDisplay.category == nil then
-        return State.withoutCategory()
+    if not carDisplay.available then
+        return State.unsupported('This platform has no car display, so the plugin "car-display" shows nothing here.')
+    end
+    if carDisplay.category == nil then
+        local parameter = haylen.platform == 'ios' and 'carPlayEntitlement' or 'androidCategory'
+        return State.unsupported(string.format('The app shows nothing in the car, since the parameter "%s" of the plugin "car-display" names no category.', parameter))
     end
     return handle:callAsync(method, payload, {owner = options.owner, cancel = options.cancel})
 end
@@ -129,7 +131,7 @@ function carDisplay.drivingState()
     return State.drivingState
 end
 
--- What the car limits now: `listItems` and `gridItems`, the items that a list and a grid show at most, `depth`, the templates that the car shows at once, and on CarPlay `keyboard` and `lists`, which are true while the car limits the keyboard and the length of the lists, as it does while it drives.
+-- What the car limits now: `listItems` and `gridItems`, the items that a list and a grid show at most, which Android tells once a car connected, `depth`, the templates that the car shows at once, and on CarPlay `scale`, the scale of its images, with `keyboard` and `lists`, which are true while the car limits the keyboard and the length of the lists, as it does while it drives.
 function carDisplay.limits()
     local copy = {}
     for key, value in pairs(State.limits) do
@@ -224,9 +226,7 @@ function carDisplay.setDashboardAsync(dashboard, options)
     State.checkDashboard(dashboard)
     options = State.options(options)
     if haylen.platform ~= 'ios' then
-        return async.promise(function()
-            error({code = 'unsupported', message = 'Only CarPlay has a Dashboard, whose shortcuts and texts this call sets.'}, 0)
-        end)
+        return State.unsupported('Only CarPlay has a Dashboard, whose shortcuts and texts this call sets.')
     end
     return State.call('setDashboard', State.payload({buttons = dashboard.buttons or {}, clusterText = dashboard.clusterText or {}}), options)
 end

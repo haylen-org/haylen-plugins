@@ -77,6 +77,33 @@ class CarPlayTests: HaylenUiTestCase {
         }
     }
 
+    // A pick in the grid goes back to the list, and the action of a place goes back to the first template.
+    func testTheAppGoesBackByItself() throws {
+        let carPlay = try attachedCarPlay()
+        let category = try category()
+        openApp(in: carPlay)
+        let car = XCUIApplication(bundleIdentifier: Self.templates)
+        if category == "navigation" {
+            tapInCar("Templates", car)
+        }
+
+        tapInCar("Grid", car)
+        tapInCar("Lighthouse", car)
+        waitUntil("The app must go back from the grid to the list of the templates.") {
+            isShowing(labeled("Tabs", in: car), timeout: 1)
+        }
+
+        // The apps that play sound have no information template.
+        if category != "audio" {
+            tapInCar("Information", car)
+            tapInCar("Go", car)
+            let start = labeled(category == "navigation" ? "Places" : "Tabs", in: car)
+            waitUntil("The app must go back from the place to its first template.") {
+                isShowing(start, timeout: 1)
+            }
+        }
+    }
+
     // CarPlay keeps showing the last app it opened, so each test leaves it on its home screen of apps.
     override func tearDownApp() throws {
         let carPlay = XCUIApplication(bundleIdentifier: Self.carPlay)

@@ -6,7 +6,7 @@ The Car Display plugin for [Haylen](https://github.com/haylen-org/haylen) apps s
 | --- | --- | --- |
 | iOS and iPadOS | `apple/` | CarPlay, through the templates of the CarPlay framework, with the map, the Dashboard and the instrument cluster of a navigation app as displays of the engine. |
 | Android | The library module in `android/` | Android Auto on the phone and Android Automotive OS in the car, through the Car App Library of AndroidX, with the surfaces of the map templates and of the instrument cluster as displays of the engine. |
-| Mac Catalyst, tvOS, visionOS, macOS, Web, Windows, Linux | None | None. The module loads, `carDisplay.available` is `false`, the connection stays `none` and the calls answer at once, so one app runs everywhere. |
+| Mac Catalyst, tvOS, visionOS, macOS, Web, Windows, Linux | None | None. The module loads, `carDisplay.available` is `false`, the connection stays `none` and the calls that change the car fail at once with the code `unsupported`, so one app runs everywhere. |
 
 ## Installation
 
@@ -183,7 +183,7 @@ scene.push(Parking)
 | `carDisplay.displays` | Table | The ids of the displays of the map, `carplay`, `dashboard`, `cluster` and `android`. |
 | `carDisplay.connection()` | Text | `none`, `projection` while a phone shows the app on the car display, or `native` while the car runs it, as Android Automotive OS does. |
 | `carDisplay.drivingState()` | Text | `parked`, `moving`, or `unknown` where the system does not tell, which is CarPlay, Android Auto and every place without a car. |
-| `carDisplay.limits()` | Table | `listItems` and `gridItems`, the items that a list and a grid show at most, `depth`, the templates that show at once, on CarPlay `keyboard` and `lists`, true while the car limits the keyboard and the length of lists, and `scale`, the scale of its images. |
+| `carDisplay.limits()` | Table | `listItems` and `gridItems`, the items that a list and a grid show at most, which Android tells once a car connected, `depth`, the templates that show at once, and on CarPlay `scale`, the scale of its images, with `keyboard` and `lists`, true while a connected car limits the keyboard and the length of lists. |
 | `carDisplay.setRootAsync(template, {owner, cancel})` | Promise of `{connection}` | Replaces every template with `template`, which shows at once and every time a car connects again. |
 | `carDisplay.pushAsync(template, {owner, cancel})` | Promise of `{connection}` | Shows `template` over the others, within the depth of the category. Tabs show with `setRootAsync` alone. |
 | `carDisplay.updateAsync(template, {owner, cancel})` | Promise of `{connection}` | Changes the template of the same id wherever it shows, a tab or the results of a search included. |
@@ -226,7 +226,7 @@ A wrong template raises a sentence at the call, such as `The field "text" of the
 
 ## Sample
 
-The app in `sample/` references the plugin with `"path": ".."`. It draws its map on every car display it gets, shows a list that opens an example of every template that its category allows and an alert, and logs every event. Its phone screen has buttons that try a wrong template and one that the category forbids, whose sentences the log shows. The app is a navigation app, and its build profiles give it the other categories:
+The app in `sample/` references the plugin with `"path": ".."`. It draws its map on every car display it gets, shows a list that opens an example of every template that its category allows and an alert, and logs every event. A pick in the grid goes back to the list with `popAsync`, and the action of a place goes back to the first template with `popToRootAsync`. Its phone screen has buttons that make both calls, read the driving state and the limits of the car, and try a wrong template and one that the category forbids, whose sentences the log shows. The app is a navigation app, and its build profiles give it the other categories:
 
 | Profile | CarPlay | Android |
 | --- | --- | --- |

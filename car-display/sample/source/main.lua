@@ -1,4 +1,4 @@
--- The sample of the Car Display plugin, whose build profiles give it each category of car apps: the car display shows a map with the places of the sample where the category has one, a list that opens an example of every template that the category allows and an alert, the app draws its map on every car display it gets, the Dashboard offers the places as shortcuts, and every event of the car shows in the log of the phone. The buttons of the phone try a wrong template and one that the category forbids. Mouse, touch, keyboard, gamepads and TV remotes drive the buttons of the phone through the focus of the UI.
+-- The sample of the Car Display plugin, whose build profiles give it each category of car apps: the car display shows a map with the places of the sample where the category has one, a list that opens an example of every template that the category allows and an alert, the app draws its map on every car display it gets, the Dashboard offers the places as shortcuts, and every event of the car shows in the log of the phone. A pick in the grid goes back to the list and the action of a place goes back to the start. The buttons of the phone go back in the car, read whether it drives and what it limits, and try a wrong template and one that the category forbids. Mouse, touch, keyboard, gamepads and TV remotes drive the buttons of the phone through the focus of the UI.
 local assets = require('haylen.assets')
 local carDisplay = require('car-display')
 local display = require('haylen.display')
@@ -62,14 +62,28 @@ function Sample:log(text)
     self.gui:command('log', 'scrollTo', {offset = 1e9, animated = false})
 end
 
--- Runs a call of the plugin and logs its failure, which the UI tests read.
-function Sample:run(name, call)
+-- Runs a call of the plugin and logs its failure, or the sentence of its success where it has one, which the UI tests read.
+function Sample:run(name, call, sentence)
     haylen.spawn(function()
         local done, message, failure = call():await()
         if not done then
             self:log(string.format('The call "%s" failed with the code "%s": %s', name, tostring(failure and failure.code), message))
+        elseif sentence then
+            self:log(sentence)
         end
     end, {owner = self})
+end
+
+-- The values of a table that are no tables, in the order of their keys, such as `gridItems=8, listItems=12`.
+function Sample.describe(values)
+    local fields = {}
+    for key, value in pairs(values) do
+        if type(value) ~= 'table' then
+            table.insert(fields, string.format('%s=%s', key, tostring(value)))
+        end
+    end
+    table.sort(fields)
+    return table.concat(fields, ', ')
 end
 
 -- What the car shows first: the map of the app where the category has one, alone for navigation and beside the list of the templates on Android for the others, or that list.
@@ -193,14 +207,7 @@ end
 
 -- Answers each event of the car that moves through the templates, and logs every event as one line, which the UI tests read.
 function Sample:handle(event, payload)
-    local fields = {}
-    for key, value in pairs(payload) do
-        if type(value) ~= 'table' then
-            table.insert(fields, string.format('%s=%s', key, tostring(value)))
-        end
-    end
-    table.sort(fields)
-    self:log(string.format('Event %s: %s.', event, table.concat(fields, ', ')))
+    self:log(string.format('Event %s: %s.', event, Sample.describe(payload.limits or payload)))
     if event == 'action' then
         self:act(payload.action)
     elseif event == 'selected' then
@@ -217,6 +224,8 @@ function Sample:act(action)
         self:run('push', function() return carDisplay.pushAsync(self:templates(), {owner = self}) end)
     elseif action == 'alert' then
         self:run('present', function() return carDisplay.presentAsync(self:alert(), {owner = self}) end)
+    elseif action == 'go' then
+        self:goToStart()
     end
 end
 
@@ -227,7 +236,22 @@ function Sample:pick(template, item)
         self:showRoot()
     elseif template == 'places' then
         self:run('push', function() return carDisplay.pushAsync(self:place(item), {owner = self}) end)
+    elseif template == 'grid' then
+        self:goBack()
     end
+end
+
+function Sample:goBack()
+    self:run('pop', function() return carDisplay.popAsync({owner = self}) end, 'The car went back by one template.')
+end
+
+function Sample:goToStart()
+    self:run('popToRoot', function() return carDisplay.popToRootAsync({owner = self}) end, 'The car went back to its first template.')
+end
+
+function Sample:readCar()
+    self:log(string.format('The driving state is "%s".', carDisplay.drivingState()))
+    self:log(string.format('The limits are %s.', Sample.describe(carDisplay.limits())))
 end
 
 function Sample:showRoot()
@@ -301,12 +325,18 @@ function Sample:enter()
         ui.label{text = 'Car Display on "' .. haylen.platform .. '"', font = 'title'},
         ui.label{id = 'connection', text = 'Connection: ' .. carDisplay.connection() .. '.'},
         ui.label{text = 'Connect a car display, open the app there and use its templates and its alert. Each event shows here.', color = 'textMuted', wrap = true},
-        ui.row{gap = 16, wrap = true, ui.button{id = 'check', text = 'Check a wrong template', onClick = function() self:checkWrongTemplate() end}, ui.button{text = 'Try a forbidden template', onClick = function() self:tryForbiddenTemplate() end}},
+        ui.row{gap = 16, wrap = true,
+            ui.button{id = 'back', text = 'Go back in the car', onClick = function() self:goBack() end},
+            ui.button{id = 'start', text = 'Go to the start in the car', onClick = function() self:goToStart() end},
+            ui.button{id = 'read', text = 'Read the car', onClick = function() self:readCar() end},
+            ui.button{id = 'check', text = 'Check a wrong template', onClick = function() self:checkWrongTemplate() end},
+            ui.button{id = 'forbidden', text = 'Try a forbidden template', onClick = function() self:tryForbiddenTemplate() end},
+        },
         ui.card{grow = 1, ui.scroll{id = 'log', grow = 1, ui.column{id = 'lines'}}},
     }}, {owner = self})
 
     -- Gamepads and TV remotes move the focus, so the first button starts with it.
-    self.gui:command('check', 'focus')
+    self.gui:command('back', 'focus')
 
     for _, event in ipairs(Sample.kEvents) do
         carDisplay.on(event, function(payload)

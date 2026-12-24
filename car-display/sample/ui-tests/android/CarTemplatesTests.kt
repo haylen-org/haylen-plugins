@@ -91,6 +91,19 @@ class CarTemplatesTests : HaylenUiTestCase() {
         waitFor("Alert")
     }
 
+    // A pick in the grid goes back to the list, and the action of a place goes back to the first template.
+    @Test
+    fun theAppGoesBackByItself() {
+        openTemplates()
+        find("Grid").click()
+        waitFor("Lighthouse").click()
+        waitFor("Templates")
+        find("Information").click()
+        waitFor("Go").click()
+        waitFor(if (has("NAVIGATION")) "Places" else "Templates")
+        waitUntil("The place still shows after its action.") { element("Open all day") == null }
+    }
+
     // A navigation app opens the list of the templates from its map, and the other categories start with it.
     private fun openTemplates() {
         if (has("NAVIGATION")) {
