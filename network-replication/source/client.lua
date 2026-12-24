@@ -390,6 +390,7 @@ function Client:readWelcome(reader)
         return true
     end
 
+    session:fitPackets()
     local options = {localPlayer = session.peer.localPlayer}
     for key, value in pairs(session.stateOptions) do
         options[key] = value

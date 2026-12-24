@@ -13,6 +13,7 @@ Session.kEvents = {'started', 'joined', 'left', 'refused', 'created', 'removed',
 Session.kListenOptions = {owner = true}
 Session.kCallOptions = {object = true, arguments = true, player = true}
 Session.kMaxPacket = 1100
+Session.kLargestPacket = 65535
 
 -- Makes a session for the peer of the match, as `networkReplication.newSession` describes.
 function Session.new(options)
@@ -43,14 +44,15 @@ function Session.new(options)
     if self.maxViewDelay >= history then
         error(string.format('The players show the state up to %g steps late, and the session keeps %d steps of it. Raise the option "history" or lower "maxViewDelay".', self.maxViewDelay, history), 2)
     end
-    local room = peer:maxMessageSize('unreliable') - Packet.kHeaderSize
+    self.packetSize = Options.integer(options, 'packetSize', nil, 1, Session.kLargestPacket)
     self.stateOptions = {
         types = options.types,
-        packetSize = Options.integer(options, 'packetSize', math.min(Session.kMaxPacket, room), 1, room),
+        packetSize = self.packetSize or Session.kMaxPacket,
         history = history,
         extrapolation = Options.number(options, 'extrapolation', math.max(6, 3 * self.sendInterval), 0, 1000),
         maxObjects = Options.integer(options, 'maxObjects', 16384, 1, 65536),
     }
+    self:fitPackets()
     self.clock = net.newMatchClock({stepRate = Options.positive(options, 'stepRate', 60, 1000)})
 
     self.reached = {}
@@ -77,6 +79,20 @@ function Session.new(options)
     self.roundTrip = 0
     self.side = self.isAuthority and Authority.new(self) or Client.new(self)
     return self
+end
+
+-- Fits the packets of the state into one message of the peer. A client over a WebSocket or WebTransport learns the size of a message as it connects, and its peer answers `0` before, so the client fits them again as it joins the match.
+function Session:fitPackets()
+    local carried = self.peer:maxMessageSize('unreliable')
+    if carried == 0 then
+        return
+    end
+
+    local room = carried - Packet.kHeaderSize
+    if self.packetSize and self.packetSize > room then
+        error(string.format('The option "packetSize" of "networkReplication.newSession" is an integer from 1 to %d, what the peer carries.', room), 3)
+    end
+    self.stateOptions.packetSize = self.packetSize or math.min(Session.kMaxPacket, room)
 end
 
 -- What two players must agree on before one takes the other into the match, with the way in which the match finds its next authority: none, the order of the players or the function of the app.

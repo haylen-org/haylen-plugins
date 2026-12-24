@@ -46,12 +46,16 @@ function Session.new(options)
     self.stalled = false
     self.alpha = 0
     self.side = self.isAuthority and Authority.new(self) or Client.new(self)
-
-    local largest = self.match.peer:maxMessageSize('unreliable')
-    if Packet.kLeadSize + Packet.kItemSize + self.commandSize > largest then
-        error(string.format('A command of the session takes up to %d bytes, which with its packet is more than the %d bytes that the peer carries in one unreliable message. Lower the option "commandSize".', self.commandSize, largest), 2)
-    end
+    self:checkCommand()
     return self
+end
+
+-- Checks that a command fits one message of the peer. A client over a WebSocket or WebTransport learns the size of a message as it connects, and its peer answers `0` before, so the client checks it as the match starts.
+function Session:checkCommand()
+    local largest = self.match.peer:maxMessageSize('unreliable')
+    if largest > 0 and Packet.kLeadSize + Packet.kItemSize + self.commandSize > largest then
+        error(string.format('A command of the session takes up to %d bytes, which with its packet is more than the %d bytes that the peer carries in one unreliable message. Lower the option "commandSize".', self.commandSize, largest), 3)
+    end
 end
 
 -- Opens the session of the match, whose hello carries what both sides of the prediction must agree on beside the data of the app.
@@ -71,7 +75,10 @@ function Session:openMatch(options)
     self.match:on('message', function(event) self:readMessage(event) end)
     self.match:on('joined', function(event) self.signals.joined:emit({player = event.player, data = event.data.data}) end)
     self.match:on('left', function(event) self.side:left(event.player) end)
-    self.match:on('started', function(event) self.side:started(event) end)
+    self.match:on('started', function(event)
+        self:checkCommand()
+        self.side:started(event)
+    end)
     self.match:on('removed', function(event) self:unbind(event.object) end)
     self.match:on('ownerChanged', function(event)
         local entry = self.entries[event.object]
