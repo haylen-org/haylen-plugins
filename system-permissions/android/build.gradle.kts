@@ -1,4 +1,4 @@
-// Android library module of the System Permissions plugin. The tooling copies it into `plugins/system-permissions/` of the Android project that it generates for an app, and every module of a plugin that lists `system-permissions` in its `dependencies` reaches its classes through `api(project(":system-permissions"))`, which the tooling writes. The `haylen-plugin-api` library brings the faces that the plugin speaks.
+// Android library module of the System Permissions plugin. The tooling copies it into `plugins/system-permissions/` of the Android project that it generates for an app, and every module of a plugin that lists `system-permissions` in its `dependencies` reaches its classes through `api(project(":plugins:system-permissions"))`, which the tooling writes. The `haylen-plugin-api` library brings the faces that the plugin speaks.
 plugins {
     id("com.android.library")
 }

@@ -1,4 +1,4 @@
-// Android library module of the local plugin of the sample. The tooling copies it into `plugins/permission-states/` of the Android project that it generates for the sample, and adds `api(project(":system-permissions"))` to it, since the plugin lists `system-permissions` in its `dependencies`.
+// Android library module of the local plugin of the sample. The tooling copies it into `plugins/permission-states/` of the Android project that it generates for the sample, and adds `api(project(":plugins:system-permissions"))` to it, since the plugin lists `system-permissions` in its `dependencies`.
 plugins {
     id("com.android.library")
 }

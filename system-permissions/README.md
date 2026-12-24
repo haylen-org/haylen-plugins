@@ -170,7 +170,7 @@ final class ScannerPlugin: NSObject, HaylenPlugin {
 
 ### Android
 
-The module of a plugin that lists `system-permissions` in its `dependencies` reaches the classes of `com.haylen.plugins.systempermissions`, since the Android backend of Haylen adds `api(project(":system-permissions"))` to it. A `Permission` takes its name, the capability in words and the permissions of the manifest that it needs, and a plugin overrides what differs: `unsupportedReason`, the sentence of a device without the capability, `required`, the permissions of the manifest on the Android that runs, `requested`, what the prompt asks for, `isGranted`, `stateWithoutPrompt`, the state where Android asks for nothing, and `prerequisite`, a permission that the person grants first in a prompt of its own, such as the location before the location in the background.
+The module of a plugin that lists `system-permissions` in its `dependencies` reaches the classes of `com.haylen.plugins.systempermissions`, since the Android backend of Haylen adds `api(project(":plugins:system-permissions"))` to it. A `Permission` takes its name, the capability in words and the permissions of the manifest that it needs, and a plugin overrides what differs: `unsupportedReason`, the sentence of a device without the capability, `required`, the permissions of the manifest on the Android that runs, `requested`, what the prompt asks for, `isGranted`, `stateWithoutPrompt`, the state where Android asks for nothing, and `prerequisite`, a permission that the person grants first in a prompt of its own, such as the location before the location in the background.
 
 ```kotlin
 import android.Manifest
