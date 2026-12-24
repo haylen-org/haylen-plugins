@@ -1,8 +1,8 @@
--- A match of the tests: every player of a local network of the engine with its own game, store and session, played frame by frame at a fixed rate with commands that each player changes every few frames, so the predictions of the others miss and the sessions roll back.
+-- A match of the tests: every player of a local network of the engine with a game, snapshots and a session of its own, played frame by frame at a fixed rate with commands that each player changes every few frames, so the predictions of the others miss and the sessions roll back.
 local net = require('haylen.net')
+local snapshots = require('haylen.snapshots')
 local networkRollback = require('network-rollback')
 local Game = require('game')
-local Store = require('store')
 
 local Match = {}
 Match.__index = Match
@@ -42,14 +42,15 @@ end
 
 function Match:addPlayer(slot, peer, ids, sessionOptions)
     local game = Game.new(#ids)
-    local store = Store.new('game', game.state)
-    local player = {slot = slot, peer = peer, game = game, store = store, desyncs = {}, stalls = 0, resumes = 0}
+    local states = snapshots.newSnapshots()
+    game:join(states)
+    local player = {slot = slot, peer = peer, game = game, desyncs = {}, stalls = 0, resumes = 0}
 
-    local options = {peer = peer, players = ids, snapshots = store.functions}
+    local options = {peer = peer, players = ids, snapshots = states}
     for key, value in pairs(sessionOptions) do
         options[key] = value
     end
-    options.step = function(step, commands) game:step(step, commands, store) end
+    options.step = function(step, commands) game:step(step, commands) end
 
     player.session = networkRollback.newSession(options)
     player.session:on('desync', function(report) player.desyncs[#player.desyncs + 1] = report end)
@@ -106,7 +107,7 @@ function Match:checkAgreement()
     for _, player in ipairs(self.players) do
         assert(#player.desyncs == 0, 'The player ' .. player.slot .. ' reported a desync.')
         assert(player.game.unmarked == 0, 'The session ran a step of the player ' .. player.slot .. ' without marking it as a step of the simulation.')
-        assert(player.store.log[final] == first.store.log[final], 'The players 1 and ' .. player.slot .. ' reached different states at the step ' .. final .. '.')
+        assert(player.game.log[final] == first.game.log[final], 'The players 1 and ' .. player.slot .. ' reached different states at the step ' .. final .. '.')
         for step = 0, final - 1 do
             for slot = 1, #self.players do
                 assert(player.game.commandsByStep[step][slot] == first.game.commandsByStep[step][slot], 'The players 1 and ' .. player.slot .. ' played different commands at the step ' .. step .. '.')
@@ -118,7 +119,7 @@ function Match:checkAgreement()
     for step = 0, final - 1 do
         reference:advance(first.game.commandsByStep[step])
     end
-    assert(Store.hashOf(reference.state) == first.store.log[final], 'The players reached another state than a simulation that knew every command.')
+    assert(reference:describe() == first.game.log[final], 'The players reached another state than a simulation that knew every command.')
     return final
 end
 

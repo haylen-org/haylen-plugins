@@ -1,6 +1,7 @@
 -- A rollback session runs one simulation on every player of a match. Each player runs the steps at once with the commands it has, predicts the commands of the others that have not arrived, and when a late command differs from its prediction it takes back the snapshot of that step and plays the steps from there again. The players send each other their commands with every update over the unreliable channel, each packet repeating the commands that the other player has not acknowledged, so a lost packet costs no round trip. The first player keeps the time of the match, and the others follow its clock through pings. The players compare the hash of the state of a confirmed step from time to time, so a desync names the parts that differ.
 local net = require('haylen.net')
 local signal = require('haylen.signal')
+local snapshots = require('haylen.snapshots')
 local Packet = require('network-rollback.packet')
 
 local Session = {}
@@ -10,7 +11,7 @@ Session.kOptions = {peer = true, players = true, step = true, stepRate = true, m
 Session.kEvents = {started = true, stalled = true, resumed = true, desync = true, ended = true, message = true, joined = true, left = true}
 Session.kListenOptions = {owner = true}
 Session.kDesync = {report = true, ['end'] = true}
-Session.kSnapshotFunctions = {'save', 'restore', 'discard', 'hashes', 'setSimulating', 'setResimulating'}
+Session.kAppStates = {}
 Session.kMaxPlayers = 64
 Session.kMaxInputDelay = 30
 Session.kMaxPrediction = 60
@@ -76,20 +77,20 @@ function Session.readPlayers(players)
     return ids, slots
 end
 
--- Reads the snapshots of the simulation, which are those of the engine unless the options give an object with the same functions.
-function Session.readSnapshots(snapshots)
-    if snapshots == nil then
-        return require('haylen.snapshots')
+-- The snapshots of the app are functions of the module, which these methods call as those of a `Snapshots` object.
+for _, name in ipairs({'save', 'restore', 'discard', 'hashes'}) do
+    Session.kAppStates[name] = function(_, step) return snapshots[name](step) end
+end
+
+-- Reads the snapshots of the simulation, which are those of the app unless the options give an object of `snapshots.newSnapshots`.
+function Session.readSnapshots(states)
+    if states == nil then
+        return Session.kAppStates
     end
-    if type(snapshots) ~= 'table' then
-        error('The option "snapshots" of "networkRollback.newSession" is a table with the functions of "haylen.snapshots", not a ' .. type(snapshots) .. '.', 3)
+    if type(states) ~= 'userdata' then
+        error('The option "snapshots" of "networkRollback.newSession" is an object of "snapshots.newSnapshots", not a ' .. type(states) .. '.', 3)
     end
-    for _, name in ipairs(Session.kSnapshotFunctions) do
-        if type(snapshots[name]) ~= 'function' then
-            error('The option "snapshots" of "networkRollback.newSession" lacks the function "' .. name .. '" of "haylen.snapshots".', 3)
-        end
-    end
-    return snapshots
+    return states
 end
 
 -- Makes a session for the peer of the match, as `networkRollback.newSession` describes.
@@ -133,7 +134,7 @@ function Session.new(options)
     self.hashInterval = Session.integer(options, 'hashInterval', 30, 1, 3600)
     self.timeout = Session.number(options, 'timeout', 5, 0, 3600)
     self.desyncPolicy = options.desync or 'report'
-    self.snapshots = Session.readSnapshots(options.snapshots)
+    self.states = Session.readSnapshots(options.snapshots)
     self.window = math.min(Session.kMaxSteps, 2 * (self.maxPrediction + self.maxInputDelay) + 16)
     self.maxPacket = peer:maxMessageSize('unreliable')
     if Packet.commandsSize(self.commandSize, 1) > self.maxPacket then
@@ -173,7 +174,6 @@ function Session.new(options)
         self.signals[name] = signal.newSignal('network-rollback.' .. name)
     end
 
-    local snapshots = self.snapshots
     self.simulatingGuard = setmetatable({}, {__close = function() snapshots.setSimulating(false) end})
     self.resimulatingGuard = setmetatable({}, {__close = function() snapshots.setResimulating(false) end})
 
@@ -185,7 +185,7 @@ function Session.new(options)
     self.rollbacks = 0
     self.lastRollback = 0
 
-    snapshots.save(0)
+    self.states:save(0)
     self:addLocal(self.minInputDelay - 1, '')
     self:publish()
     return self
@@ -248,7 +248,7 @@ end
 function Session:close()
     if self.state ~= 'ended' then
         self.state = 'ended'
-        self.snapshots.discard(self.step + 1)
+        self.states:discard(self.step + 1)
     end
     for _, listeners in pairs(self.signals) do
         listeners:clear()
@@ -540,11 +540,11 @@ function Session:run(step)
     end
 
     do
-        self.snapshots.setSimulating(true)
+        snapshots.setSimulating(true)
         local guard <close> = self.simulatingGuard
         self.stepFunction(step, inputs)
     end
-    self.snapshots.save(step + 1)
+    self.states:save(step + 1)
 end
 
 -- Takes back the snapshot of the earliest step whose prediction a late command contradicted, and plays the steps from there again without the effects that played the first time.
@@ -554,9 +554,9 @@ function Session:rollBack()
         return
     end
 
-    self.snapshots.restore(mismatch)
+    self.states:restore(mismatch)
     do
-        self.snapshots.setResimulating(true)
+        snapshots.setResimulating(true)
         local guard <close> = self.resimulatingGuard
         for again = mismatch, self.step - 1 do
             self:run(again)
@@ -631,11 +631,11 @@ function Session:confirm()
         end
     end
     self.hashedStep = final
-    self.snapshots.discard(final)
+    self.states:discard(final)
 end
 
 function Session:shareHashes(step)
-    local parts = self.snapshots.hashes(step)
+    local parts = self.states:hashes(step)
     self.localHashes[step] = parts
     self.localHashes[step - Session.kHashesKept * self.hashInterval] = nil
 
@@ -722,7 +722,7 @@ end
 
 function Session:finish(reason, message, player)
     self.state = 'ended'
-    self.snapshots.discard(self.step + 1)
+    self.states:discard(self.step + 1)
     self.signals.ended:emit({reason = reason, message = message, player = player})
 end
 

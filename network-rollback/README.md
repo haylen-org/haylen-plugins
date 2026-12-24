@@ -105,7 +105,7 @@ local networkRollback = require('network-rollback')
 
 ### networkRollback.newSession(options)
 
-Makes a [`Session`](#session) for the peer of a match and returns it. It saves the snapshot of the step `0` right away, so the game adds every part of its state to `haylen.snapshots` before. The session starts once the first player heard every other player and the clock of every other player follows it. The table `options` takes these keys.
+Makes a [`Session`](#session) for the peer of a match and returns it. It saves the snapshot of the step `0` right away, so the game adds every part of its state to `haylen.snapshots`, or to the option `snapshots`, before. The session starts once the first player heard every other player and the clock of every other player follows it. The table `options` takes these keys.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -120,7 +120,7 @@ Makes a [`Session`](#session) for the peer of a match and returns it. It saves t
 | `hashInterval` | integer | `30` | The players compare the state of every step that is a multiple of this count, from `1` to `3600`. |
 | `desync` | string | `'report'` | What a desync does: `'report'` reports it, and `'end'` also ends the match. |
 | `timeout` | number | `5` | The seconds without a packet of a player after which the match ends, above `0` and at most `3600`. A player that has not been heard yet counts from the moment the session was made. |
-| `snapshots` | table | `haylen.snapshots` | The snapshots of the simulation. The tests of the plugin give each of the players that they play in one app an object with the functions `save`, `restore`, `discard`, `hashes`, `setSimulating` and `setResimulating` of `haylen.snapshots`, since the snapshots of the engine belong to the one simulation of an app. |
+| `snapshots` | [`Snapshots`](https://github.com/haylen-org/haylen/blob/main/docs/lua-api/snapshots.md#snapshots) | The snapshots of the app | The snapshots of the simulation, an object of `snapshots.newSnapshots` that holds the parts of this match alone. An app that runs several sessions at once, such as a test that plays every player, gives each session an object of its own. |
 
 ```lua
 local session = networkRollback.newSession({peer = peer, players = {1, 2}, step = function(step, commands) game:step(commands) end, minInputDelay = 2, maxInputDelay = 2, desync = 'end'})
@@ -128,7 +128,15 @@ local session = networkRollback.newSession({peer = peer, players = {1, 2}, step 
 
 ### Session
 
-A `Session` runs the rollback of one match. One session runs at a time in an app, since the snapshots of the engine hold the state of one simulation.
+A `Session` runs the rollback of one match. An app that runs several at once, such as a test that plays both players of a match, gives each one [snapshots](https://github.com/haylen-org/haylen/blob/main/docs/lua-api/snapshots.md#snapshotsnewsnapshotsoptions) of its own:
+
+```lua
+local snapshots = require('haylen.snapshots')
+
+local states = snapshots.newSnapshots({owner = self})
+states:addTable('game', self.state)
+local session = networkRollback.newSession({peer = peer, players = {1, 2}, step = step, snapshots = states})
+```
 
 #### session:update(dt, command)
 
@@ -216,7 +224,7 @@ print(string.format('Delay %d, %d rollbacks.', session.inputDelay, session.rollb
 | `The option "<option>" of "networkRollback.newSession" is an integer from <low> to <high>.` | An integer option is out of its range. |
 | `The option "<option>" of "networkRollback.newSession" is a number above <low> and at most <high>.` | The option `stepRate` or `timeout` is out of its range. |
 | `The option "desync" of "networkRollback.newSession" is "report" or "end", not "<value>".` | The option `desync` has another value. |
-| `The option "snapshots" of "networkRollback.newSession" lacks the function "<name>" of "haylen.snapshots".` | The snapshots that the options give lack a function. |
+| `The option "snapshots" of "networkRollback.newSession" is an object of "snapshots.newSnapshots", not a <type>.` | The option holds something else, such as the module `haylen.snapshots`, whose snapshots a session without the option takes. |
 | `A command of the session takes up to <size> bytes, which with its packet is more than the <size> bytes that the peer carries in one unreliable message. Lower the option "commandSize".` | The option `commandSize` is too large for the peer. |
 | `The seconds of "session:update" are a number of 0 or more.` | The seconds of a frame are negative or not a number. |
 | `The command of "session:update" is a string of at most <size> bytes, the option "commandSize" of the session.` | The command is not a string or is too long. |
@@ -244,7 +252,7 @@ haylen app run sample
 
 ## Limits
 
-- One session runs at a time in an app, since the snapshots of the engine hold the state of one simulation.
+- Two sessions at once need snapshots of their own each, since two that share the snapshots of the app would take back each other's steps.
 - A player that leaves ends the match of every player, since the other players cannot run its steps without its commands. A game that goes on without the player makes a new session with the players that stay, from a state that every player agrees on.
 - The match has no spectators. Every player of the session gives commands.
 - The page of a browser hosts no match of the sample, since it accepts no connections, and it joins one that an app on another platform hosts.
