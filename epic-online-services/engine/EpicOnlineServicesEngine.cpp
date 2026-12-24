@@ -13,14 +13,13 @@ extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_epic_online_services_
 
 namespace epic_online_services {
 
-EpicOnlineServicesEngine EpicOnlineServicesEngine::instance;
-
 HaylenResult EpicOnlineServicesEngine::define(HaylenPluginDefinition* definition) {
-    instance.requirements = {{
-        {.service = Contract::text(HAYLEN_CORE_LIFETIMES_SERVICE), .flags = 0, .resolved = &instance.lifetimes},
-        {.service = Contract::text(HAYLEN_CORE_LOG_SERVICE), .flags = 0, .resolved = &instance.logs},
-        {.service = Contract::text(HAYLEN_CORE_PLUGIN_PARAMETERS_SERVICE), .flags = 0, .resolved = &instance.parameters},
-        {.service = Contract::text(HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE), .flags = 0, .resolved = &instance.services.replies},
+    auto part = std::make_unique<EpicOnlineServicesEngine>();
+    part->requirements = {{
+        {.service = Contract::text(HAYLEN_CORE_LIFETIMES_SERVICE), .flags = 0, .resolved = &part->lifetimes},
+        {.service = Contract::text(HAYLEN_CORE_LOG_SERVICE), .flags = 0, .resolved = &part->logs},
+        {.service = Contract::text(HAYLEN_CORE_PLUGIN_PARAMETERS_SERVICE), .flags = 0, .resolved = &part->parameters},
+        {.service = Contract::text(HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE), .flags = 0, .resolved = &part->services.replies},
     }};
 
     *definition = {};
@@ -29,13 +28,14 @@ HaylenResult EpicOnlineServicesEngine::define(HaylenPluginDefinition* definition
     definition->id = Contract::text(kId);
     definition->name = Contract::text("Epic Online Services");
     definition->version = Contract::text("1.0.0");
-    definition->requirements = instance.requirements.data();
-    definition->requirementCount = instance.requirements.size();
-    definition->self = &instance;
+    definition->requirements = part->requirements.data();
+    definition->requirementCount = part->requirements.size();
     definition->startProcess = &EpicOnlineServicesEngine::startProcess;
     definition->stopProcess = &EpicOnlineServicesEngine::stopProcess;
     definition->start = &EpicOnlineServicesEngine::start;
     definition->stop = &EpicOnlineServicesEngine::stop;
+    definition->release = &EpicOnlineServicesEngine::release;
+    definition->self = part.release();
     return HAYLEN_RESULT_OK;
 }
 
@@ -64,6 +64,7 @@ HaylenResult EpicOnlineServicesEngine::startProcess(void* self, const HaylenKern
 
 void EpicOnlineServicesEngine::stopProcess(void* self) {
     static_cast<EpicOnlineServicesEngine*>(self)->client.shutdown();
+    logging = nullptr;
 }
 
 HaylenResult EpicOnlineServicesEngine::start(void* self, const HaylenKernel* kernel, HaylenError* error) {
@@ -81,8 +82,13 @@ void EpicOnlineServicesEngine::stop(void* self) {
     static_cast<EpicOnlineServicesEngine*>(self)->session.reset();
 }
 
+void EpicOnlineServicesEngine::release(void* self) {
+    const std::unique_ptr<EpicOnlineServicesEngine> part(static_cast<EpicOnlineServicesEngine*>(self));
+}
+
 // An app that runs without the SDK, such as a build for a store that needs none of it, keeps running, and the Lua API answers why the service is not there. A start that found the platform not ready, such as one on Android before an activity of the app was created, logs nothing and runs again with the next engine.
 void EpicOnlineServicesEngine::startClient() {
+    logging = this;
     std::string reason;
     const auto warn = [this](std::string_view message) { log(HAYLEN_CORE_LOG_LEVEL_WARNING, message); };
     if (!client.start(*settings, reason, &EpicOnlineServicesEngine::writeLog, warn) && client.hasStarted()) {
@@ -92,12 +98,13 @@ void EpicOnlineServicesEngine::startClient() {
 
 // The SDK writes its warnings and errors from its own threads too, and the log of the engine takes records from any thread.
 void EOS_CALL EpicOnlineServicesEngine::writeLog(const EOS_LogMessage* message) {
-    if (message == nullptr || message->Message == nullptr) {
+    EpicOnlineServicesEngine* part = logging;
+    if (part == nullptr || message == nullptr || message->Message == nullptr) {
         return;
     }
 
     const std::uint32_t level = message->Level <= EOS_ELogLevel::EOS_LOG_Error ? HAYLEN_CORE_LOG_LEVEL_ERROR : HAYLEN_CORE_LOG_LEVEL_WARNING;
-    instance.client.protect("The log of Epic Online Services", [&]() { instance.log(level, "Epic Online Services: " + std::string(message->Message)); });
+    part->client.protect("The log of Epic Online Services", [&]() { part->log(level, "Epic Online Services: " + std::string(message->Message)); });
 }
 
 void EpicOnlineServicesEngine::log(std::uint32_t level, std::string_view message) const {

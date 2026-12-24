@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -28,12 +29,14 @@ class EpicOnlineServicesEngine final {
     static void stopProcess(void* self);
     static HaylenResult start(void* self, const HaylenKernel* kernel, HaylenError* error);
     static void stop(void* self);
+    static void release(void* self);
     static void EOS_CALL writeLog(const EOS_LogMessage* message);
 
     void startClient();
     void log(std::uint32_t level, std::string_view message) const;
 
-    static EpicOnlineServicesEngine instance;
+    // The part whose log takes the messages of the SDK, which hands its log function no object.
+    static inline std::atomic<EpicOnlineServicesEngine*> logging = nullptr;
 
     EosClient client;
     HaylenObject lifetimes{};
