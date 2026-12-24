@@ -7,7 +7,6 @@
 #include <winrt/Windows.Foundation.h>
 
 #include "MotionDevice.hpp"
-#include "MotionSensorsPlugin.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -19,6 +18,7 @@
 #include <optional>
 #include <string_view>
 #include <thread>
+#include <utility>
 
 namespace motion_sensors {
 
@@ -44,6 +44,18 @@ struct MotionDevice::System {
             wake.notify_one();
         }
 
+        // Drops the jobs that wait, runs `last` after the job that runs and waits for the end of the thread.
+        void end(std::function<void()> last) {
+            {
+                const std::lock_guard<std::mutex> guard(mutex);
+                jobs.clear();
+                jobs.push_back(std::move(last));
+                ended = true;
+            }
+            wake.notify_one();
+            thread.join();
+        }
+
       private:
         void run() {
             winrt::init_apartment(winrt::apartment_type::multi_threaded);
@@ -51,7 +63,10 @@ struct MotionDevice::System {
                 std::function<void()> job;
                 {
                     std::unique_lock<std::mutex> guard(mutex);
-                    wake.wait(guard, [this] { return !jobs.empty(); });
+                    wake.wait(guard, [this] { return ended || !jobs.empty(); });
+                    if (jobs.empty()) {
+                        return;
+                    }
                     job = std::move(jobs.front());
                     jobs.pop_front();
                 }
@@ -62,6 +77,7 @@ struct MotionDevice::System {
         std::mutex mutex;
         std::condition_variable wake;
         std::deque<std::function<void()>> jobs;
+        bool ended = false;
         std::thread thread;
     };
 
@@ -97,9 +113,46 @@ struct MotionDevice::System {
         }
     };
 
+    // The way of the readings of one session to the app, which every handler of a sensor holds, since Windows may still deliver a reading while the sensors stop.
+    struct Feed {
+        // A desktop app is in the background while its window is minimized, and the plugin sends no readings then.
+        void send(std::string_view sensor, double x, double y, double z, std::optional<double> w) const {
+            const auto handle = reinterpret_cast<HWND>(static_cast<std::uintptr_t>(window));
+            if (window != 0 && IsIconic(handle)) {
+                return;
+            }
+
+            MotionSensorsBridge::Json reading = {{"session", session}, {"sensor", sensor}, {"x", x}, {"y", y}, {"z", z}};
+            if (w) {
+                reading["w"] = *w;
+            }
+            reading["turns"] = turns();
+            bridge.emit("motion-sensors.reading", reading);
+        }
+
+        // The quarter turns counterclockwise of the device while its display keeps the app upright. Windows tells how far the image of the display turns counterclockwise from the native orientation of the panel, which is the opposite turn of the device.
+        [[nodiscard]] int turns() const {
+            if (window == 0) {
+                return 0;
+            }
+            MONITORINFOEXW monitor{};
+            monitor.cbSize = sizeof(monitor);
+            DEVMODEW mode{};
+            mode.dmSize = sizeof(mode);
+            const HMONITOR display = MonitorFromWindow(reinterpret_cast<HWND>(static_cast<std::uintptr_t>(window)), MONITOR_DEFAULTTONEAREST);
+            if (!GetMonitorInfoW(display, &monitor) || !EnumDisplaySettingsExW(monitor.szDevice, ENUM_CURRENT_SETTINGS, &mode, 0)) {
+                return 0;
+            }
+            return static_cast<int>((4 - mode.dmDisplayOrientation % 4) % 4);
+        }
+
+        MotionSensorsBridge bridge;
+        std::int64_t session = 0;
+        std::uint64_t window = 0;
+    };
+
     // The sensors that run for a session, whose readings reach the app while their revokers live.
     struct Run {
-        std::int64_t session = 0;
         Sensors sensors;
         Accelerometer::ReadingChanged_revoker accelerations;
         Gyrometer::ReadingChanged_revoker rotations;
@@ -122,7 +175,7 @@ struct MotionDevice::System {
         return text;
     }
 
-    void start(std::uint64_t call, std::int64_t started, double rate, const std::vector<std::string>& names) {
+    void start(std::uint64_t call, std::int64_t started, double rate, const std::vector<std::string>& names, std::uint64_t window) {
         const Sensors sensors = Sensors::find();
         std::vector<std::string> absent;
         for (const std::string& name : names) {
@@ -131,40 +184,38 @@ struct MotionDevice::System {
             }
         }
         if (sensors.empty()) {
-            plugin.fail(call, "This computer has no motion sensors.", "unsupported");
+            bridge.fail(call, "This computer has no motion sensors.", "unsupported");
             return;
         }
         if (!absent.empty()) {
             const std::string_view noun = absent.size() == 1 ? "sensor " : "sensors ";
-            plugin.fail(call, "The computer has no motion " + std::string(noun) + listNames(absent) + ".", "unsupported");
+            bridge.fail(call, "The computer has no motion " + std::string(noun) + listNames(absent) + ".", "unsupported");
             return;
         }
         if (watched != started) {
-            plugin.fail(call, "The app stopped the motion sensors before they started.", "cancelled");
+            bridge.fail(call, "The app stopped the motion sensors before they started.", "cancelled");
             return;
         }
 
         stopSensors();
         Run& running = current.emplace();
-        running.session = started;
+        const auto feed = std::make_shared<const Feed>(Feed{.bridge = bridge, .session = started, .window = window});
         const auto interval = static_cast<std::uint32_t>(std::lround(1000.0 / rate));
         for (const std::string& name : names) {
-            open(running, sensors, name, interval);
+            open(running, sensors, name, interval, feed);
         }
-        plugin.succeed(call, {{"sensors", names}});
+        bridge.succeed(call, {{"sensors", names}});
     }
 
     // Starts one sensor at the interval that the rate asks for, kept within what the sensor delivers. Windows measures the acceleration of gravity as the pull toward the ground, so the readings turn around into the push that holds the device up, as the other platforms measure it, and the rotation turns from degrees into radians.
-    void open(Run& running, const Sensors& sensors, const std::string& name, std::uint32_t interval) {
-        const std::int64_t session = running.session;
-        const System* owner = this;
+    static void open(Run& running, const Sensors& sensors, const std::string& name, std::uint32_t interval, const std::shared_ptr<const Feed>& feed) {
         if (name == "accelerometer") {
             running.sensors.accelerometer = sensors.accelerometer;
             sensors.accelerometer.ReportInterval(std::max(interval, sensors.accelerometer.MinimumReportInterval()));
             // clang-format off
-            running.accelerations = sensors.accelerometer.ReadingChanged(winrt::auto_revoke, [owner, session](const Accelerometer&, const AccelerometerReadingChangedEventArgs& args) {
+            running.accelerations = sensors.accelerometer.ReadingChanged(winrt::auto_revoke, [feed](const Accelerometer&, const AccelerometerReadingChangedEventArgs& args) {
                 const auto reading = args.Reading();
-                owner->send(session, "accelerometer", -reading.AccelerationX() * kGravity, -reading.AccelerationY() * kGravity, -reading.AccelerationZ() * kGravity, std::nullopt);
+                feed->send("accelerometer", -reading.AccelerationX() * kGravity, -reading.AccelerationY() * kGravity, -reading.AccelerationZ() * kGravity, std::nullopt);
             });
             // clang-format on
             return;
@@ -173,9 +224,9 @@ struct MotionDevice::System {
             running.sensors.gyroscope = sensors.gyroscope;
             sensors.gyroscope.ReportInterval(std::max(interval, sensors.gyroscope.MinimumReportInterval()));
             // clang-format off
-            running.rotations = sensors.gyroscope.ReadingChanged(winrt::auto_revoke, [owner, session](const Gyrometer&, const GyrometerReadingChangedEventArgs& args) {
+            running.rotations = sensors.gyroscope.ReadingChanged(winrt::auto_revoke, [feed](const Gyrometer&, const GyrometerReadingChangedEventArgs& args) {
                 const auto reading = args.Reading();
-                owner->send(session, "gyroscope", reading.AngularVelocityX() * kRadiansPerDegree, reading.AngularVelocityY() * kRadiansPerDegree, reading.AngularVelocityZ() * kRadiansPerDegree, std::nullopt);
+                feed->send("gyroscope", reading.AngularVelocityX() * kRadiansPerDegree, reading.AngularVelocityY() * kRadiansPerDegree, reading.AngularVelocityZ() * kRadiansPerDegree, std::nullopt);
             });
             // clang-format on
             return;
@@ -183,9 +234,9 @@ struct MotionDevice::System {
         running.sensors.attitude = sensors.attitude;
         sensors.attitude.ReportInterval(std::max(interval, sensors.attitude.MinimumReportInterval()));
         // clang-format off
-        running.attitudes = sensors.attitude.ReadingChanged(winrt::auto_revoke, [owner, session](const OrientationSensor&, const OrientationSensorReadingChangedEventArgs& args) {
+        running.attitudes = sensors.attitude.ReadingChanged(winrt::auto_revoke, [feed](const OrientationSensor&, const OrientationSensorReadingChangedEventArgs& args) {
             const auto quaternion = args.Reading().Quaternion();
-            owner->send(session, "attitude", quaternion.X(), quaternion.Y(), quaternion.Z(), quaternion.W());
+            feed->send("attitude", quaternion.X(), quaternion.Y(), quaternion.Z(), quaternion.W());
         });
         // clang-format on
     }
@@ -199,72 +250,51 @@ struct MotionDevice::System {
         running.accelerations.revoke();
         running.rotations.revoke();
         running.attitudes.revoke();
-        if (running.sensors.accelerometer) {
-            running.sensors.accelerometer.ReportInterval(0);
-        }
-        if (running.sensors.gyroscope) {
-            running.sensors.gyroscope.ReportInterval(0);
-        }
-        if (running.sensors.attitude) {
-            running.sensors.attitude.ReportInterval(0);
-        }
+        restoreInterval(running.sensors.accelerometer);
+        restoreInterval(running.sensors.gyroscope);
+        restoreInterval(running.sensors.attitude);
         current.reset();
     }
 
-    // A desktop app is in the background while its window is minimized, and the plugin sends no readings then.
-    void send(std::int64_t session, std::string_view sensor, double x, double y, double z, std::optional<double> w) const {
-        const std::uint64_t window = plugin.getWindow();
-        if (window != 0 && IsIconic(reinterpret_cast<HWND>(static_cast<std::uintptr_t>(window)))) {
+    // Windows refuses the interval of a sensor that left the computer, which has none to restore.
+    template <typename Sensor> static void restoreInterval(const Sensor& sensor) {
+        try {
+            if (sensor) {
+                sensor.ReportInterval(0);
+            }
+        } catch (const winrt::hresult_error&) {
             return;
         }
-
-        MotionSensorsPlugin::Json reading = {{"session", session}, {"sensor", sensor}, {"x", x}, {"y", y}, {"z", z}};
-        if (w) {
-            reading["w"] = *w;
-        }
-        reading["turns"] = turns();
-        plugin.emit("motion-sensors.reading", reading, MotionSensorsBridge::Delivery::Batched);
     }
 
-    // The quarter turns counterclockwise of the device while its display keeps the app upright. Windows tells how far the image of the display turns counterclockwise from the native orientation of the panel, which is the opposite turn of the device.
-    int turns() const {
-        const std::uint64_t window = plugin.getWindow();
-        if (window == 0) {
-            return 0;
-        }
-        MONITORINFOEXW monitor{};
-        monitor.cbSize = sizeof(monitor);
-        DEVMODEW mode{};
-        mode.dmSize = sizeof(mode);
-        const HMONITOR display = MonitorFromWindow(reinterpret_cast<HWND>(static_cast<std::uintptr_t>(window)), MONITOR_DEFAULTTONEAREST);
-        if (!GetMonitorInfoW(display, &monitor) || !EnumDisplaySettingsExW(monitor.szDevice, ENUM_CURRENT_SETTINGS, &mode, 0)) {
-            return 0;
-        }
-        return static_cast<int>((4 - mode.dmDisplayOrientation % 4) % 4);
-    }
-
-    const MotionSensorsPlugin& plugin;
-    // Only the worker touches the sessions and the sensors, which live as long as the process, since Windows may still deliver readings while the process exits.
+    MotionSensorsBridge bridge;
+    // Only the worker touches the sessions and the sensors.
     Worker worker;
     std::int64_t watched = 0;
     std::uint64_t watch = 0;
     std::optional<Run> current;
 };
 
-MotionDevice::MotionDevice(const MotionSensorsPlugin& owner) : system(new System{.plugin = owner}) {}
+MotionDevice::MotionDevice(MotionSensorsBridge bridge) : system(new System{.bridge = std::move(bridge)}) {}
 
-MotionDevice::~MotionDevice() = default;
+MotionDevice::~MotionDevice() {
+    system->worker.end([sensors = system.get()] { sensors->stopSensors(); });
+}
 
 // Answers the permission `motion`, which Windows grants every desktop app on a computer with a motion sensor and asks no one for.
 void MotionDevice::permission(std::uint64_t call) {
     System* sensors = system.get();
     // clang-format off
     sensors->worker.post([sensors, call] {
-        if (System::Sensors::find().empty()) {
-            sensors->plugin.fail(call, "This computer has no motion sensors.", "unsupported");
-            return;
+        try {
+            if (System::Sensors::find().empty()) {
+                sensors->bridge.fail(call, "This computer has no motion sensors.", "unsupported");
+                return;
+            }
+            sensors->bridge.succeed(call, "granted");
+        } catch (const winrt::hresult_error& error) {
+            sensors->bridge.fail(call, "Windows did not tell its motion sensors: " + winrt::to_string(error.message()), "failed");
         }
-        sensors->plugin.succeed(call, MotionSensorsPlugin::Json("granted"));
     });
     // clang-format on
 }
@@ -295,14 +325,15 @@ void MotionDevice::cancelWatch(std::uint64_t call) {
     // clang-format on
 }
 
-void MotionDevice::start(std::uint64_t call, std::int64_t session, double rate, std::vector<std::string> sensors) {
+void MotionDevice::start(std::uint64_t call, std::int64_t session, double rate, std::vector<std::string> sensors, std::uint64_t window) {
     System* device = system.get();
     // clang-format off
-    device->worker.post([device, call, session, rate, names = std::move(sensors)] {
+    device->worker.post([device, call, session, rate, window, names = std::move(sensors)] {
         try {
-            device->start(call, session, rate, names);
+            device->start(call, session, rate, names, window);
         } catch (const winrt::hresult_error& error) {
-            device->plugin.fail(call, "Windows did not start the motion sensors: " + winrt::to_string(error.message()), "failed");
+            device->stopSensors();
+            device->bridge.fail(call, "Windows did not start the motion sensors: " + winrt::to_string(error.message()), "failed");
         }
     });
     // clang-format on

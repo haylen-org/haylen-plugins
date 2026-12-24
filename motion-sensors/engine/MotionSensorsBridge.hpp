@@ -1,37 +1,44 @@
 #pragma once
 
 #include <cstdint>
-#include <span>
+#include <memory>
+#include <string>
 #include <string_view>
 
+#include <nlohmann/json.hpp>
+
+#include "MotionSensorsReplies.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
 namespace motion_sensors {
 
-// The way back to the app through the services of the process, which outlive every engine, so every method may run on any thread.
+// The way back to the app through the replies of the engine that the part joined, from any thread, until that engine stops.
 class MotionSensorsBridge final {
   public:
+    using Json = nlohmann::json;
+
     // The services of the process that the engine part hands the bridge once.
     struct Services {
-        HaylenObject replies{};
         HaylenObject nativeHandles{};
     };
 
-    // How the app receives an event: on its own, in the one list of its name in each frame, or kept for the next app while no app runs.
-    enum class Delivery { Single, Batched, Retained };
+    MotionSensorsBridge(std::shared_ptr<MotionSensorsReplies> engine, const Services& value);
 
-    explicit MotionSensorsBridge(const Services& value);
-
-    // Answers a call of the app once, with JSON text that names each buffer as `{"$bytes": <index>}`.
-    void resolve(std::uint64_t call, bool ok, std::string_view json, std::span<const HaylenBytes> buffers = {}) const;
-    void emit(std::string_view event, std::string_view json, Delivery delivery = Delivery::Single, std::span<const HaylenBytes> buffers = {}) const;
+    // Answer a call of the app once.
+    void succeed(std::uint64_t call, const Json& result) const;
+    void fail(std::uint64_t call, std::string_view message, std::string_view code) const;
+    // Sends an event that the app hears in the one list of its name in each frame.
+    void emit(std::string_view event, const Json& payload) const;
     // The handles of the window of the app, whose `window` is 0 while no window is open.
     [[nodiscard]] HaylenPlatformNativeHandlesHandles getHandles() const;
 
   private:
+    void resolve(std::uint64_t call, bool ok, const Json& value) const;
+    [[nodiscard]] static std::string write(const Json& value);
     [[nodiscard]] static HaylenString text(std::string_view value);
 
+    std::shared_ptr<MotionSensorsReplies> replies;
     Services services;
 };
 

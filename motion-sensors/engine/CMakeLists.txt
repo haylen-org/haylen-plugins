@@ -4,7 +4,7 @@ project(motion-sensors-engine LANGUAGES CXX)
 
 find_package(haylen CONFIG REQUIRED)
 
-add_library(haylen-plugin-motion-sensors MotionSensorsBridge.cpp MotionSensorsEngine.cpp MotionSensorsPlugin.cpp)
+add_library(haylen-plugin-motion-sensors MotionSensorsBridge.cpp MotionSensorsEngine.cpp MotionSensorsPlugin.cpp MotionSensorsReplies.cpp)
 target_link_libraries(haylen-plugin-motion-sensors PRIVATE haylen::native)
 target_compile_features(haylen-plugin-motion-sensors PRIVATE cxx_std_20)
 if(WIN32)
