@@ -178,11 +178,6 @@ export default class PlaygamaPlugin {
         context.addHandler("player", () => PlaygamaPlugin.describePlayer(bridge));
         context.addHandler("authorizePlayer", () => PlaygamaPlugin.authorizePlayer(bridge));
         context.addHandler("sendMessage", (params) => PlaygamaPlugin.sendMessage(bridge, params));
-        context.addHandler("showBanner", (params) => {
-            PlaygamaPlugin.showBanner(bridge, params);
-            banner = true;
-            return null;
-        });
         // The banner ends with the app that showed it, while the plugin lives as long as the page.
         let banner = false;
         context.on("appStopping", () => {
@@ -190,6 +185,11 @@ export default class PlaygamaPlugin {
                 banner = false;
                 bridge.advertisement.hideBanner();
             }
+        });
+        context.addHandler("showBanner", (params) => {
+            PlaygamaPlugin.showBanner(bridge, params);
+            banner = true;
+            return null;
         });
         context.addHandler("hideBanner", () => {
             banner = false;
