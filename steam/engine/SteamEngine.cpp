@@ -14,18 +14,17 @@ extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_steam_process(const H
 
 namespace steam {
 
-SteamEngine SteamEngine::instance;
-
 HaylenResult SteamEngine::define(HaylenPluginDefinition* definition) {
-    instance.requirements = {{
-        {.service = Contract::text(HAYLEN_CORE_LIFETIMES_SERVICE), .flags = 0, .resolved = &instance.lifetimes},
-        {.service = Contract::text(HAYLEN_CORE_PROCESS_SERVICE), .flags = 0, .resolved = &instance.process},
-        {.service = Contract::text(HAYLEN_CORE_LOG_SERVICE), .flags = 0, .resolved = &instance.logs},
-        {.service = Contract::text(HAYLEN_CORE_PLUGIN_PARAMETERS_SERVICE), .flags = 0, .resolved = &instance.parameters},
-        {.service = Contract::text(HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE), .flags = 0, .resolved = &instance.services.replies},
+    auto part = std::make_unique<SteamEngine>();
+    part->requirements = {{
+        {.service = Contract::text(HAYLEN_CORE_LIFETIMES_SERVICE), .flags = 0, .resolved = &part->lifetimes},
+        {.service = Contract::text(HAYLEN_CORE_PROCESS_SERVICE), .flags = 0, .resolved = &part->process},
+        {.service = Contract::text(HAYLEN_CORE_LOG_SERVICE), .flags = 0, .resolved = &part->logs},
+        {.service = Contract::text(HAYLEN_CORE_PLUGIN_PARAMETERS_SERVICE), .flags = 0, .resolved = &part->parameters},
+        {.service = Contract::text(HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE), .flags = 0, .resolved = &part->services.replies},
     }};
-    instance.provisions = {{
-        {.service = Contract::text(HAYLEN_PLATFORM_TEXT_INPUT_SERVICE), .object = {&SteamKeyboard::kTable, &instance.keyboard}, .flags = HAYLEN_PROVISION_WRAPS, .wrapped = &instance.keyboard.wrapped, .before = {}, .after = {}},
+    part->provisions = {{
+        {.service = Contract::text(HAYLEN_PLATFORM_TEXT_INPUT_SERVICE), .object = {&SteamKeyboard::kTable, &part->keyboard}, .flags = HAYLEN_PROVISION_WRAPS, .wrapped = &part->keyboard.wrapped, .before = {}, .after = {}},
     }};
 
     *definition = {};
@@ -34,15 +33,16 @@ HaylenResult SteamEngine::define(HaylenPluginDefinition* definition) {
     definition->id = Contract::text(kId);
     definition->name = Contract::text("Steam");
     definition->version = Contract::text("1.0.0");
-    definition->provisions = instance.provisions.data();
-    definition->provisionCount = instance.provisions.size();
-    definition->requirements = instance.requirements.data();
-    definition->requirementCount = instance.requirements.size();
-    definition->self = &instance;
+    definition->provisions = part->provisions.data();
+    definition->provisionCount = part->provisions.size();
+    definition->requirements = part->requirements.data();
+    definition->requirementCount = part->requirements.size();
     definition->startProcess = &SteamEngine::startProcess;
     definition->stopProcess = &SteamEngine::stopProcess;
     definition->start = &SteamEngine::start;
     definition->stop = &SteamEngine::stop;
+    definition->release = &SteamEngine::release;
+    definition->self = part.release();
     return HAYLEN_RESULT_OK;
 }
 
@@ -83,6 +83,10 @@ HaylenResult SteamEngine::start(void* self, const HaylenKernel* kernel, HaylenEr
 
 void SteamEngine::stop(void* self) {
     static_cast<SteamEngine*>(self)->session.reset();
+}
+
+void SteamEngine::release(void* self) {
+    const std::unique_ptr<SteamEngine> part(static_cast<SteamEngine*>(self));
 }
 
 void SteamEngine::log(std::uint32_t level, std::string_view message) const {

@@ -27,10 +27,9 @@ class SteamEngine final {
     static void stopProcess(void* self);
     static HaylenResult start(void* self, const HaylenKernel* kernel, HaylenError* error);
     static void stop(void* self);
+    static void release(void* self);
 
     void log(std::uint32_t level, std::string_view message) const;
-
-    static SteamEngine instance;
 
     SteamClient client;
     SteamKeyboard keyboard{client};
