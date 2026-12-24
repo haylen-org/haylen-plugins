@@ -150,9 +150,9 @@ end, {owner = scene})
 
 ### Playback
 
-`playAsync`, `pauseAsync` and `stopAsync` play, pause and stop the queue, where a stop goes back to the start of the current item and leaves the controls showing that nothing plays. `seekAsync(position)` moves the current item to the seconds of `position`. `skipToAsync(index, {position})` plays another item and keeps whether the queue plays. `nextAsync` goes to the next item, and `previousAsync` to the item before, or to the start of the current item once it played 3 seconds, as the players of every platform do. `setRateAsync(rate)` sets the speed from `0.25` to `4`, where the player of the platform keeps the pitch and the mixer raises it. `setRepeatAsync(mode)` takes `'off'`, `'one'` or `'all'`, and `setShuffleAsync(shuffle)` plays the items in a random order that keeps the current item.
+`playAsync`, `pauseAsync` and `stopAsync` play, pause and stop the queue, where a stop goes back to the start of the current item and leaves the controls showing that nothing plays. `seekAsync(position)` moves the current item to the seconds of `position`. `skipToAsync(index, {position})` plays another item and keeps whether the queue plays. `nextAsync` goes to the next item, and `previousAsync` to the item before, or to the start of the current item once it played 3 seconds, as the players of every platform do. `setRateAsync(rate)` sets the speed from `0.25` to `4`, where the player of the platform keeps the pitch and the mixer raises it. `setRepeatAsync(mode)` takes `'off'`, `'one'` or `'all'`, and `setShuffleAsync(shuffle)` plays the items in a random order that keeps the current item. The queue keeps its speed, its repeat and its shuffle when a new queue plays through the other player, and an app may set them before its first queue.
 
-`audioPlayer.setYield(mode)` sets how the mixer of the app yields while the player of the platform plays: `'duck'` lowers it, which is the default, `'pause'` holds it and `'none'` keeps it as it is. `audioPlayer.setBus(bus)` names the bus of the mixer that its items play on, `'music'` by default.
+`audioPlayer.setYield(mode)` sets how the mixer of the app yields while the player of the platform plays: `'duck'` lowers it, which is the default, `'pause'` holds it and `'none'` keeps it as it is. `audioPlayer.setBus(bus)` names the bus of the mixer that its items play on, `'music'` by default, and moves the item that plays to it.
 
 `audioPlayer.state()` returns a new table:
 
@@ -198,7 +198,7 @@ A car that starts the app without a window asks the service for a folder before 
 | --- | --- | --- |
 | `stateChanged` | The state of the queue changed. | `{state}` |
 | `bufferingChanged` | The player started or stopped waiting for data. | `{buffering}` |
-| `itemChanged` | Another item became the current one. | `{index, item}`, both `nil` without one |
+| `itemChanged` | Another item became the current one, or the current item moved to another index. | `{index, item}`, both `nil` without one |
 | `queueChanged` | The items of the queue changed, also when a car set them. | `{count}` |
 | `progress` | Twice a second while an item plays. | `{position, duration, buffered}` |
 | `failed` | An item did not play. | `{index, code, message}` |
@@ -218,13 +218,13 @@ A wrong argument raises a sentence at the call, such as `The function "audioPlay
 | --- | --- |
 | `cancelled` | The cancellation of the call came first. |
 | `invalidParams` | The native part refused a value of the call, such as an item without media. |
-| `failed` | The player of the platform did not take the call, with its sentence. |
+| `failed` | The player of the platform did not take the call, or the library did not answer it, with the sentence that says why. |
 
 The event `failed` tells of an item that did not play, with the code `failed` and the sentence of the player, such as an address that did not answer or media that the player does not decode. On the web it carries the code `denied` when the browser refused to start sound before a gesture of the person, and the app plays again from a button.
 
 ## Sample
 
-The app in `sample/` references the plugin with `"path": ".."`. It plays a queue of two tracks of the sample through the mixer, shows it in the controls with the artwork of the sample, lists it in the library and logs every event and command, with buttons that play, pause, skip, repeat, shuffle and stop. The button "Play over the mixer" plays a tone through the mixer, plays a file through the player of the platform over it and logs how loud the mix is before, under and after the file.
+The app in `sample/` references the plugin with `"path": ".."`. It plays a queue of two tracks of the sample through the mixer, shows it in the controls with the artwork of the sample, lists it in the library and logs every event and command. Its buttons play, pause, skip, seek, repeat, shuffle and stop the queue, add, move and remove its tracks, set its speed, its bus and how the mixer yields, and list, search, play and change the library. The button "Play over the mixer" plays a tone through the mixer, plays a file through the player of the platform over it and logs how loud the mix is before, under and after the file.
 
 ```sh
 haylen app run sample --target macos
@@ -240,7 +240,7 @@ haylen app run sample --target android --profile watch
 haylen app run sample --target android --profile car
 ```
 
-The UI tests in `sample/ui-tests/` check the queue and its controls, `MixerTests` checks that the mixer falls to a quarter under the player of the platform and comes back, `LibraryTests` browses and plays the library while the app is closed, as a car does, and `WatchTests` turns the crown of a watch and dims it to its ambient mode, for which the always-on screen of the watch must be on.
+The UI tests in `sample/ui-tests/` check the queue and its controls, change the queue while it plays, play a track from the library, `MixerTests` checks that the mixer falls to a quarter under the player of the platform and comes back, `LibraryTests` browses and plays the library while the app is closed, as a car does, and `WatchTests` turns the crown of a watch and dims it to its ambient mode, for which the always-on screen of the watch must be on.
 
 ```sh
 haylen app test sample --target ios-simulator

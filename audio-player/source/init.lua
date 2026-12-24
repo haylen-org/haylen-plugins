@@ -5,6 +5,7 @@ local events = require('haylen.events')
 local haylen = require('haylen')
 local signal = require('haylen.signal')
 
+local Call = require('audio-player.call')
 local Items = require('audio-player.items')
 local Library = require('audio-player.library')
 local MixerQueue = require('audio-player.mixer-queue')
@@ -54,26 +55,25 @@ function Player.callOptions(options)
     return {owner = options.owner, cancel = options.cancel}
 end
 
--- Runs a change of the mixer queue as a call, whose promise settles at once, or rejects with the code `cancelled` when its cancellation came first.
-function Player.mixerCall(options, change)
-    return haylen.spawn(function()
-        if options.cancel and options.cancel.cancelled then
-            error({code = 'cancelled', message = 'The call was cancelled before it ran.'}, 0)
-        end
-        change(Player.mixer)
-        return true
-    end, {owner = options.owner}).promise
-end
-
--- Sends a command of the queue to the player that plays it, or answers at once while the queue is empty.
+-- Sends a command of the queue to the player that plays it, or answers at once while no queue was set. A change of the mixer queue is a call whose promise settles at once.
 function Player.command(name, payload, options, change)
     if Player.backend == 'platform' then
         return handle:callAsync(name, payload or {}, Player.callOptions(options))
     end
-    if Player.backend == 'mixer' then
-        return Player.mixerCall(options, change)
+    return Call.start(options, function()
+        if Player.backend == 'mixer' then
+            change(Player.mixer)
+        end
+        return true
+    end)
+end
+
+-- Changes a setting of the queue, `rate`, `repeat` or `shuffle`, which the module keeps while no queue was set, so the first queue takes it.
+function Player.set(name, setting, value, options, change)
+    if Player.backend == 'none' then
+        Player.status[setting] = value
     end
-    return haylen.spawn(function() return true end, {owner = options.owner}).promise
+    return Player.command(name, {[setting] = value}, options, change)
 end
 
 function Player.emit(name, payload)
@@ -108,9 +108,12 @@ function Player.updateSession()
     end
 end
 
--- Takes a status of the player that plays the queue, whose index counts from 1, and tells the app what changed.
+-- Takes a status of the player that plays the queue, whose index counts from 1, and tells the app what changed. Another item may take the index of the one before, such as after a removal of the current item.
 function Player.apply(status)
     local previous = Player.status
+    local item = status.index and Player.items[status.index]
+    local itemChanged = status.index ~= previous.index or item ~= Player.currentItem
+    Player.currentItem = item
     status.buffered = status.buffered or previous.buffered
     Player.status = status
     Player.updateSession()
@@ -121,11 +124,11 @@ function Player.apply(status)
     if status.buffering ~= previous.buffering then
         Player.emit('bufferingChanged', {buffering = status.buffering})
     end
-    if status.index ~= previous.index then
-        Player.emit('itemChanged', {index = status.index, item = status.index and Player.items[status.index]})
+    if itemChanged then
+        Player.emit('itemChanged', {index = status.index, item = item})
     end
     if Player.backend == 'mixer' then
-        Player.showMixer(status.index ~= previous.index)
+        Player.showMixer(itemChanged)
     end
 end
 
@@ -188,12 +191,12 @@ function Player.hearMixer(event, payload)
     Player.emit('failed', payload)
 end
 
--- A car or another controller of Android set the queue from the library, which the player of the platform plays: the module keeps the nodes as its items.
+-- A car or another controller of Android set the queue from the library, which the player of the platform plays: the module keeps the items of its nodes.
 function Player.hearQueue(queue)
     local items = {}
     for position, entry in ipairs(queue.items) do
         local node = Player.library:find(entry.id)
-        items[position] = node or {id = entry.id, title = entry.title, artist = entry.artist, album = entry.album, url = entry.url}
+        items[position] = node and Library.item(node) or {id = entry.id, title = entry.title, artist = entry.artist, album = entry.album, url = entry.url}
     end
     Player.useBackend('platform')
     Player.items = items
@@ -253,7 +256,7 @@ function Player.playFromLibrary(command)
             print(string.format('A controller asked to play "%s", which the library of the app did not list as an item.', id))
             return
         end
-        items[position] = node
+        items[position] = Library.item(node)
     end
     local copy = Items.checkList(items, 'playFromLibrary', 1)
     Player.useBackend('mixer')
@@ -262,7 +265,7 @@ function Player.playFromLibrary(command)
     Player.emit('queueChanged', {count = #copy})
 end
 
--- Moves the queue to the player of its items, which stops what the other player played.
+-- Moves the queue to the player of its items, which stops what the other player played, and gives the mixer the settings of the queue.
 function Player.useBackend(backend)
     if Player.backend == backend then
         return
@@ -271,7 +274,20 @@ function Player.useBackend(backend)
         Player.mixer:clear()
         handle:send('hideMixer')
     end
+    if backend == 'mixer' then
+        Player.mixer:setRate(Player.status.rate)
+        Player.mixer:setRepeat(Player.status['repeat'])
+        Player.mixer:setShuffle(Player.status.shuffle)
+    end
     Player.backend = backend
+end
+
+-- Gives the player of the platform the settings of the queue that moved to it, after the queue, since a player without a queue may take none.
+function Player.sendSettings()
+    local status = Player.status
+    handle:send('setRate', {rate = status.rate})
+    handle:send('setRepeat', {['repeat'] = status['repeat']})
+    handle:send('setShuffle', {shuffle = status.shuffle})
 end
 
 -- The system takes the audio from the player of the platform as it takes it from the mixer, so the module pauses the player and plays it again once the interruption ends.
@@ -342,13 +358,18 @@ function audioPlayer.setQueueAsync(items, options)
 
     local backend = #list > 0 and Items.backend(list, 'audioPlayer.setQueueAsync', 2) or Player.backend
     local play = options.play ~= false
+    local moved = backend ~= Player.backend
     Player.useBackend(backend)
     Player.items = list
     Player.emit('queueChanged', {count = #list})
 
     if backend == 'platform' then
         local payload = {items = Items.nativeList(list), index = index - 1, position = position, play = play}
-        return handle:callAsync('setQueue', payload, Player.callOptions(options))
+        local call = handle:callAsync('setQueue', payload, Player.callOptions(options))
+        if moved then
+            Player.sendSettings()
+        end
+        return call
     end
     return Player.command('setQueue', nil, options, function(mixer)
         if #list == 0 then
@@ -446,7 +467,7 @@ function audioPlayer.setRateAsync(rate, options)
     if type(rate) ~= 'number' or not (rate >= 0.25 and rate <= 4) then
         error(string.format('The function "audioPlayer.setRateAsync" takes a speed from 0.25 to 4, not %s.', tostring(rate)), 2)
     end
-    return Player.command('setRate', {rate = rate}, options, function(mixer) mixer:setRate(rate) end)
+    return Player.set('setRate', 'rate', rate, options, function(mixer) mixer:setRate(rate) end)
 end
 
 function audioPlayer.setRepeatAsync(mode, options)
@@ -454,7 +475,7 @@ function audioPlayer.setRepeatAsync(mode, options)
     if not Player.kRepeats[mode] then
         error(string.format('The function "audioPlayer.setRepeatAsync" takes "off", "one" or "all", not "%s".', tostring(mode)), 2)
     end
-    return Player.command('setRepeat', {['repeat'] = mode}, options, function(mixer) mixer:setRepeat(mode) end)
+    return Player.set('setRepeat', 'repeat', mode, options, function(mixer) mixer:setRepeat(mode) end)
 end
 
 function audioPlayer.setShuffleAsync(shuffle, options)
@@ -462,7 +483,7 @@ function audioPlayer.setShuffleAsync(shuffle, options)
     if type(shuffle) ~= 'boolean' then
         error(string.format('The function "audioPlayer.setShuffleAsync" takes a boolean, not a %s.', type(shuffle)), 2)
     end
-    return Player.command('setShuffle', {shuffle = shuffle}, options, function(mixer) mixer:setShuffle(shuffle) end)
+    return Player.set('setShuffle', 'shuffle', shuffle, options, function(mixer) mixer:setShuffle(shuffle) end)
 end
 
 -- Sets how the mixer of the app yields while the player of the platform plays: `'duck'` lowers it, `'pause'` holds it and `'none'` keeps it as it is. It is `'duck'` until the app sets it.
@@ -474,7 +495,7 @@ function audioPlayer.setYield(mode)
     Player.updateSession()
 end
 
--- Sets the bus of the mixer that the items of the mixer play on, `'music'` until the app sets another.
+-- Sets the bus of the mixer that the items of the mixer play on, `'music'` until the app sets another, and moves the item that plays to it.
 function audioPlayer.setBus(bus)
     if type(bus) ~= 'string' or bus == '' then
         error('The function "audioPlayer.setBus" takes the name of a bus of the mixer.', 2)
@@ -538,7 +559,7 @@ function audioPlayer.childrenAsync(id, options)
     if type(id) ~= 'string' then
         error('The function "audioPlayer.childrenAsync" takes the id of a folder of the library.', 2)
     end
-    return Player.library:childrenAsync(id, options)
+    return Call.start(options, function() return Player.library:list('children', id) end)
 end
 
 function audioPlayer.searchAsync(query, options)
@@ -546,7 +567,7 @@ function audioPlayer.searchAsync(query, options)
     if type(query) ~= 'string' then
         error('The function "audioPlayer.searchAsync" takes the text of a search.', 2)
     end
-    return Player.library:searchAsync(query, options)
+    return Call.start(options, function() return Player.library:list('search', query) end)
 end
 
 -- Tells the cars and watches that list a folder of the library that its nodes changed, so they read it again.
@@ -560,30 +581,30 @@ end
 -- Plays the items of the library of a folder from the item `id`, as a car does when the person picks an item, through the player of its items.
 function audioPlayer.playFromLibraryAsync(parent, id, options)
     options = Player.options(options, 'audioPlayer.playFromLibraryAsync')
-    return haylen.spawn(function()
-        local nodes, message = Player.library:childrenAsync(parent, options):await()
-        if not nodes then
-            error(message, 0)
-        end
+    if type(parent) ~= 'string' or type(id) ~= 'string' then
+        error('The function "audioPlayer.playFromLibraryAsync" takes the ids of a folder of the library and of one of its items.', 2)
+    end
 
+    return Call.start(options, function()
         local items, index = {}, nil
-        for _, node in ipairs(nodes) do
+        for _, node in ipairs(Player.library:list('children', parent)) do
             if Library.playable(node) then
-                table.insert(items, node)
+                table.insert(items, Library.item(node))
                 if node.id == id then
                     index = #items
                 end
             end
         end
         if not index then
-            error(string.format('The folder "%s" of the library holds no item "%s".', parent, id), 0)
+            error({code = 'failed', message = string.format('The folder "%s" of the library holds no item "%s".', parent, id)}, 0)
         end
-        local done, failed = audioPlayer.setQueueAsync(items, {index = index, owner = options.owner, cancel = options.cancel}):await()
+
+        local done, message, failure = audioPlayer.setQueueAsync(items, {index = index, owner = options.owner, cancel = options.cancel}):await()
         if not done then
-            error(failed, 0)
+            error(failure or message, 0)
         end
         return true
-    end, {owner = options.owner}).promise
+    end)
 end
 
 -- Calls `listener(payload)` for each event of the player, as the README of the plugin lists them, and returns the connection of the listener. The table `options` takes `owner`.

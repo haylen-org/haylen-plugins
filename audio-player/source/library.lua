@@ -2,6 +2,8 @@
 local haylen = require('haylen')
 local signal = require('haylen.signal')
 
+local Call = require('audio-player.call')
+
 local Library = {}
 Library.__index = Library
 
@@ -91,14 +93,32 @@ function Library:convert(node)
     return converted
 end
 
--- Runs a function of the source, which returns a list or a promise of one, and keeps and checks every node of its answer.
+-- The item that a node plays, without the keys that only a node of the library has.
+function Library.item(node)
+    local item = {}
+    for key, value in pairs(node) do
+        if key ~= 'browsable' and key ~= 'subtitle' then
+            item[key] = value
+        end
+    end
+    return item
+end
+
+-- Runs `children` or `search` of the source, which returns a list or a promise of one, inside a coroutine, keeps and checks every node of its answer and returns them.
 function Library:list(name, argument)
+    if not self:active() then
+        error({code = 'failed', message = 'The app has no library. Add one with "audioPlayer.addLibrary" first.'}, 0)
+    end
+    if not self.source[name] then
+        error({code = 'failed', message = string.format('The library of the app has no "%s" function.', name)}, 0)
+    end
+
     local answer = self.source[name](argument)
     if type(answer) == 'table' and type(answer.await) == 'function' then
-        local message
-        answer, message = answer:await()
+        local message, failure
+        answer, message, failure = answer:await()
         if not answer then
-            error(message, 0)
+            error(failure or message, 0)
         end
     end
     if type(answer) ~= 'table' then
@@ -112,25 +132,6 @@ function Library:list(name, argument)
     return answer
 end
 
--- Returns a promise of the children of a folder, which the car templates of CarPlay list.
-function Library:childrenAsync(parent, options)
-    return haylen.spawn(function()
-        if not self:active() then
-            error('No library of the app is set. Call "audioPlayer.addLibrary" first.', 0)
-        end
-        return self:list('children', parent)
-    end, {owner = options.owner}).promise
-end
-
-function Library:searchAsync(query, options)
-    return haylen.spawn(function()
-        if not self:active() or not self.source.search then
-            error('The library of the app has no "search" function.', 0)
-        end
-        return self:list('search', query)
-    end, {owner = options.owner}).promise
-end
-
 -- Answers a request of the native part for the children of a folder or for a search, with an empty list when no library is set or the source fails, whose message the log keeps.
 function Library:answer(request)
     haylen.spawn(function()
@@ -140,7 +141,7 @@ function Library:answer(request)
             if ok then
                 nodes = answer
             else
-                print(string.format('The library of the app could not list "%s": %s', request.parent or request.query, tostring(answer)))
+                print(string.format('The library of the app could not list "%s": %s', request.parent or request.query, Call.failureOf(answer).message))
             end
         end
 

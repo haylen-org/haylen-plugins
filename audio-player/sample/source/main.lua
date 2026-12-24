@@ -1,5 +1,4 @@
--- The sample of the Audio Player plugin: a queue of two tracks of the sample plays through the mixer and shows in the now-playing controls of the system with the artwork of the sample, the same tracks form the media library that cars and watches browse, and every event of the player and every command of the controls, of the media keys and of the buttons of headsets and remotes shows in the log. A button plays a tone through the mixer under a file that the player of the platform plays, and logs how loud the mix is before, under and after it. On a watch, whose screen is small, the whole page scrolls with the crown, and the log tells of the ambient mode. Mouse, touch, keyboard, gamepads and TV remotes drive the buttons through the focus of the UI.
-local assets = require('haylen.assets')
+-- The sample of the Audio Player plugin: a queue of two tracks of the sample plays through the mixer and shows in the now-playing controls of the system with the artwork of the sample, the same tracks form the media library that cars and watches browse, buttons change the queue and how it plays and read the library, and every event of the player and every command of the controls, of the media keys and of the buttons of headsets and remotes shows in the log. A button plays a tone through the mixer under a file that the player of the platform plays, and logs how loud the mix is before, under and after it. On a watch, whose screen is small, the whole page scrolls with the crown, and the log tells of the ambient mode. Mouse, touch, keyboard, gamepads and TV remotes drive the buttons through the focus of the UI.
 local audio = require('haylen.audio')
 local audioPlayer = require('audio-player')
 local collections = require('haylen.collections')
@@ -11,6 +10,10 @@ local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 local window = require('haylen.window')
 
+local LibraryPanel = require('library-panel')
+local QueuePanel = require('queue-panel')
+local Tracks = require('tracks')
+
 local Sample = {}
 Sample.__index = Sample
 
@@ -20,6 +23,7 @@ Sample.kEvents = {'stateChanged', 'bufferingChanged', 'itemChanged', 'queueChang
 
 -- The shorter side of a window in points under which the whole page scrolls, such as the screen of a watch.
 Sample.kSmallWindow = 300
+Sample.kQueueHeight = 360
 
 -- The tones of the sample: a period of 100 samples repeats 441 times a second without a gap, low for the mixer and an octave higher for the file.
 Sample.kToneRate = 44100
@@ -37,14 +41,6 @@ Sample.kPatience = 10
 
 function Sample.new()
     return setmetatable({lines = {}}, Sample)
-end
-
--- The tracks of the sample, which the queue plays and the library lists.
-function Sample:tracks()
-    return {
-        {id = 'dawn', title = 'Harbor at dawn', artist = 'The island band', album = 'Tides', sound = 'audio/harbor-loop.ogg', artwork = self.artwork},
-        {id = 'dusk', title = 'Harbor at dusk', artist = 'The island band', album = 'Tides', sound = 'audio/harbor-loop.ogg', artwork = self.artwork},
-    }
 end
 
 -- Writes a line at the end of the log, which keeps its last lines.
@@ -185,7 +181,7 @@ function Sample:playOverMixer()
     self.toneVoice:stop()
     self.toneVoice = nil
     self.overMixer = false
-    audioPlayer.setQueueAsync(self:tracks(), {play = false, owner = self}):await()
+    audioPlayer.setQueueAsync(Tracks.album(), {play = false, owner = self}):await()
 end
 
 -- Waits until the player reports the state, which follows the answer of a call, and returns whether it did within the patience of the sample.
@@ -201,44 +197,22 @@ function Sample:waitForState(state)
     return true
 end
 
--- Lists the tracks in the media library, one album folder under the root, which Android Auto, Wear OS and the assistant browse.
-function Sample:addLibrary()
-    local tracks = self:tracks()
-    local root = {id = 'root', title = 'Haylen Audio Player', browsable = true}
-    local album = {id = 'tides', title = 'Tides', subtitle = 'The island band', browsable = true, artwork = self.artwork}
-    audioPlayer.addLibrary({
-        root = root,
-        children = function(id)
-            if id == 'root' then
-                return {album}
-            end
-            if id == 'tides' then
-                return tracks
-            end
-            return {}
-        end,
-        search = function(query)
-            local found = {}
-            for _, track in ipairs(tracks) do
-                if string.find(string.lower(track.title), string.lower(query), 1, true) then
-                    table.insert(found, track)
-                end
-            end
-            return found
-        end,
-    }, {owner = self})
-end
-
--- The page of the sample: the buttons over a log that scrolls, or one page that scrolls whole in a small window.
+-- The page of the sample: the buttons beside the queue and a log that scrolls, or one page that scrolls whole in a small window.
 function Sample:page(buttons)
     local title = ui.label{text = 'Audio Player on "' .. haylen.platform .. '"', font = 'title', wrap = true}
     local hint = ui.label{text = 'The queue plays and shows in the controls of the system. Use them, the media keys or the buttons of a headset, and each command shows here.', color = 'textMuted', wrap = true}
     local frame = window.frame()
     if math.min(frame.width, frame.height) < Sample.kSmallWindow then
         ui.setScaleMode('physical')
-        return ui.scroll{id = 'log', grow = 1, ui.column{gap = 16, padding = 16, title, hint, ui.column{gap = 12, children = buttons}, ui.column{id = 'lines'}}}
+        return ui.scroll{id = 'log', grow = 1, ui.column{gap = 16, padding = 16, title, hint, ui.column{gap = 12, children = buttons}, self.queue:view(), ui.column{id = 'lines'}}}
     end
-    return ui.column{gap = 24, padding = 32, title, hint, ui.row{gap = 16, wrap = true, children = buttons}, ui.card{grow = 1, ui.scroll{id = 'log', grow = 1, ui.column{id = 'lines'}}}}
+    return ui.column{grow = 1, gap = 24, padding = 32, title, hint, ui.row{grow = 1, gap = 24, align = 'stretch',
+        ui.scroll{width = 560, grow = 0, align = 'stretch', ui.column{gap = 12, alignItems = 'stretch', children = buttons}},
+        ui.column{grow = 1, gap = 24, align = 'stretch',
+            ui.card{ui.scroll{height = Sample.kQueueHeight, self.queue:view()}},
+            ui.card{grow = 1, ui.scroll{id = 'log', grow = 1, height = 0, ui.column{id = 'lines'}}},
+        },
+    }}
 end
 
 -- Logs when the system takes the audio from the app and gives it back, how the mixer yields and the ambient mode of a watch.
@@ -250,7 +224,8 @@ function Sample:watchSystem()
 end
 
 function Sample:enter()
-    self.artwork = assets.bytes('logo.png')
+    self.queue = QueuePanel(self)
+    self.library = LibraryPanel(self)
 
     local actions = {
         {'Play or pause', function() self:toggle() end},
@@ -261,6 +236,12 @@ function Sample:enter()
         {'Stop', function() self:run('stop', audioPlayer.stopAsync) end},
         {'Play over the mixer', function() haylen.spawn(function() self:playOverMixer() end, {owner = self}) end},
     }
+    for _, panel in ipairs({self.queue, self.library}) do
+        for _, action in ipairs(panel:actions()) do
+            table.insert(actions, action)
+        end
+    end
+
     local buttons = {}
     for index, action in ipairs(actions) do
         buttons[index] = ui.button{id = 'action' .. index, text = action[1], onClick = action[2]}
@@ -277,11 +258,12 @@ function Sample:enter()
         end, {owner = self})
     end
     self:watchSystem()
-    self:addLibrary()
+    self.queue:start()
+    self.library:start()
 
     -- A car that browses the library starts the app without a window, and picks itself what plays.
     local play = haylen.launchReason() ~= 'mediaBrowser'
-    self:run('setQueue', function() return audioPlayer.setQueueAsync(self:tracks(), {play = play, owner = self}) end)
+    self:run('setQueue', function() return audioPlayer.setQueueAsync(Tracks.album(), {play = play, owner = self}) end)
     self:log(play and 'The queue plays and shows in the controls of the system.' or 'The queue waits for the car.')
 end
 

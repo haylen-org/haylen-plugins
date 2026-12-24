@@ -1,4 +1,5 @@
 -- The queue of the Audio Player plugin that plays through the mixer of the app, which `require('audio-player')` uses for the items that name a `sound`, and for every item where the platform has no player of its own, such as on Linux. Each item streams: a sound of the package through `assets.loadAsync`, a remote item through `audio.openStreamAsync` and a file of the storage of the app through `audio.newSound`. The queue loads the next item while the current one ends, and starts it in the frame after the current voice ended.
+local async = require('async')
 local assets = require('haylen.assets')
 local audio = require('haylen.audio')
 local events = require('haylen.events')
@@ -37,7 +38,7 @@ function MixerQueue.new(owner, report)
         progressTime = 0,
     }, MixerQueue)
 
-    timer.every(0, function(seconds) self:tick(seconds) end, {owner = owner, processMode = 'always', unscaled = true})
+    timer.every(0, function() self:tick() end, {owner = owner, processMode = 'always', unscaled = true})
     events.on('audioBuffering', function(event) self:hearBuffering(event) end, {owner = owner})
     return self
 end
@@ -51,16 +52,20 @@ function MixerQueue.load(item)
         return audio.openStreamAsync(item.url)
     end
 
-    return haylen.spawn(function()
-        local bytes, message = storage.readTextAsync(item.file):await()
+    return async.promise(function()
+        local bytes, message, failure = storage.readTextAsync(item.file):await()
         if not bytes then
-            error(message, 0)
+            error(failure or message, 0)
         end
         return audio.newSound(bytes, {stream = true})
-    end).promise
+    end)
 end
 
+-- Moves the item that plays to the bus, which the items after it play on too.
 function MixerQueue:setBus(bus)
+    if self.voice and self.voice.active then
+        self.voice.bus = bus
+    end
     self.bus = bus
 end
 
@@ -132,8 +137,9 @@ function MixerQueue:arrange(first)
     return 0
 end
 
+-- Plays a list of its own, since the module changes its list by itself.
 function MixerQueue:setQueue(items, index, position, play)
-    self.items = items
+    self.items = table.move(items, 1, #items, 1, {})
     self.slot = self:arrange(index)
     self:start(position, play)
 end
@@ -445,7 +451,7 @@ function MixerQueue:preload()
 end
 
 -- Moves the queue on in every frame: the next item once the voice ended, its load near the end of the voice and the progress twice a second.
-function MixerQueue:tick(seconds)
+function MixerQueue:tick()
     if self.state ~= 'playing' or not self.voice then
         return
     end
@@ -458,7 +464,7 @@ function MixerQueue:tick(seconds)
         self:preload()
     end
 
-    self.progressTime = self.progressTime - seconds
+    self.progressTime = self.progressTime - haylen.unscaledDelta()
     if self.progressTime <= 0 then
         self.progressTime = MixerQueue.kProgressInterval
         self.report('progress', {position = self:position(), duration = duration, buffered = duration})

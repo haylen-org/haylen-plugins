@@ -13,11 +13,11 @@ This folder is the Audio Player plugin of Haylen: one queue of items for the who
 - The engine owns the audio focus: the module holds a `playback` session request of `haylen.audio` while the queue plays, ExoPlayer leaves the focus alone, and the module pauses the player of the platform on `audioInterrupted` and plays it again on `audioResumed`.
 - While the mixer plays the queue, the module shows it in the controls with `showMixer` and plays the commands of the controls itself, and while the player of the platform plays, the native part plays them. Every command reaches the app as the event `command`.
 - The library is Lua: the native part of Android keeps a copy of the folders it served, asks the module for what it lacks with `libraryRequested` and waits `libraryWait` seconds for an answer. A request that comes before the app added its library waits for it, since a car starts a closed app through the media service, and the root answers at once with a placeholder that lists the root of the library, because the legacy browsers of Android wait for the root on the main thread.
-- Every change updates `README.md`, which documents the complete Lua API, the setup of each platform and what each platform answers, and the sample in `sample/`, which plays a queue in the controls, lists it in the library, plays a file over the mixer, runs on a watch and in a car through its build profiles and logs every event and command.
+- Every change updates `README.md`, which documents the complete Lua API, the setup of each platform and what each platform answers, and the sample in `sample/`, which plays a queue in the controls, calls every function of the Lua API, lists the queue in the library, plays a file over the mixer, runs on a watch and in a car through its build profiles and logs every event and command.
 
 ## Verify
 
-- Lua: `luac -p source/*.lua sample/source/main.lua`.
+- Lua: `luac -p source/*.lua sample/source/*.lua`.
 - Web: `node --check web/audio-player.js`.
 - Apple: `swiftc -typecheck` of `apple/*.swift` with the Swift helpers and the plugin headers of the engine, for the SDKs of iOS, Mac Catalyst, tvOS, visionOS and macOS.
 - Android: a compile of the Kotlin and the lint of the module against the `haylen-plugin-api` library of the engine. The file `android/verification-metadata.xml` lists the hashes of what Media3 adds to the libraries of an app, and changes with every update of Media3.
