@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -8,27 +9,27 @@
 #include <nlohmann/json.hpp>
 
 #include "BluetoothFailure.hpp"
+#include "BluetoothReplies.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
 namespace bluetooth {
 
-// The way back to the app: the answers of calls, the events and the log lines of the plugin, written as JSON for the services of the process, which outlive every engine, so every method may run on any thread.
+// The way back to the app: the answers of calls, the events and the log lines of the plugin, written as JSON, so every method may run on any thread.
 class BluetoothBridge final {
   public:
     using Json = nlohmann::json;
 
-    // The services of the process that the engine part hands the bridge once.
+    // The services of the engine that the engine part hands the bridge.
     struct Services {
-        HaylenObject replies{};
         HaylenObject log{};
     };
 
     // How the app receives an event: on its own, or in the one list of its name in each frame.
     enum class Delivery { Single, Batched };
 
-    explicit BluetoothBridge(const Services& value);
+    BluetoothBridge(std::shared_ptr<BluetoothReplies> engine, const Services& value);
 
     void succeed(std::uint64_t call, const Json& result) const;
     // Answers with a result whose JSON names the bytes as `{"$bytes": 0}`.
@@ -47,6 +48,7 @@ class BluetoothBridge final {
     void resolve(std::uint64_t call, bool ok, const Json& value, std::span<const HaylenBytes> buffers) const;
     void send(std::string_view event, const Json& payload, Delivery delivery, std::span<const HaylenBytes> buffers) const;
 
+    std::shared_ptr<BluetoothReplies> replies;
     Services services;
 };
 

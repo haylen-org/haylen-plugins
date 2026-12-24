@@ -12,6 +12,8 @@ The Bluetooth plugin makes a [Haylen](https://github.com/haylen-org/haylen) app 
 
 The engine part of `engine/` is a plugin of the plugin contract of the engine, which `parts.engine` of `plugin.json` names for Windows and Linux. The tooling builds it with CMake against the SDK of the engine, which gives it the C headers of the plugin contract and nlohmann/json, with which it reads and writes the JSON of every call and event. Every app of the plugin on Windows and Linux links it in, and it joins every engine of the app and answers the methods of the plugin.
 
+On Windows and Linux the scan and the connections of an app end with the app that made them, also when the app restarts or when an app embedded in it ends, so an app connects again after each start. The device then disconnects unless another app connected it first.
+
 ## Installation
 
 ```sh

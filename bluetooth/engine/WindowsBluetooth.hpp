@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -22,10 +23,15 @@
 
 namespace bluetooth {
 
-// The central of Bluetooth Low Energy on Windows, through the Windows Runtime, called with C++/WinRT, whose headers come with the Windows SDK: `BluetoothLEAdvertisementWatcher` scans, a `GattSession` that maintains its connection connects, and the GATT objects of `BluetoothLEDevice` read, write and notify. Windows gates Bluetooth Low Energy behind no permission for desktop apps, so the permission `bluetooth` tells whether the computer has an adapter with Bluetooth Low Energy. The requests run on a thread of the plugin in the multithreaded apartment, which alone touches the state of the plugin, and the events of the Windows Runtime post their work to that thread too.
+// The central of Bluetooth Low Energy on Windows, through the Windows Runtime, called with C++/WinRT, whose headers come with the Windows SDK: `BluetoothLEAdvertisementWatcher` scans, a `GattSession` that maintains its connection connects, and the GATT objects of `BluetoothLEDevice` read, write and notify. Windows gates Bluetooth Low Energy behind no permission for desktop apps, so the permission `bluetooth` tells whether the computer has an adapter with Bluetooth Low Energy. The requests run on a thread of the plugin in the multithreaded apartment, which alone touches the state of the plugin. The events of the Windows Runtime post their work to that thread too and hold it weakly, since one may still run after the plugin ended.
 class WindowsBluetooth final {
   public:
     explicit WindowsBluetooth(const BluetoothBridge& owner);
+    WindowsBluetooth(const WindowsBluetooth&) = delete;
+    WindowsBluetooth& operator=(const WindowsBluetooth&) = delete;
+
+    // Ends the scan and the connections of the plugin on its thread and waits for the end of the thread.
+    ~WindowsBluetooth();
 
     // Hands the request to the thread of the plugin. It runs on the frame thread.
     void submit(BluetoothRequest request);
@@ -107,8 +113,8 @@ class WindowsBluetooth final {
     [[nodiscard]] std::optional<Answer> dispatch(const BluetoothRequest& request);
     void resolve(std::uint64_t call, const Answer& answer) const;
 
-    [[nodiscard]] static Answer permission();
-    static void ready();
+    [[nodiscard]] Answer permission() const;
+    void ready() const;
 
     [[nodiscard]] std::optional<Answer> scan(const BluetoothRequest& request);
     void endScan();
@@ -128,13 +134,13 @@ class WindowsBluetooth final {
 
     [[nodiscard]] Connection& connectedDevice(const std::string& id);
     static void check(Status status, const winrt::Windows::Foundation::IReference<std::uint8_t>& protocolError, const std::string& id);
-    static void discoverServices(Connection& entry);
+    void discoverServices(Connection& entry) const;
     [[nodiscard]] Answer services(const std::string& id);
-    [[nodiscard]] static Service& findService(Connection& entry, const std::string& uuid);
-    static std::map<std::string, Characteristic>& discoverCharacteristics(Connection& entry, const std::string& serviceUuid);
+    [[nodiscard]] Service& findService(Connection& entry, const std::string& uuid) const;
+    std::map<std::string, Characteristic>& discoverCharacteristics(Connection& entry, const std::string& serviceUuid) const;
     [[nodiscard]] static bool has(Properties properties, Properties flag);
     [[nodiscard]] Answer characteristics(const std::string& id, const std::string& service);
-    [[nodiscard]] static Characteristic findCharacteristic(Connection& entry, const std::string& service, const std::string& uuid);
+    [[nodiscard]] Characteristic findCharacteristic(Connection& entry, const std::string& service, const std::string& uuid) const;
     [[nodiscard]] Answer read(const BluetoothRequest& request);
     [[nodiscard]] Answer write(const BluetoothRequest& request);
     // Writes the configuration of the characteristic on the device, with notifications where it notifies and indications where it only indicates, and sends every value it notifies as the batched event `bluetooth.changed`.
@@ -148,7 +154,7 @@ class WindowsBluetooth final {
     [[nodiscard]] static std::vector<std::uint8_t> copyBytes(const Buffer& buffer);
 
     const BluetoothBridge& bridge;
-    WindowsBluetoothWorker worker;
+    std::shared_ptr<WindowsBluetoothWorker> worker = std::make_shared<WindowsBluetoothWorker>();
 
     // The state that only the thread of the plugin touches.
     std::optional<Scan> scanning;

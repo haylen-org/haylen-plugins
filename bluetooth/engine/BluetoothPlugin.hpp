@@ -21,7 +21,6 @@ class BluetoothPlugin final {
   public:
     static constexpr std::array<std::string_view, BluetoothRequest::kMethods.size()> kMethods = BluetoothRequest::names();
 
-    // The plugin lives as long as the process, since its thread and its connections outlive the restarts of the app.
     explicit BluetoothPlugin(const BluetoothBridge& value);
     BluetoothPlugin(const BluetoothPlugin&) = delete;
     BluetoothPlugin& operator=(const BluetoothPlugin&) = delete;

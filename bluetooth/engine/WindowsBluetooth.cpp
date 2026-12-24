@@ -4,6 +4,7 @@
 #include <charconv>
 #include <cstring>
 #include <format>
+#include <memory>
 #include <string_view>
 #include <utility>
 
@@ -29,9 +30,23 @@ using winrt::Windows::Foundation::IReference;
 
 WindowsBluetooth::WindowsBluetooth(const BluetoothBridge& owner) : bridge(owner) {}
 
+WindowsBluetooth::~WindowsBluetooth() {
+    // clang-format off
+    worker->end([this] {
+        if (scanning) {
+            dropScan();
+        }
+        while (!devices.empty()) {
+            const std::string id = devices.begin()->first;
+            close(id);
+        }
+    });
+    // clang-format on
+}
+
 void WindowsBluetooth::submit(BluetoothRequest request) {
     // clang-format off
-    worker.post([this, request = std::move(request)] {
+    worker->post([this, request = std::move(request)] {
         run(request);
     });
     // clang-format on
@@ -39,7 +54,7 @@ void WindowsBluetooth::submit(BluetoothRequest request) {
 
 void WindowsBluetooth::cancel(std::uint64_t call) {
     // clang-format off
-    worker.post([this, call] {
+    worker->post([this, call] {
         giveUp(call);
     });
     // clang-format on
@@ -103,8 +118,8 @@ void WindowsBluetooth::resolve(std::uint64_t call, const Answer& answer) const {
 }
 
 // The permission `bluetooth`, which Windows grants every desktop app on a computer with Bluetooth Low Energy, and a computer without it fails the call with the code `unsupported`.
-WindowsBluetooth::Answer WindowsBluetooth::permission() {
-    const BluetoothAdapter adapter = BluetoothAdapter::GetDefaultAsync().get();
+WindowsBluetooth::Answer WindowsBluetooth::permission() const {
+    const BluetoothAdapter adapter = worker->finish(BluetoothAdapter::GetDefaultAsync());
     if (!adapter) {
         throw BluetoothFailure{"unsupported", "This computer has no Bluetooth adapter."};
     }
@@ -115,12 +130,12 @@ WindowsBluetooth::Answer WindowsBluetooth::permission() {
 }
 
 // Fails the call unless the computer has an adapter with Bluetooth Low Energy whose radio is on.
-void WindowsBluetooth::ready() {
-    const BluetoothAdapter adapter = BluetoothAdapter::GetDefaultAsync().get();
+void WindowsBluetooth::ready() const {
+    const BluetoothAdapter adapter = worker->finish(BluetoothAdapter::GetDefaultAsync());
     if (!adapter || !adapter.IsLowEnergySupported()) {
         throw BluetoothFailure{"unsupported", "This computer has no Bluetooth Low Energy."};
     }
-    const auto radio = adapter.GetRadioAsync().get();
+    const auto radio = worker->finish(adapter.GetRadioAsync());
     if (radio && radio.State() != RadioState::On) {
         throw BluetoothFailure{"poweredOff", "Bluetooth is off. The person turns it on in the settings of the system."};
     }
@@ -138,20 +153,25 @@ std::optional<WindowsBluetooth::Answer> WindowsBluetooth::scan(const BluetoothRe
     running.watcher.ScanningMode(BluetoothLEScanningMode::Active);
 
     const std::uint64_t generation = running.generation;
+    const std::weak_ptr<WindowsBluetoothWorker> thread = worker;
     // clang-format off
-    running.received = running.watcher.Received(winrt::auto_revoke, [this, generation](const Watcher&, const Received& args) {
-        worker.post([this, generation, args] { saw(generation, args); });
+    running.received = running.watcher.Received(winrt::auto_revoke, [this, generation, thread](const Watcher&, const Received& args) {
+        if (const auto living = thread.lock()) {
+            living->post([this, generation, args] { saw(generation, args); });
+        }
     });
-    running.stopped = running.watcher.Stopped(winrt::auto_revoke, [this, generation](const Watcher&, const BluetoothLEAdvertisementWatcherStoppedEventArgs& args) {
+    running.stopped = running.watcher.Stopped(winrt::auto_revoke, [this, generation, thread](const Watcher&, const BluetoothLEAdvertisementWatcherStoppedEventArgs& args) {
         const BluetoothError error = args.Error();
-        worker.post([this, generation, error] { stoppedScan(generation, error); });
+        if (const auto living = thread.lock()) {
+            living->post([this, generation, error] { stoppedScan(generation, error); });
+        }
     });
     // clang-format on
     running.watcher.Start();
 
     const auto duration = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(request.seconds));
     // clang-format off
-    worker.postAfter(duration, [this, generation] {
+    worker->postAfter(duration, [this, generation] {
         if (scanning && scanning->generation == generation) {
             endScan();
         }
@@ -285,13 +305,16 @@ std::optional<WindowsBluetooth::Answer> WindowsBluetooth::connect(std::uint64_t 
     entry.device = openDevice(id);
     entry.attempt = ++attempts;
     entry.connecting.push_back(call);
+    const std::weak_ptr<WindowsBluetoothWorker> thread = worker;
     // clang-format off
-    entry.statusChanges = entry.device.ConnectionStatusChanged(winrt::auto_revoke, [this, id](const Device& device, const IInspectable&) {
+    entry.statusChanges = entry.device.ConnectionStatusChanged(winrt::auto_revoke, [this, id, thread](const Device& device, const IInspectable&) {
         const bool isConnected = device.ConnectionStatus() == BluetoothConnectionStatus::Connected;
-        worker.post([this, id, isConnected] { changedStatus(id, isConnected); });
+        if (const auto living = thread.lock()) {
+            living->post([this, id, isConnected] { changedStatus(id, isConnected); });
+        }
     });
     // clang-format on
-    entry.session = Session::FromDeviceIdAsync(entry.device.BluetoothDeviceId()).get();
+    entry.session = worker->finish(Session::FromDeviceIdAsync(entry.device.BluetoothDeviceId()));
     entry.session.MaintainConnection(true);
 
     const std::uint64_t attempt = entry.attempt;
@@ -302,7 +325,7 @@ std::optional<WindowsBluetooth::Answer> WindowsBluetooth::connect(std::uint64_t 
         return std::nullopt;
     }
     // clang-format off
-    worker.postAfter(kConnectBound, [this, id, attempt] {
+    worker->postAfter(kConnectBound, [this, id, attempt] {
         const auto waiting = devices.find(id);
         if (waiting == devices.end() || waiting->second.attempt != attempt || waiting->second.connected) {
             return;
@@ -336,9 +359,9 @@ WindowsBluetooth::Device WindowsBluetooth::openDevice(const std::string& id) con
     Device device{nullptr};
     const auto type = addressTypes.find(*address);
     if (type == addressTypes.end()) {
-        device = Device::FromBluetoothAddressAsync(*address).get();
+        device = worker->finish(Device::FromBluetoothAddressAsync(*address));
     } else {
-        device = Device::FromBluetoothAddressAsync(*address, type->second).get();
+        device = worker->finish(Device::FromBluetoothAddressAsync(*address, type->second));
     }
     if (!device) {
         throw unknown;
@@ -445,8 +468,8 @@ void WindowsBluetooth::check(Status status, const IReference<std::uint8_t>& prot
 }
 
 // Finds the services of the device, which Windows reads from the device each time, and keeps them for the calls that follow.
-void WindowsBluetooth::discoverServices(Connection& entry) {
-    const auto result = entry.device.GetGattServicesAsync(BluetoothCacheMode::Uncached).get();
+void WindowsBluetooth::discoverServices(Connection& entry) const {
+    const auto result = worker->finish(entry.device.GetGattServicesAsync(BluetoothCacheMode::Uncached));
     check(result.Status(), result.ProtocolError(), entry.id);
     for (auto& [uuid, service] : entry.services) {
         service.Close();
@@ -468,7 +491,7 @@ WindowsBluetooth::Answer WindowsBluetooth::services(const std::string& id) {
     return {uuids, std::nullopt};
 }
 
-WindowsBluetooth::Service& WindowsBluetooth::findService(Connection& entry, const std::string& uuid) {
+WindowsBluetooth::Service& WindowsBluetooth::findService(Connection& entry, const std::string& uuid) const {
     if (!entry.services.contains(uuid)) {
         discoverServices(entry);
     }
@@ -479,9 +502,9 @@ WindowsBluetooth::Service& WindowsBluetooth::findService(Connection& entry, cons
     return found->second;
 }
 
-std::map<std::string, WindowsBluetooth::Characteristic>& WindowsBluetooth::discoverCharacteristics(Connection& entry, const std::string& serviceUuid) {
+std::map<std::string, WindowsBluetooth::Characteristic>& WindowsBluetooth::discoverCharacteristics(Connection& entry, const std::string& serviceUuid) const {
     Service& service = findService(entry, serviceUuid);
-    const auto result = service.GetCharacteristicsAsync(BluetoothCacheMode::Uncached).get();
+    const auto result = worker->finish(service.GetCharacteristicsAsync(BluetoothCacheMode::Uncached));
     check(result.Status(), result.ProtocolError(), entry.id);
     std::map<std::string, Characteristic>& known = entry.characteristics[serviceUuid];
     known.clear();
@@ -518,7 +541,7 @@ WindowsBluetooth::Answer WindowsBluetooth::characteristics(const std::string& id
     return {list, std::nullopt};
 }
 
-WindowsBluetooth::Characteristic WindowsBluetooth::findCharacteristic(Connection& entry, const std::string& service, const std::string& uuid) {
+WindowsBluetooth::Characteristic WindowsBluetooth::findCharacteristic(Connection& entry, const std::string& service, const std::string& uuid) const {
     const auto known = entry.characteristics.find(service);
     if (known != entry.characteristics.end() && known->second.contains(uuid)) {
         return known->second.at(uuid);
@@ -534,7 +557,7 @@ WindowsBluetooth::Characteristic WindowsBluetooth::findCharacteristic(Connection
 WindowsBluetooth::Answer WindowsBluetooth::read(const BluetoothRequest& request) {
     Connection& entry = connectedDevice(request.id);
     const Characteristic characteristic = findCharacteristic(entry, request.service, request.characteristic);
-    const auto result = characteristic.ReadValueAsync(BluetoothCacheMode::Uncached).get();
+    const auto result = worker->finish(characteristic.ReadValueAsync(BluetoothCacheMode::Uncached));
     check(result.Status(), result.ProtocolError(), request.id);
     return {{{"value", {{"$bytes", 0}}}}, copyBytes(result.Value())};
 }
@@ -550,7 +573,7 @@ WindowsBluetooth::Answer WindowsBluetooth::write(const BluetoothRequest& request
         std::memcpy(buffer.data(), data.data(), data.size());
     }
     const GattWriteOption option = request.response ? GattWriteOption::WriteWithResponse : GattWriteOption::WriteWithoutResponse;
-    const auto result = characteristic.WriteValueWithResultAsync(buffer, option).get();
+    const auto result = worker->finish(characteristic.WriteValueWithResultAsync(buffer, option));
     check(result.Status(), result.ProtocolError(), request.id);
     return {Json::object(), std::nullopt};
 }
@@ -572,7 +595,7 @@ WindowsBluetooth::Answer WindowsBluetooth::setNotify(const BluetoothRequest& req
     if (enabled) {
         configuration = notifies ? GattClientCharacteristicConfigurationDescriptorValue::Notify : GattClientCharacteristicConfigurationDescriptorValue::Indicate;
     }
-    const auto result = characteristic.WriteClientCharacteristicConfigurationDescriptorWithResultAsync(configuration).get();
+    const auto result = worker->finish(characteristic.WriteClientCharacteristicConfigurationDescriptorWithResultAsync(configuration));
     check(result.Status(), result.ProtocolError(), request.id);
     if (!enabled) {
         entry.subscriptions.erase(key);
@@ -583,9 +606,9 @@ WindowsBluetooth::Answer WindowsBluetooth::setNotify(const BluetoothRequest& req
     Subscription subscription;
     subscription.characteristic = characteristic;
     // clang-format off
-    subscription.changes = characteristic.ValueChanged(winrt::auto_revoke, [this, payload](const Characteristic&, const GattValueChangedEventArgs& args) {
+    subscription.changes = characteristic.ValueChanged(winrt::auto_revoke, [target = bridge, payload](const Characteristic&, const GattValueChangedEventArgs& args) {
         const std::vector<std::uint8_t> value = copyBytes(args.CharacteristicValue());
-        bridge.emitWithBytes("bluetooth.changed", payload, value, BluetoothBridge::Delivery::Batched);
+        target.emitWithBytes("bluetooth.changed", payload, value, BluetoothBridge::Delivery::Batched);
     });
     // clang-format on
     entry.subscriptions.emplace(key, std::move(subscription));

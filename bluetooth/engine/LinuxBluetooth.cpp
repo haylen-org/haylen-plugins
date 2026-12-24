@@ -4,7 +4,6 @@
 #include <array>
 #include <cstddef>
 #include <string_view>
-#include <thread>
 #include <utility>
 
 namespace bluetooth {
@@ -38,63 +37,36 @@ std::string LinuxBluetooth::BusError::text() const {
     return value.message != nullptr ? value.message : value.name;
 }
 
-LinuxBluetooth::LinuxBluetooth(const BluetoothBridge& owner) : bridge(owner) {
-    connectBus();
-}
+LinuxBluetooth::LinuxBluetooth(const BluetoothBridge& owner) : bridge(owner), thread(&LinuxBluetooth::loop, this) {}
 
-void LinuxBluetooth::connectBus() {
-    dbus_threads_init_default();
-
-    BusError error;
-    DBusConnection* connection = dbus_bus_get_private(DBUS_BUS_SYSTEM, &error.value);
-    if (connection == nullptr) {
-        busFailure = "The system bus is not reachable, so the app reaches no Bluetooth: " + error.text();
-        return;
+LinuxBluetooth::~LinuxBluetooth() {
+    {
+        const std::lock_guard<std::mutex> guard(lock);
+        ending = true;
     }
-    dbus_connection_set_exit_on_disconnect(connection, FALSE);
-    dbus_bus_add_match(connection, kPropertiesMatch, nullptr);
-    dbus_bus_add_match(connection, kAddedMatch, nullptr);
-    dbus_connection_add_filter(connection, &LinuxBluetooth::filter, this, nullptr);
-    bus.reset(connection);
-
-    std::thread(&LinuxBluetooth::loop, this).detach();
+    wake.notify_one();
+    thread.join();
 }
 
 void LinuxBluetooth::submit(BluetoothRequest request) {
-    if (!bus) {
-        answerWithoutBus(request);
-        return;
-    }
-
-    const std::uint64_t call = request.call;
-    if (!enqueue(std::move(request))) {
-        bridge.fail(call, {"failed", kBusGone});
-    }
-}
-
-void LinuxBluetooth::answerWithoutBus(const BluetoothRequest& request) const {
-    if (request.kind == Kind::StopScan || request.kind == Kind::Disconnect) {
-        bridge.succeed(request.call, Json::object());
-        return;
-    }
-    bridge.fail(request.call, {"unsupported", busFailure});
+    enqueue(std::move(request));
 }
 
 void LinuxBluetooth::cancel(std::uint64_t call) {
-    if (!bus) {
-        return;
-    }
-    // A cancel that comes after the bus went away has nothing left to stop.
     enqueue(Cancel{call});
 }
 
-bool LinuxBluetooth::enqueue(Job job) {
-    const std::lock_guard<std::mutex> guard(lock);
-    if (busLost) {
-        return false;
+void LinuxBluetooth::enqueue(Job job) {
+    {
+        const std::lock_guard<std::mutex> guard(lock);
+        queue.push_back(std::move(job));
     }
-    queue.push_back(std::move(job));
-    return true;
+    wake.notify_one();
+}
+
+void LinuxBluetooth::waitForJob() {
+    std::unique_lock<std::mutex> guard(lock);
+    wake.wait(guard, [this] { return ending || !queue.empty(); });
 }
 
 std::deque<LinuxBluetooth::Job> LinuxBluetooth::takeAll() {
@@ -105,30 +77,110 @@ std::deque<LinuxBluetooth::Job> LinuxBluetooth::takeAll() {
 }
 
 void LinuxBluetooth::loop() {
-    while (dbus_connection_read_write_dispatch(bus.get(), kPollMilliseconds) != FALSE) {
-        for (const Job& job : takeAll()) {
-            if (const auto* cancelled = std::get_if<Cancel>(&job)) {
-                cancelCall(cancelled->call);
-                continue;
-            }
-            run(std::get<BluetoothRequest>(job));
+    waitForJob();
+    if (ending) {
+        return;
+    }
+
+    connectBus();
+    while (!ending) {
+        if (!bus) {
+            waitForJob();
+        } else if (dbus_connection_read_write(bus.get(), kPollMilliseconds) == FALSE) {
+            loseBus();
         }
+        receive();
+        runJobs();
         checkDeadlines();
     }
-    failQueue();
+    leave();
 }
 
-// Fails every request that waits once the system bus went away, so no call stays without an answer.
-void LinuxBluetooth::failQueue() {
-    {
-        const std::lock_guard<std::mutex> guard(lock);
-        busLost = true;
+// The threads of several engines may reach libdbus at once, so each one sets up its locks before anything else.
+void LinuxBluetooth::connectBus() {
+    dbus_threads_init_default();
+
+    BusError error;
+    bus.reset(dbus_bus_get_private(DBUS_BUS_SYSTEM, &error.value));
+    if (!bus) {
+        unreachable = BluetoothFailure{"unsupported", "The system bus is not reachable, so the app reaches no Bluetooth: " + error.text()};
+        return;
     }
+
+    dbus_connection_set_exit_on_disconnect(bus.get(), FALSE);
+    dbus_bus_add_match(bus.get(), kPropertiesMatch, nullptr);
+    dbus_bus_add_match(bus.get(), kAddedMatch, nullptr);
+}
+
+void LinuxBluetooth::answerWithoutBus(const BluetoothRequest& request) const {
+    if (request.kind == Kind::StopScan || request.kind == Kind::Disconnect) {
+        bridge.succeed(request.call, Json::object());
+        return;
+    }
+    bridge.fail(request.call, *unreachable);
+}
+
+void LinuxBluetooth::runJobs() {
     for (const Job& job : takeAll()) {
-        if (const auto* request = std::get_if<BluetoothRequest>(&job)) {
-            bridge.fail(request->call, {"failed", kBusGone});
+        if (ending) {
+            return;
+        }
+        if (const auto* cancelled = std::get_if<Cancel>(&job)) {
+            cancelCall(cancelled->call);
+            continue;
+        }
+
+        const auto& request = std::get<BluetoothRequest>(job);
+        if (bus) {
+            run(request);
+        } else {
+            answerWithoutBus(request);
         }
     }
+}
+
+// Fails every call that waits for BlueZ once the system bus went away, so no call stays without an answer.
+void LinuxBluetooth::loseBus() {
+    unreachable = BluetoothFailure{"failed", "The system bus went away, so BlueZ cannot be reached."};
+    for (const auto& [serial, pending] : operations) {
+        if (pending.kind != Kind::Connect) {
+            bridge.fail(pending.call, *unreachable);
+        }
+    }
+    for (const Waiter& waiter : waiters) {
+        bridge.fail(waiter.call, *unreachable);
+    }
+    if (scan) {
+        bridge.succeed(scan->call, Json::object());
+    }
+    for (const auto& [path, link] : connected) {
+        bridge.emit("bluetooth.disconnected", {{"id", link.id}, {"reason", unreachable->message}});
+    }
+
+    operations.clear();
+    waiters.clear();
+    scan.reset();
+    connected.clear();
+    disconnecting.clear();
+    subscriptions.clear();
+    backlog.clear();
+    bus.reset();
+}
+
+void LinuxBluetooth::leave() {
+    if (!bus) {
+        return;
+    }
+    for (const Waiter& waiter : waiters) {
+        sendDisconnect(waiter.path);
+    }
+    for (const auto& [path, link] : connected) {
+        if (link.opened) {
+            sendDisconnect(path);
+        }
+    }
+    dbus_connection_flush(bus.get());
+    bus.reset();
 }
 
 void LinuxBluetooth::run(const BluetoothRequest& request) {
@@ -299,16 +351,16 @@ void LinuxBluetooth::runCharacteristics(const BluetoothRequest& request, const s
 }
 
 void LinuxBluetooth::runRead(const BluetoothRequest& request, const BluezObject& characteristic) {
-    Message message = newCall(characteristic.path, BluezObject::kCharacteristicInterface, "ReadValue");
+    const Message message = newCall(characteristic.path, BluezObject::kCharacteristicInterface, "ReadValue");
     DBusMessageIter arguments;
     dbus_message_iter_init_append(message.get(), &arguments);
     appendEmptyOptions(&arguments);
-    send(std::move(message), Kind::Read, request.call, characteristic.path, request.id);
+    send(message, Kind::Read, request.call, characteristic.path, request.id);
 }
 
 // Writes with the type `request`, which the device confirms, or `command`, which it does not.
 void LinuxBluetooth::runWrite(const BluetoothRequest& request, const BluezObject& characteristic) {
-    Message message = newCall(characteristic.path, BluezObject::kCharacteristicInterface, "WriteValue");
+    const Message message = newCall(characteristic.path, BluezObject::kCharacteristicInterface, "WriteValue");
     DBusMessageIter arguments;
     DBusMessageIter bytes;
     DBusMessageIter options;
@@ -321,7 +373,7 @@ void LinuxBluetooth::runWrite(const BluetoothRequest& request, const BluezObject
     dbus_message_iter_open_container(&arguments, DBUS_TYPE_ARRAY, "{sv}", &options);
     appendOption(&options, "type", DBUS_TYPE_STRING, "s", &type);
     dbus_message_iter_close_container(&arguments, &options);
-    send(std::move(message), Kind::Write, request.call, characteristic.path, request.id);
+    send(message, Kind::Write, request.call, characteristic.path, request.id);
 }
 
 // The app subscribes once per characteristic. A subscription counts before BlueZ answers, since the first value may come before the reply.
@@ -344,7 +396,7 @@ void LinuxBluetooth::runNotify(const BluetoothRequest& request, const BluezObjec
 }
 
 // Answers the permission `bluetooth`. BlueZ shows no prompt, so the app holds the permission while BlueZ runs with an adapter and the policy of the bus lets the app reach it, and a computer without BlueZ or an adapter fails the call with the code `unsupported`.
-void LinuxBluetooth::runPermission(const BluetoothRequest& request) const {
+void LinuxBluetooth::runPermission(const BluetoothRequest& request) {
     std::vector<BluezObject> objects;
     try {
         objects = load();
@@ -370,23 +422,31 @@ LinuxBluetooth::Message LinuxBluetooth::newCall(const std::string& path, const c
     return Message(dbus_message_new_method_call(kService, path.c_str(), interface, member));
 }
 
-LinuxBluetooth::Message LinuxBluetooth::query(Message message) const {
+LinuxBluetooth::Message LinuxBluetooth::query(const Message& message) {
+    dbus_uint32_t serial = 0;
+    dbus_connection_send(bus.get(), message.get(), &serial);
+
     BusError error;
-    Message reply(dbus_connection_send_with_reply_and_block(bus.get(), message.get(), kQueryMilliseconds, &error.value));
-    if (!reply) {
-        throw describe(error);
+    const Clock::time_point deadline = Clock::now() + kQueryBound;
+    while (!ending && Clock::now() < deadline && dbus_connection_read_write(bus.get(), kPollMilliseconds) != FALSE) {
+        while (Message arrived{dbus_connection_pop_message(bus.get())}) {
+            if (dbus_message_get_reply_serial(arrived.get()) != serial) {
+                backlog.push_back(std::move(arrived));
+                continue;
+            }
+            if (dbus_set_error_from_message(&error.value, arrived.get()) != FALSE) {
+                throw describe(error);
+            }
+            return arrived;
+        }
     }
-    return reply;
+    throw BluetoothFailure{"failed", "BlueZ gave no reply."};
 }
 
-void LinuxBluetooth::send(Message message, Kind kind, std::uint64_t call, const std::string& path, const std::string& id) {
-    auto pending = std::make_unique<Pending>(Pending{.owner = this, .kind = kind, .call = call, .path = path, .id = id});
-    DBusPendingCall* waiting = nullptr;
-    if (dbus_connection_send_with_reply(bus.get(), message.get(), &waiting, kOperationMilliseconds) == FALSE || waiting == nullptr) {
-        bridge.fail(call, {"failed", "The system bus is gone, so BlueZ cannot be reached."});
-        return;
-    }
-    dbus_pending_call_set_notify(waiting, &LinuxBluetooth::replied, pending.release(), &LinuxBluetooth::releasePending);
+void LinuxBluetooth::send(const Message& message, Kind kind, std::uint64_t call, const std::string& path, const std::string& id) {
+    dbus_uint32_t serial = 0;
+    dbus_connection_send(bus.get(), message.get(), &serial);
+    operations.emplace(serial, Pending{.kind = kind, .call = call, .path = path, .id = id, .deadline = Clock::now() + kOperationBound});
 }
 
 void LinuxBluetooth::sendDisconnect(const std::string& path) const {
@@ -407,7 +467,7 @@ BluetoothFailure LinuxBluetooth::describe(const BusError& error) {
 }
 
 // Reads every object of BlueZ through `GetManagedObjects`.
-std::vector<BluezObject> LinuxBluetooth::load() const {
+std::vector<BluezObject> LinuxBluetooth::load() {
     const Message reply = query(newCall("/", kObjectManagerInterface, "GetManagedObjects"));
     std::vector<BluezObject> objects;
     DBusMessageIter arguments;
@@ -433,7 +493,7 @@ std::vector<BluezObject> LinuxBluetooth::load() const {
 }
 
 // The adapter of the computer, which must be on.
-const BluezObject& LinuxBluetooth::readyAdapter(const std::vector<BluezObject>& objects) const {
+const BluezObject& LinuxBluetooth::readyAdapter(const std::vector<BluezObject>& objects) {
     const BluezObject* adapter = firstAdapter(objects);
     if (adapter == nullptr) {
         throw BluetoothFailure{"unsupported", "This computer has no Bluetooth adapter."};
@@ -617,7 +677,9 @@ void LinuxBluetooth::endScan(bool answering) {
     try {
         query(newCall(ended.adapter, BluezObject::kAdapterInterface, "StopDiscovery"));
     } catch (const BluetoothFailure& failure) {
-        bridge.log(HAYLEN_CORE_LOG_LEVEL_WARNING, "The scan of Bluetooth did not stop cleanly: " + failure.message);
+        if (!ending) {
+            bridge.log(HAYLEN_CORE_LOG_LEVEL_WARNING, "The scan of Bluetooth did not stop cleanly: " + failure.message);
+        }
     }
     if (answering) {
         bridge.succeed(ended.call, Json::object());
@@ -657,7 +719,7 @@ void LinuxBluetooth::finishConnect(std::uint64_t call) {
         return;
     }
     const Waiter waiter = *takeWaiter(call);
-    connected.try_emplace(waiter.path, waiter.id);
+    connected.try_emplace(waiter.path, Link{.id = waiter.id, .opened = waiter.opened});
 
     const Json name = waiter.name ? Json(*waiter.name) : Json(nullptr);
     bridge.succeed(call, {{"id", waiter.id}, {"name", name}});
@@ -671,15 +733,15 @@ void LinuxBluetooth::failConnect(std::uint64_t call, const std::string& reason) 
 }
 
 // Reads whether BlueZ resolved the services of a device whose `Connect` returned, since the change may have come before.
-void LinuxBluetooth::checkResolved(Waiter& waiter) const {
-    Message message = newCall(waiter.path, kPropertiesInterface, "Get");
+void LinuxBluetooth::checkResolved(Waiter& waiter) {
+    const Message message = newCall(waiter.path, kPropertiesInterface, "Get");
     const char* interface = BluezObject::kDeviceInterface;
     const char* property = "ServicesResolved";
     dbus_message_append_args(message.get(), DBUS_TYPE_STRING, &interface, DBUS_TYPE_STRING, &property, DBUS_TYPE_INVALID);
 
     Message reply;
     try {
-        reply = query(std::move(message));
+        reply = query(message);
     } catch (const BluetoothFailure&) {
         return;
     }
@@ -690,23 +752,34 @@ void LinuxBluetooth::checkResolved(Waiter& waiter) const {
     waiter.resolved = BluezObject::readBool(&value);
 }
 
-// Answers the call of an operation once BlueZ replied, on the thread of the bus.
-void LinuxBluetooth::replied(DBusPendingCall* waiting, void* user) {
-    const auto& pending = *static_cast<const Pending*>(user);
-    const Message reply(dbus_pending_call_steal_reply(waiting));
-    BusError error;
-    if (!reply) {
-        dbus_set_error_const(&error.value, DBUS_ERROR_NO_REPLY, "BlueZ gave no reply.");
-    } else {
-        dbus_set_error_from_message(&error.value, reply.get());
+void LinuxBluetooth::receive() {
+    while (!backlog.empty()) {
+        const Message message = std::move(backlog.front());
+        backlog.pop_front();
+        handle(message.get());
     }
-
-    pending.owner->answer(pending, reply.get(), error);
-    dbus_pending_call_unref(waiting);
+    while (bus && backlog.empty()) {
+        const Message message(dbus_connection_pop_message(bus.get()));
+        if (!message) {
+            return;
+        }
+        handle(message.get());
+    }
 }
 
-void LinuxBluetooth::releasePending(void* user) {
-    delete static_cast<Pending*>(user);
+// Answers the call of an operation with the reply of BlueZ, and routes every other message.
+void LinuxBluetooth::handle(DBusMessage* message) {
+    const auto found = operations.find(dbus_message_get_reply_serial(message));
+    if (found == operations.end()) {
+        route(message);
+        return;
+    }
+
+    const Pending pending = std::move(found->second);
+    operations.erase(found);
+    BusError error;
+    dbus_set_error_from_message(&error.value, message);
+    answer(pending, message, error);
 }
 
 void LinuxBluetooth::answer(const Pending& pending, DBusMessage* reply, const BusError& error) {
@@ -745,6 +818,7 @@ void LinuxBluetooth::answerConnect(const Pending& pending, const BusError& error
     }
 
     waiter->replied = true;
+    waiter->opened = !error.isSet();
     if (!waiter->resolved) {
         checkResolved(*waiter);
     }
@@ -767,21 +841,17 @@ void LinuxBluetooth::answerRead(std::uint64_t call, DBusMessage* reply) const {
     bridge.succeedWithBytes(call, {{"value", {{"$bytes", 0}}}}, std::span(data, static_cast<std::size_t>(length)));
 }
 
-DBusHandlerResult LinuxBluetooth::filter(DBusConnection*, DBusMessage* message, void* user) {
-    return static_cast<LinuxBluetooth*>(user)->route(message);
-}
-
 // Follows the objects of BlueZ: devices that a scan finds, connections that resolve or end, the adapter that turns off and the values of subscribed characteristics.
-DBusHandlerResult LinuxBluetooth::route(DBusMessage* message) {
+void LinuxBluetooth::route(DBusMessage* message) {
     DBusMessageIter arguments;
     const char* path = dbus_message_get_path(message);
     if (path == nullptr || dbus_message_iter_init(message, &arguments) == FALSE) {
-        return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
+        return;
     }
 
     if (dbus_message_is_signal(message, kObjectManagerInterface, "InterfacesAdded") != FALSE) {
         if (!scan || dbus_message_iter_get_arg_type(&arguments) != DBUS_TYPE_OBJECT_PATH) {
-            return DBUS_HANDLER_RESULT_HANDLED;
+            return;
         }
         const char* added = nullptr;
         dbus_message_iter_get_basic(&arguments, &added);
@@ -792,28 +862,28 @@ DBusHandlerResult LinuxBluetooth::route(DBusMessage* message) {
         if (object.kind == BluezObject::Kind::Device) {
             consider(object);
         }
-        return DBUS_HANDLER_RESULT_HANDLED;
+        return;
     }
 
     if (dbus_message_is_signal(message, kPropertiesInterface, "PropertiesChanged") == FALSE || dbus_message_iter_get_arg_type(&arguments) != DBUS_TYPE_STRING) {
-        return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
+        return;
     }
     const char* interface = nullptr;
     dbus_message_iter_get_basic(&arguments, &interface);
     dbus_message_iter_next(&arguments);
     if (dbus_message_iter_get_arg_type(&arguments) != DBUS_TYPE_ARRAY) {
-        return DBUS_HANDLER_RESULT_HANDLED;
+        return;
     }
 
     const std::string changed(path);
     const std::string_view name(interface);
     if (name == BluezObject::kDeviceInterface && isDevicePath(changed)) {
         deviceChanged(changed, &arguments);
-        return DBUS_HANDLER_RESULT_HANDLED;
+        return;
     }
     if (name == BluezObject::kCharacteristicInterface) {
         valueChanged(changed, &arguments);
-        return DBUS_HANDLER_RESULT_HANDLED;
+        return;
     }
     if (name == BluezObject::kAdapterInterface && scan && changed == scan->adapter) {
         BluezObject change;
@@ -822,7 +892,6 @@ DBusHandlerResult LinuxBluetooth::route(DBusMessage* message) {
             endScan(true);
         }
     }
-    return DBUS_HANDLER_RESULT_HANDLED;
 }
 
 void LinuxBluetooth::deviceChanged(const std::string& path, DBusMessageIter* changes) {
@@ -882,13 +951,13 @@ void LinuxBluetooth::seen(const std::string& path) {
     if (scan->found.contains(path)) {
         return;
     }
-    Message message = newCall(path, kPropertiesInterface, "GetAll");
+    const Message message = newCall(path, kPropertiesInterface, "GetAll");
     const char* interface = BluezObject::kDeviceInterface;
     dbus_message_append_args(message.get(), DBUS_TYPE_STRING, &interface, DBUS_TYPE_INVALID);
 
     Message reply;
     try {
-        reply = query(std::move(message));
+        reply = query(message);
     } catch (const BluetoothFailure&) {
         return;
     }
@@ -916,12 +985,12 @@ void LinuxBluetooth::ended(const std::string& path) {
         return;
     }
     const std::string reason = leaving ? "The app disconnected." : "The device ended the connection, went out of range or Bluetooth turned off.";
-    const Json payload = {{"id", found->second}, {"reason", reason}};
+    const Json payload = {{"id", found->second.id}, {"reason", reason}};
     connected.erase(found);
     bridge.emit("bluetooth.disconnected", payload);
 }
 
-// Ends the scan whose seconds passed and fails the connections whose bound passed, which also stops their attempts.
+// Ends the scan whose seconds passed, fails the connections whose bound passed, which also stops their attempts, and answers the operations that BlueZ left without a reply.
 void LinuxBluetooth::checkDeadlines() {
     const Clock::time_point now = Clock::now();
     if (scan && now >= scan->deadline) {
@@ -937,6 +1006,22 @@ void LinuxBluetooth::checkDeadlines() {
     for (const Waiter& waiter : expired) {
         sendDisconnect(waiter.path);
         failConnect(waiter.call, "it did not answer within 30 seconds.");
+    }
+
+    std::vector<Pending> unanswered;
+    // clang-format off
+    std::erase_if(operations, [&unanswered, now](auto& operation) {
+        if (now < operation.second.deadline) {
+            return false;
+        }
+        unanswered.push_back(std::move(operation.second));
+        return true;
+    });
+    // clang-format on
+    BusError silence;
+    dbus_set_error_const(&silence.value, DBUS_ERROR_NO_REPLY, "BlueZ gave no reply.");
+    for (const Pending& pending : unanswered) {
+        answer(pending, nullptr, silence);
     }
 }
 

@@ -1,6 +1,8 @@
 #pragma once
 
+#include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <deque>
 #include <map>
@@ -10,6 +12,7 @@
 #include <set>
 #include <span>
 #include <string>
+#include <thread>
 #include <variant>
 #include <vector>
 
@@ -23,13 +26,17 @@
 
 namespace bluetooth {
 
-// The central of Bluetooth Low Energy on Linux, through BlueZ, the Bluetooth service of Linux, on the system bus: the adapter `org.bluez.Adapter1` scans with a discovery filter, `org.bluez.Device1` connects, and the objects `org.bluez.GattService1` and `org.bluez.GattCharacteristic1` that BlueZ publishes under a connected device read, write and notify. One thread of the plugin owns a connection of its own to the system bus and does all the work with it, so the frame thread never waits for BlueZ: the handlers queue their requests for it, and it answers the calls once BlueZ replied. The thread lives as long as the process and ends when the system bus goes away.
+// The central of Bluetooth Low Energy on Linux, through BlueZ, the Bluetooth service of Linux, on the system bus: the adapter `org.bluez.Adapter1` scans with a discovery filter, `org.bluez.Device1` connects, and the objects `org.bluez.GattService1` and `org.bluez.GattCharacteristic1` that BlueZ publishes under a connected device read, write and notify. One thread of the plugin owns a connection of its own to the system bus and does all the work with it, so the frame thread never waits for BlueZ: the handlers queue their requests for it, and it answers the calls once BlueZ replied. The thread connects to the bus for the first request, reads every message of the bus itself and lives as long as the plugin.
 class LinuxBluetooth final {
   public:
-    // Connects to the system bus and starts the thread of the bus. A failure keeps the reason, which every call then answers.
     explicit LinuxBluetooth(const BluetoothBridge& owner);
+    LinuxBluetooth(const LinuxBluetooth&) = delete;
+    LinuxBluetooth& operator=(const LinuxBluetooth&) = delete;
 
-    // Answers what needs no bus at once when the plugin has no system bus, and queues every other request for the thread of the bus. It runs on the frame thread.
+    // Ends the scan and the connections that the plugin made and waits for the end of the thread.
+    ~LinuxBluetooth();
+
+    // Queues the request for the thread of the bus. It runs on the frame thread.
     void submit(BluetoothRequest request);
 
     // Stops the scan or the attempt of a connection whose call the app gave up, with a cancel or the timeout of the call.
@@ -82,7 +89,15 @@ class LinuxBluetooth final {
         std::optional<std::string> name;
         bool replied = false;
         bool resolved = false;
+        // Whether BlueZ connected the device for this call, and not for another app before it.
+        bool opened = false;
         Clock::time_point deadline;
+    };
+
+    // A device that the app connected to, which the plugin disconnects at its end when it opened the connection.
+    struct Link {
+        std::string id;
+        bool opened = false;
     };
 
     // A characteristic that the app subscribed to.
@@ -92,13 +107,13 @@ class LinuxBluetooth final {
         std::string characteristic;
     };
 
-    // A call that waits for the reply of BlueZ to one operation, which the bus owns until it replied.
+    // A call that waits for the reply of BlueZ to one operation.
     struct Pending {
-        LinuxBluetooth* owner;
         Kind kind;
         std::uint64_t call;
         std::string path;
         std::string id;
+        Clock::time_point deadline;
     };
 
     // The scan that runs, with the services that it looks for and the devices that it found.
@@ -119,21 +134,25 @@ class LinuxBluetooth final {
     // The milliseconds that the thread of the bus waits for a message before it looks at its queue and its deadlines again.
     static constexpr int kPollMilliseconds = 50;
 
-    // The milliseconds that a query of the objects or of a property may take, and that an operation on a device may take.
-    static constexpr int kQueryMilliseconds = 5000;
-    static constexpr int kOperationMilliseconds = 30000;
+    // The time that a query of the objects or of a property may take, and that an operation on a device may take.
+    static constexpr std::chrono::seconds kQueryBound{5};
+    static constexpr std::chrono::seconds kOperationBound{30};
 
     // The time that a connection may take until BlueZ resolved the services of the device.
     static constexpr std::chrono::seconds kConnectBound{30};
 
     static constexpr const char* kBusGone = "The system bus went away, so BlueZ cannot be reached.";
 
-    void connectBus();
-    void answerWithoutBus(const BluetoothRequest& request) const;
-    bool enqueue(Job job);
+    void enqueue(Job job);
+    void waitForJob();
     [[nodiscard]] std::deque<Job> takeAll();
     void loop();
-    void failQueue();
+    void connectBus();
+    void answerWithoutBus(const BluetoothRequest& request) const;
+    void runJobs();
+    void loseBus();
+    // Disconnects the devices that the plugin connected or was connecting. BlueZ ends the scan and the notifications of an app whose connection to the bus closes.
+    void leave();
 
     void run(const BluetoothRequest& request);
     void runReady(const BluetoothRequest& request);
@@ -145,19 +164,19 @@ class LinuxBluetooth final {
     void runRead(const BluetoothRequest& request, const BluezObject& characteristic);
     void runWrite(const BluetoothRequest& request, const BluezObject& characteristic);
     void runNotify(const BluetoothRequest& request, const BluezObject& characteristic);
-    void runPermission(const BluetoothRequest& request) const;
+    void runPermission(const BluetoothRequest& request);
     void cancelCall(std::uint64_t call);
 
     [[nodiscard]] static Message newCall(const std::string& path, const char* interface, const char* member);
-    // Sends a query to BlueZ and waits for its reply within `kQueryMilliseconds`, or throws the failure.
-    Message query(Message message) const;
-    // Sends an operation to BlueZ whose reply answers the call, within `kOperationMilliseconds`.
-    void send(Message message, Kind kind, std::uint64_t call, const std::string& path, const std::string& id);
+    // Sends a query to BlueZ and waits for its reply within `kQueryBound`, or throws the failure, also once the plugin ends. The other messages that arrive meanwhile wait for the loop.
+    Message query(const Message& message);
+    // Sends an operation to BlueZ whose reply answers the call, within `kOperationBound`.
+    void send(const Message& message, Kind kind, std::uint64_t call, const std::string& path, const std::string& id);
     void sendDisconnect(const std::string& path) const;
     [[nodiscard]] static BluetoothFailure describe(const BusError& error);
 
-    [[nodiscard]] std::vector<BluezObject> load() const;
-    [[nodiscard]] const BluezObject& readyAdapter(const std::vector<BluezObject>& objects) const;
+    [[nodiscard]] std::vector<BluezObject> load();
+    [[nodiscard]] static const BluezObject& readyAdapter(const std::vector<BluezObject>& objects);
     [[nodiscard]] static const BluezObject* find(const std::vector<BluezObject>& objects, BluezObject::Kind kind, const std::string& parent, const std::string& key);
     [[nodiscard]] static const BluezObject* firstAdapter(const std::vector<BluezObject>& objects);
     [[nodiscard]] static const BluezObject& findDevice(const std::vector<BluezObject>& objects, const BluezObject& adapter, const std::string& id);
@@ -179,16 +198,16 @@ class LinuxBluetooth final {
     [[nodiscard]] std::vector<std::uint64_t> waitersOf(const std::string& path, bool repliedOnly) const;
     void finishConnect(std::uint64_t call);
     void failConnect(std::uint64_t call, const std::string& reason);
-    void checkResolved(Waiter& waiter) const;
+    void checkResolved(Waiter& waiter);
 
-    static void replied(DBusPendingCall* waiting, void* user);
-    static void releasePending(void* user);
+    // Handles the messages that arrived, those that a query left first.
+    void receive();
+    void handle(DBusMessage* message);
     void answer(const Pending& pending, DBusMessage* reply, const BusError& error);
     void answerConnect(const Pending& pending, const BusError& error);
     void answerRead(std::uint64_t call, DBusMessage* reply) const;
 
-    static DBusHandlerResult filter(DBusConnection* connection, DBusMessage* message, void* user);
-    DBusHandlerResult route(DBusMessage* message);
+    void route(DBusMessage* message);
     void deviceChanged(const std::string& path, DBusMessageIter* changes);
     void valueChanged(const std::string& path, DBusMessageIter* changes) const;
     void seen(const std::string& path);
@@ -196,19 +215,24 @@ class LinuxBluetooth final {
     void checkDeadlines();
 
     const BluetoothBridge& bridge;
-    Connection bus;
-    std::string busFailure;
 
     std::mutex lock;
+    std::condition_variable wake;
     std::deque<Job> queue;
-    bool busLost = false;
+    std::atomic<bool> ending = false;
 
     // The state that only the thread of the bus touches.
+    Connection bus;
+    std::optional<BluetoothFailure> unreachable;
+    std::deque<Message> backlog;
+    std::map<dbus_uint32_t, Pending> operations;
     std::vector<Waiter> waiters;
-    std::map<std::string, std::string> connected;
+    std::map<std::string, Link> connected;
     std::set<std::string> disconnecting;
     std::map<std::string, Subscription> subscriptions;
     std::optional<Scan> scan;
+
+    std::thread thread;
 };
 
 } // namespace bluetooth

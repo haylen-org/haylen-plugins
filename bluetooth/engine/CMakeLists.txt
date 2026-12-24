@@ -4,7 +4,7 @@ project(bluetooth-engine LANGUAGES CXX)
 
 find_package(haylen CONFIG REQUIRED)
 
-add_library(haylen-plugin-bluetooth BluetoothBridge.cpp BluetoothEngine.cpp BluetoothPlugin.cpp BluetoothRequest.cpp)
+add_library(haylen-plugin-bluetooth BluetoothBridge.cpp BluetoothEngine.cpp BluetoothPlugin.cpp BluetoothRequest.cpp BluetoothReplies.cpp)
 target_link_libraries(haylen-plugin-bluetooth PRIVATE haylen::native)
 target_compile_features(haylen-plugin-bluetooth PRIVATE cxx_std_20)
 if(WIN32)

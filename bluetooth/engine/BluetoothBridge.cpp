@@ -1,8 +1,10 @@
 #include "BluetoothBridge.hpp"
 
+#include <utility>
+
 namespace bluetooth {
 
-BluetoothBridge::BluetoothBridge(const Services& value) : services(value) {}
+BluetoothBridge::BluetoothBridge(std::shared_ptr<BluetoothReplies> engine, const Services& value) : replies(std::move(engine)), services(value) {}
 
 void BluetoothBridge::succeed(std::uint64_t call, const Json& result) const {
     resolve(call, true, result, {});
@@ -56,7 +58,7 @@ void BluetoothBridge::resolve(std::uint64_t call, bool ok, const Json& value, st
     reply.value = text(json);
     reply.buffers = buffers.data();
     reply.buffersCount = buffers.size();
-    static_cast<const HaylenPlatformNativeRepliesTable*>(services.replies.table)->resolve(services.replies.self, &reply, nullptr);
+    replies->resolve(reply);
 }
 
 void BluetoothBridge::send(std::string_view event, const Json& payload, Delivery delivery, std::span<const HaylenBytes> buffers) const {
@@ -68,7 +70,7 @@ void BluetoothBridge::send(std::string_view event, const Json& payload, Delivery
     sent.buffers = buffers.data();
     sent.buffersCount = buffers.size();
     sent.batched = delivery == Delivery::Batched;
-    static_cast<const HaylenPlatformNativeRepliesTable*>(services.replies.table)->emit(services.replies.self, &sent, nullptr);
+    replies->emit(sent);
 }
 
 } // namespace bluetooth
