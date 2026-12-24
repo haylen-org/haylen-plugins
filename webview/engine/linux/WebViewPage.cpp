@@ -36,11 +36,14 @@ struct WebViewPage::State {
 
     State(std::uint64_t value, const WebViewSettings& given, std::unique_ptr<WebViewEvents> sink) : id(value), settings(given), events(std::move(sink)) {}
 
-    // Starts GTK on X11 once, and registers the scheme of the files of the package on the default web context once for the process.
+    // Starts GTK on X11 once for the process, unless another plugin did, without the locale of the person, since Lua formats its numbers with that of the process, and registers the scheme of the files of the package on the default web context once for the process.
     static void prepare() {
-        gdk_set_allowed_backends("x11");
-        if (gtk_init_check(nullptr, nullptr) == FALSE) {
-            throw WebViewFailure("GTK did not start on the X11 display of the app, which a web view of Linux needs.", "unsupported");
+        if (gdk_display_get_default() == nullptr) {
+            gdk_set_allowed_backends("x11");
+            gtk_disable_setlocale();
+            if (gtk_init_check(nullptr, nullptr) == FALSE) {
+                throw WebViewFailure("GTK did not start on the X11 display of the app, which a web view of Linux needs.", "unsupported");
+            }
         }
         WebKitWebContext* context = webkit_web_context_get_default();
         WebKitSecurityManager* security = webkit_web_context_get_security_manager(context);
