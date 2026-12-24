@@ -11,6 +11,9 @@ final class BluetoothPlugin: NSObject, HaylenPlugin {
         self.context = context
         central = BluetoothCentral(context: context)
         Permissions.add(central.permission(), on: context)
+        context.on("appStopping") { [unowned self] _ in
+            self.central.close()
+        }
 
         handle("scan") { [unowned self] params in
             try await self.central.scan(services: try Self.texts(params, "services"), seconds: try Self.number(params, "seconds"))

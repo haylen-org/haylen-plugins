@@ -54,14 +54,17 @@ export default class BluetoothPlugin {
     start(context) {
         this.context = context;
         this.devices = new Map();
+        // The ids of the devices that the app connected, and what each of them notifies, by the key of its characteristic.
+        this.connections = new Set();
         this.listeners = new Map();
+        context.on("appStopping", () => this.close());
 
         Permissions.add(context, { name: "bluetooth", capability: "Bluetooth", needs: BluetoothPlugin.kNeeds, check: BluetoothPlugin.availability, request: BluetoothPlugin.availability });
 
         this.handle("scan", (params) => this.scan(params));
         // The chooser of the browser is the scan, which ends once the person picks a device or closes it.
         context.addHandler("stopScan", () => ({}));
-        this.handle("connect", (params) => this.connect(params), "connectFailed");
+        this.handle("connect", (params, signal) => this.connect(params, signal), "connectFailed");
         context.addHandler("disconnect", (params) => this.disconnect(params));
         this.handle("services", (params) => this.services(params));
         this.handle("characteristics", (params) => this.characteristics(params));
@@ -73,10 +76,13 @@ export default class BluetoothPlugin {
 
     // Answers `bluetooth.<method>` once the app holds the permission, and fails an error of the browser with the code `failed`, or `connectFailed` for a connection.
     handle(method, body, code = "failed") {
-        this.context.addHandler(method, async (params) => {
+        this.context.addHandler(method, async (params, { signal }) => {
             await Permissions.require(this.context, "bluetooth");
+            if (signal.aborted) {
+                throw BluetoothPlugin.failure("The app gave the call up.", "cancelled");
+            }
             try {
-                return await body(params);
+                return await body(params, signal);
             } catch (error) {
                 throw BluetoothPlugin.described(error, code);
             }
@@ -137,24 +143,54 @@ export default class BluetoothPlugin {
 
         if (!this.devices.has(picked.id)) {
             this.devices.set(picked.id, picked);
-            picked.addEventListener("gattserverdisconnected", () => this.context.emit("disconnected", { id: picked.id, reason: "The connection ended." }));
+            picked.addEventListener("gattserverdisconnected", () => this.disconnected(picked.id));
         }
         this.context.emit("found", { id: picked.id, name: picked.name ?? null, services: [] }, { batched: true });
         return {};
     }
 
-    async connect(params) {
+    // A connection that the app gives up, with a cancel or a timeout, stops its attempt.
+    async connect(params, signal) {
         const found = this.device(params.id);
+        const abandon = () => {
+            if (!this.connections.has(found.id)) {
+                found.gatt.disconnect();
+            }
+        };
+        signal.addEventListener("abort", abandon, { once: true });
         await found.gatt.connect();
+        this.connections.add(found.id);
         return { id: found.id, name: found.name ?? null };
     }
 
-    // The page stops the plugin when the runtime ends or the page unloads for good, so every device that it connected disconnects.
+    // The page stops the plugin when the runtime ends or the page unloads for good.
     stop() {
+        this.close();
+    }
+
+    // Ends every connection of the app that stops, also one that still starts, of which the next app hears nothing.
+    close() {
+        this.connections.clear();
         for (const found of this.devices.values()) {
-            if (found.gatt.connected) {
-                found.gatt.disconnect();
+            this.forget(found.id);
+            found.gatt.disconnect();
+        }
+    }
+
+    // The characteristics of a connection end with it, so the app subscribes to them again after the next one.
+    forget(id) {
+        for (const [key, { found, listener }] of this.listeners) {
+            if (key.startsWith(`${id}/`)) {
+                this.listeners.delete(key);
+                found.removeEventListener("characteristicvaluechanged", listener);
             }
+        }
+    }
+
+    disconnected(id) {
+        this.forget(id);
+        if (this.connections.delete(id)) {
+            this.context.emit("disconnected", { id, reason: "The connection ended." });
         }
     }
 

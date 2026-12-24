@@ -18,6 +18,7 @@ class BluetoothPlugin : HaylenPlugin() {
         this.context = context
         central = BluetoothCentral(context)
         Permissions.add(context, BluetoothPermission())
+        context.on("appStopping") { central.close() }
 
         handle("scan") { params, reply -> central.scan(uuids(params, "services"), params.getDouble("seconds"), reply) }
         context.addHandler("stopScan") { _, reply ->

@@ -23,6 +23,7 @@ final class BluetoothCentral: NSObject, @MainActor CBCentralManagerDelegate, @Ma
     private var asking: [Permission.Answer] = []
     private var peripherals: [UUID: CBPeripheral] = [:]
     private var connected: Set<UUID> = []
+    private var closing: Set<UUID> = []
     private var waiting: [String: [CheckedContinuation<Void, Error>]] = [:]
     private var found: Set<UUID> = []
     private var scanEnd: CheckedContinuation<Void, Never>?
@@ -105,6 +106,7 @@ final class BluetoothCentral: NSObject, @MainActor CBCentralManagerDelegate, @Ma
 
         // A radio that turns off ends every connection without a disconnect of each device.
         if central.state != .poweredOn {
+            closing.removeAll()
             stopScan()
             for peripheral in peripherals.values where connected.contains(peripheral.identifier) {
                 ended(peripheral, reason: "Bluetooth turned off.")
@@ -214,7 +216,26 @@ final class BluetoothCentral: NSObject, @MainActor CBCentralManagerDelegate, @Ma
         try await wait(key("disconnect", peripheral)) { manager.cancelPeripheralConnection(peripheral) }
     }
 
+    // Ends the scan and every connection of the app that stops, whose calls that wait fail, and the next app hears nothing of them.
+    func close() {
+        stopScan()
+        for peripheral in peripherals.values where peripheral.state != .disconnected {
+            if connected.contains(peripheral.identifier) {
+                closing.insert(peripheral.identifier)
+            }
+            manager?.cancelPeripheralConnection(peripheral)
+        }
+        connected.removeAll()
+        for key in Array(waiting.keys) {
+            finish(key, HaylenFailure("The app that made the connection ended.", code: "cancelled"))
+        }
+    }
+
+    // The end of a connection of an earlier app fails nothing of the app that runs, which may connect to the device again already.
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        if closing.remove(peripheral.identifier) != nil {
+            return
+        }
         finish(key("disconnect", peripheral), nil)
         ended(peripheral, reason: error?.localizedDescription ?? "The app disconnected.")
     }

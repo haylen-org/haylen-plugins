@@ -107,12 +107,16 @@ class BluetoothCentral(private val context: HaylenPluginContext) {
         reply?.success(JSONObject())
     }
 
-    // Ends the scan and every connection, whose calls that wait fail.
+    // Ends the scan and every connection of the app that stops, whose calls that wait fail, and the next app hears nothing of them.
     fun close() {
         stopScan()
         for (device in devices.values) {
             device.gatt?.disconnect()
             closed(device)
+            val pending = device.connecting + device.disconnecting
+            device.connecting.clear()
+            device.disconnecting.clear()
+            pending.forEach { it.failure("The app that made the connection ended.", "cancelled", null) }
         }
     }
 
@@ -248,18 +252,22 @@ class BluetoothCentral(private val context: HaylenPluginContext) {
         }
 
         override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray) {
-            main.post { changed(device, characteristic, value) }
+            main.post { changed(device, gatt, characteristic, value) }
         }
 
         @Deprecated("Android 12 and earlier call this method with the value in the characteristic.")
         override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
             @Suppress("DEPRECATION")
             val value = characteristic.value.clone()
-            main.post { changed(device, characteristic, value) }
+            main.post { changed(device, gatt, characteristic, value) }
         }
     }
 
+    // A connection that ended already reports nothing anymore.
     private fun connectionChanged(device: Device, gatt: BluetoothGatt, status: Int, newState: Int) {
+        if (device.gatt !== gatt) {
+            return
+        }
         if (newState == BluetoothProfile.STATE_CONNECTED) {
             device.connected = true
             val replies = ArrayList(device.connecting)
@@ -310,7 +318,10 @@ class BluetoothCentral(private val context: HaylenPluginContext) {
         }
     }
 
-    private fun changed(device: Device, characteristic: BluetoothGattCharacteristic, value: ByteArray) {
+    private fun changed(device: Device, gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray) {
+        if (device.gatt !== gatt) {
+            return
+        }
         val change = JSONObject()
         change.put("id", device.device.address)
         change.put("service", characteristic.service.uuid.toString())
