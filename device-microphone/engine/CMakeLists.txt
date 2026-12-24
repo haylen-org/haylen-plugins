@@ -4,7 +4,7 @@ project(device-microphone-engine LANGUAGES CXX)
 
 find_package(haylen CONFIG REQUIRED)
 
-add_library(haylen-plugin-device-microphone DeviceMicrophoneEngine.cpp DeviceMicrophonePlugin.cpp)
+add_library(haylen-plugin-device-microphone DeviceMicrophoneBridge.cpp DeviceMicrophoneEngine.cpp DeviceMicrophonePlugin.cpp DeviceMicrophoneReplies.cpp)
 target_link_libraries(haylen-plugin-device-microphone PRIVATE haylen::native)
 target_compile_features(haylen-plugin-device-microphone PRIVATE cxx_std_20)
 if(APPLE)

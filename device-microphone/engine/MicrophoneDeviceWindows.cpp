@@ -12,9 +12,10 @@
 #include <wrl/event.h>
 #include <wrl/wrappers/corewrappers.h>
 
-#include "DeviceMicrophonePlugin.hpp"
 #include "MicrophoneDevice.hpp"
 
+#include <array>
+#include <atomic>
 #include <charconv>
 #include <condition_variable>
 #include <deque>
@@ -22,11 +23,13 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace device_microphone {
 
 using ABI::Windows::Foundation::AsyncStatus;
+using ABI::Windows::Foundation::IAsyncInfo;
 using ABI::Windows::Foundation::IAsyncOperation;
 using ABI::Windows::Foundation::IAsyncOperationCompletedHandler;
 using ABI::Windows::Security::Authorization::AppCapabilityAccess::AppCapabilityAccessStatus;
@@ -43,7 +46,7 @@ struct MicrophoneDevice::System {
     // A thread of the plugin that runs its jobs in order, in the multithreaded apartment of COM, where WASAPI and the Windows Runtime work.
     class Worker final {
       public:
-        Worker() : thread(&Worker::run, this) {}
+        Worker() : ending(CreateEventExW(nullptr, nullptr, CREATE_EVENT_MANUAL_RESET, EVENT_ALL_ACCESS)), thread(&Worker::run, this) {}
 
         void post(std::function<void()> job) {
             {
@@ -53,14 +56,39 @@ struct MicrophoneDevice::System {
             wake.notify_one();
         }
 
+        // Drops the jobs that wait, cuts the wait for the person short, runs `last` after the job that runs and waits for the end of the thread.
+        void end(std::function<void()> last) {
+            {
+                const std::lock_guard<std::mutex> guard(mutex);
+                jobs.clear();
+                jobs.push_back(std::move(last));
+                ended = true;
+            }
+            SetEvent(ending.Get());
+            wake.notify_one();
+            thread.join();
+        }
+
+        // The event that `end` sets, which ends the wait of a job for the person.
+        [[nodiscard]] HANDLE getEnding() const {
+            return ending.Get();
+        }
+
+        [[nodiscard]] bool isEnding() const {
+            return WaitForSingleObject(ending.Get(), 0) == WAIT_OBJECT_0;
+        }
+
       private:
         void run() {
-            RoInitialize(RO_INIT_MULTITHREADED);
+            const Microsoft::WRL::Wrappers::RoInitializeWrapper apartment(RO_INIT_MULTITHREADED);
             for (;;) {
                 std::function<void()> job;
                 {
                     std::unique_lock<std::mutex> guard(mutex);
-                    wake.wait(guard, [this] { return !jobs.empty(); });
+                    wake.wait(guard, [this] { return ended || !jobs.empty(); });
+                    if (jobs.empty()) {
+                        return;
+                    }
                     job = std::move(jobs.front());
                     jobs.pop_front();
                 }
@@ -71,6 +99,8 @@ struct MicrophoneDevice::System {
         std::mutex mutex;
         std::condition_variable wake;
         std::deque<std::function<void()>> jobs;
+        Event ending;
+        bool ended = false;
         std::thread thread;
     };
 
@@ -91,7 +121,8 @@ struct MicrophoneDevice::System {
             return answer(status);
         }
 
-        static Answer request() {
+        // Asks the person where Windows still asks, until they answer or `ending` is set.
+        static Answer request(HANDLE ending) {
             ComPtr<IAppCapability> capability = create();
             AppCapabilityAccessStatus status{};
             if (!capability || FAILED(capability->CheckAccess(&status))) {
@@ -105,7 +136,7 @@ struct MicrophoneDevice::System {
             if (FAILED(capability->RequestAccessAsync(&operation))) {
                 return {.state = "prompt", .message = ""};
             }
-            if (wait(operation.Get()) != AsyncStatus::Completed || FAILED(operation->GetResults(&status))) {
+            if (wait(operation.Get(), ending) != AsyncStatus::Completed || FAILED(operation->GetResults(&status))) {
                 return {.state = "unknown", .message = ""};
             }
             return answer(status);
@@ -126,22 +157,35 @@ struct MicrophoneDevice::System {
             return capability;
         }
 
-        // Waits on the thread of the plugin for the operation and returns its status, which `GetResults` follows.
-        static AsyncStatus wait(IAsyncOperation<AppCapabilityAccessStatus>* operation) {
-            Event finished(CreateEventExW(nullptr, nullptr, CREATE_EVENT_MANUAL_RESET, EVENT_ALL_ACCESS));
-            AsyncStatus outcome = AsyncStatus::Error;
+        struct Outcome {
+            Event finished{CreateEventExW(nullptr, nullptr, CREATE_EVENT_MANUAL_RESET, EVENT_ALL_ACCESS)};
+            std::atomic<AsyncStatus> status{AsyncStatus::Error};
+        };
+
+        // Waits on the thread of the plugin for the operation and returns its status, which `GetResults` follows, or cancels it and returns `Canceled` once `ending` is set. The handler shares the outcome, since it may run after a wait that `ending` cut short.
+        static AsyncStatus wait(IAsyncOperation<AppCapabilityAccessStatus>* operation, HANDLE ending) {
+            const auto outcome = std::make_shared<Outcome>();
             // clang-format off
-            const auto completed = Callback<IAsyncOperationCompletedHandler<AppCapabilityAccessStatus>>([&finished, &outcome](IAsyncOperation<AppCapabilityAccessStatus>*, AsyncStatus status) {
-                outcome = status;
-                SetEvent(finished.Get());
+            const auto completed = Callback<IAsyncOperationCompletedHandler<AppCapabilityAccessStatus>>([outcome](IAsyncOperation<AppCapabilityAccessStatus>*, AsyncStatus status) {
+                outcome->status = status;
+                SetEvent(outcome->finished.Get());
                 return S_OK;
             });
             // clang-format on
             if (FAILED(operation->put_Completed(completed.Get()))) {
                 return AsyncStatus::Error;
             }
-            WaitForSingleObject(finished.Get(), INFINITE);
-            return outcome;
+
+            const std::array<HANDLE, 2> events{outcome->finished.Get(), ending};
+            if (WaitForMultipleObjects(static_cast<DWORD>(events.size()), events.data(), FALSE, INFINITE) == WAIT_OBJECT_0) {
+                return outcome->status;
+            }
+
+            ComPtr<IAsyncInfo> information;
+            if (SUCCEEDED(operation->QueryInterface(IID_PPV_ARGS(&information)))) {
+                information->Cancel();
+            }
+            return AsyncStatus::Canceled;
         }
 
         // The two refusals of `AppCapabilityAccessStatus` are the setting of the person and the one of the system or its policy.
@@ -171,7 +215,7 @@ struct MicrophoneDevice::System {
         };
 
         // Opens the default microphone with its samples converted to the rate, or returns the reason it cannot.
-        static Opened open(const DeviceMicrophonePlugin& plugin, int rate) {
+        static Opened open(const DeviceMicrophoneBridge& bridge, int rate) {
             ComPtr<IMMDeviceEnumerator> devices;
             ComPtr<IMMDevice> device;
             ComPtr<IAudioClient> audioClient;
@@ -203,14 +247,14 @@ struct MicrophoneDevice::System {
                 return {.recording = nullptr, .message = "The microphone cannot deliver samples to the app."};
             }
             const std::string name = "microphone-" + std::to_string(rate);
-            const HaylenObject audioStream = plugin.openStream(name, rate);
+            const HaylenObject audioStream = bridge.openStream(name, rate);
             if (audioStream.table == nullptr) {
                 return {.recording = nullptr, .message = "The audio stream \"" + name + "\" did not open."};
             }
             if (const HRESULT result = audioClient->Start(); FAILED(result)) {
                 return {.recording = nullptr, .message = "The microphone did not start, and WASAPI answered " + describe(result) + "."};
             }
-            return {.recording = std::unique_ptr<Recording>(new Recording(plugin, audioClient, captureClient, std::move(packetReady), audioStream, rate)), .message = ""};
+            return {.recording = std::unique_ptr<Recording>(new Recording(bridge, audioClient, captureClient, std::move(packetReady), audioStream, rate)), .message = ""};
         }
 
         ~Recording() {
@@ -230,7 +274,7 @@ struct MicrophoneDevice::System {
         // The shared buffer holds a fifth of a second, in the units of a hundred nanoseconds of WASAPI.
         static constexpr REFERENCE_TIME kBufferDuration = 2000000;
 
-        Recording(const DeviceMicrophonePlugin& owner, ComPtr<IAudioClient> audioClient, ComPtr<IAudioCaptureClient> captureClient, HandleT<EventTraits> packetReady, HaylenObject audioStream, int rate) : plugin(owner), client(std::move(audioClient)), capture(std::move(captureClient)), ready(std::move(packetReady)), stopping(CreateEventExW(nullptr, nullptr, CREATE_EVENT_MANUAL_RESET, EVENT_ALL_ACCESS)), stream(audioStream), sampleRate(rate), reader(&Recording::read, this) {}
+        Recording(const DeviceMicrophoneBridge& owner, ComPtr<IAudioClient> audioClient, ComPtr<IAudioCaptureClient> captureClient, HandleT<EventTraits> packetReady, HaylenObject audioStream, int rate) : bridge(owner), client(std::move(audioClient)), capture(std::move(captureClient)), ready(std::move(packetReady)), stopping(CreateEventExW(nullptr, nullptr, CREATE_EVENT_MANUAL_RESET, EVENT_ALL_ACCESS)), stream(audioStream), sampleRate(rate), reader(&Recording::read, this) {}
 
         static std::string describe(HRESULT result) {
             char text[16];
@@ -239,16 +283,15 @@ struct MicrophoneDevice::System {
         }
 
         void read() {
-            RoInitialize(RO_INIT_MULTITHREADED);
+            const Microsoft::WRL::Wrappers::RoInitializeWrapper apartment(RO_INIT_MULTITHREADED);
             const HANDLE waits[] = {stopping.Get(), ready.Get()};
             std::vector<float> silence;
             while (WaitForMultipleObjects(2, waits, FALSE, INFINITE) == WAIT_OBJECT_0 + 1) {
                 if (!drain(silence)) {
-                    plugin.emit("device-microphone.stopped", {{"message", "The microphone went away, such as when the person unplugged it."}, {"code", "microphoneFailed"}});
+                    bridge.emit("device-microphone.stopped", {{"message", "The microphone went away, such as when the person unplugged it."}, {"code", "microphoneFailed"}});
                     break;
                 }
             }
-            RoUninitialize();
         }
 
         // Pushes every packet that waits, with silence for the packets that WASAPI marks silent, and returns false once the device went away.
@@ -270,15 +313,15 @@ struct MicrophoneDevice::System {
                 }
                 if ((flags & AUDCLNT_BUFFERFLAGS_SILENT) != 0) {
                     silence.assign(frames, 0.0f);
-                    DeviceMicrophonePlugin::push(stream, silence.data(), frames);
+                    DeviceMicrophoneBridge::push(stream, silence.data(), frames);
                 } else {
-                    DeviceMicrophonePlugin::push(stream, samples, frames);
+                    DeviceMicrophoneBridge::push(stream, samples, frames);
                 }
                 capture->ReleaseBuffer(frames);
             }
         }
 
-        const DeviceMicrophonePlugin& plugin;
+        DeviceMicrophoneBridge bridge;
         ComPtr<IAudioClient> client;
         ComPtr<IAudioCaptureClient> capture;
         HandleT<EventTraits> ready;
@@ -291,23 +334,26 @@ struct MicrophoneDevice::System {
     // Answers `device-microphone.permission` and `device-microphone.requestPermission` with the name of the state, or fails them with the code `unsupported` and the reason.
     void answerPermission(std::uint64_t call, const Capability::Answer& given) const {
         if (given.state == "unsupported") {
-            plugin.fail(call, given.message, "unsupported");
+            bridge.fail(call, given.message, "unsupported");
             return;
         }
-        plugin.succeed(call, given.state);
+        bridge.succeed(call, given.state);
     }
 
-    // Asks for the microphone where the app does not hold it yet, and fails the call where the person or the system refuses it. A Windows that tells nothing lets the use try.
+    // Asks for the microphone where the app does not hold it yet, and fails the call where the person or the system refuses it. A Windows that tells nothing lets the use try, and an app that ends uses nothing anymore.
     bool require(std::uint64_t call) const {
-        const Capability::Answer answer = Capability::request();
+        const Capability::Answer answer = Capability::request(worker.getEnding());
+        if (worker.isEnding()) {
+            return false;
+        }
         if (answer.state == "granted" || answer.state == "unknown") {
             return true;
         }
         if (answer.state == "unsupported") {
-            plugin.fail(call, answer.message, "unsupported");
+            bridge.fail(call, answer.message, "unsupported");
             return false;
         }
-        plugin.fail(call, DeviceMicrophonePlugin::kRefusal, "denied");
+        bridge.fail(call, DeviceMicrophoneBridge::kRefusal, "denied");
         return false;
     }
 
@@ -316,26 +362,28 @@ struct MicrophoneDevice::System {
             return;
         }
         recording.reset();
-        Recording::Opened opened = Recording::open(plugin, sampleRate);
+        Recording::Opened opened = Recording::open(bridge, sampleRate);
         if (!opened.recording) {
-            plugin.fail(call, opened.message, opened.code);
+            bridge.fail(call, opened.message, opened.code);
             return;
         }
 
         recording = std::move(opened.recording);
         const int rate = recording->getSampleRate();
-        plugin.succeed(call, {{"sampleRate", rate}, {"channels", 1}, {"stream", "microphone-" + std::to_string(rate)}});
+        bridge.succeed(call, {{"sampleRate", rate}, {"channels", 1}, {"stream", "microphone-" + std::to_string(rate)}});
     }
 
-    const DeviceMicrophonePlugin& plugin;
-    // Only the worker touches the recording, which lives as long as the process, since the engine may still call the plugin while the process exits.
+    DeviceMicrophoneBridge bridge;
+    // Only the worker touches the recording.
     Worker worker;
     std::unique_ptr<Recording> recording;
 };
 
-MicrophoneDevice::MicrophoneDevice(const DeviceMicrophonePlugin& owner) : system(new System{.plugin = owner}) {}
+MicrophoneDevice::MicrophoneDevice(DeviceMicrophoneBridge bridge) : system(new System{.bridge = std::move(bridge)}) {}
 
-MicrophoneDevice::~MicrophoneDevice() = default;
+MicrophoneDevice::~MicrophoneDevice() {
+    system->worker.end([recorder = system.get()] { recorder->recording.reset(); });
+}
 
 void MicrophoneDevice::start(std::uint64_t call, int sampleRate) {
     System* recorder = system.get();
@@ -347,7 +395,7 @@ void MicrophoneDevice::stop(std::uint64_t call) {
     // clang-format off
     recorder->worker.post([recorder, call] {
         recorder->recording.reset();
-        recorder->plugin.succeed(call, nullptr);
+        recorder->bridge.succeed(call, nullptr);
     });
     // clang-format on
 }
@@ -359,7 +407,7 @@ void MicrophoneDevice::permission(std::uint64_t call) {
 
 void MicrophoneDevice::requestPermission(std::uint64_t call) {
     System* recorder = system.get();
-    recorder->worker.post([recorder, call] { recorder->answerPermission(call, System::Capability::request()); });
+    recorder->worker.post([recorder, call] { recorder->answerPermission(call, System::Capability::request(recorder->worker.getEnding())); });
 }
 
 } // namespace device_microphone

@@ -62,7 +62,7 @@ Without `--reference`, the commands copy the plugins into `plugins/system-permis
 local deviceMicrophone = require('device-microphone')
 ```
 
-Every function that talks to the native part returns a promise of a call of `haylen.bridge`, whose `await` inside a coroutine gives the answer, or `nil`, the message and a failure with `code`, `message` and `data`. A start asks for the permission `microphone` where the app does not hold it yet, the way `deviceMicrophone.requestPermission()` does. The recording belongs to the process, like its stream, so the Lua API of every app that starts stops a recording that an earlier app left running.
+Every function that talks to the native part returns a promise of a call of `haylen.bridge`, whose `await` inside a coroutine gives the answer, or `nil`, the message and a failure with `code`, `message` and `data`. A start asks for the permission `microphone` where the app does not hold it yet, the way `deviceMicrophone.requestPermission()` does. The Lua API of every app that starts stops a recording that an earlier app left running, and on the desktops a recording ends with its app, while its stream stays for the next one.
 
 ### deviceMicrophone.start(options)
 
@@ -203,7 +203,7 @@ The audio stream is `microphone-<sampleRate>`, with one channel of 32-bit floats
 
 ## Platforms without the plugin
 
-Every platform of Haylen has a native part. Apple TV before tvOS 17 gives apps no microphone, so a start there fails with the code `unsupported` and that reason.
+Every platform of Haylen has a native part. Apple TV before tvOS 17 gives apps no microphone, so a start there fails with the code `unsupported` and that reason. An embedded app has no audio streams, so a start in one fails with `unsupported` too.
 
 ## Sample
 

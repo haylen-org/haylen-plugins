@@ -2,35 +2,37 @@
 
 #include <algorithm>
 #include <exception>
+#include <memory>
 #include <span>
 #include <utility>
 
 #include "haylen/contract/c/HaylenCore.h"
 
 // The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
-extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_device_microphone(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    static_cast<void>(kernel);
+extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_device_microphone(const HaylenKernel*, HaylenPluginDefinition* definition) {
     return device_microphone::DeviceMicrophoneEngine::define(definition);
 }
 
 namespace device_microphone {
 
-DeviceMicrophoneEngine DeviceMicrophoneEngine::instance;
 const HaylenPlatformBridgeHandlerTable DeviceMicrophoneEngine::kHandlerTable{&DeviceMicrophoneEngine::call, &DeviceMicrophoneEngine::cancel};
 
-// The native calls of the platform are optional, since only a platform with native parts in a language of its own has them.
+// The streams are optional, since an embedded app has none, and the native calls too, since only a platform with native parts in a language of its own has them.
 HaylenResult DeviceMicrophoneEngine::define(HaylenPluginDefinition* definition) {
+    auto part = std::make_unique<DeviceMicrophoneEngine>();
     const std::array<std::pair<const char*, HaylenObject*>, 5> services{{
-        {HAYLEN_CORE_LIFETIMES_SERVICE, &instance.lifetimes},
-        {HAYLEN_PLATFORM_BRIDGE_HANDLERS_SERVICE, &instance.handlers},
-        {HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE, &instance.services.replies},
-        {HAYLEN_PLATFORM_STREAMS_SERVICE, &instance.services.streams},
-        {HAYLEN_PLATFORM_NATIVE_CALLS_SERVICE, &instance.calls},
+        {HAYLEN_CORE_LIFETIMES_SERVICE, &part->lifetimes},
+        {HAYLEN_PLATFORM_BRIDGE_HANDLERS_SERVICE, &part->handlers},
+        {HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE, &part->nativeReplies},
+        {HAYLEN_PLATFORM_STREAMS_SERVICE, &part->services.streams},
+        {HAYLEN_PLATFORM_NATIVE_CALLS_SERVICE, &part->calls},
     }};
     for (std::size_t index = 0; index < services.size(); ++index) {
-        instance.requirements[index] = {.service = text(services[index].first), .flags = 0, .resolved = services[index].second};
+        part->requirements[index] = {.service = text(services[index].first), .flags = 0, .resolved = services[index].second};
     }
-    instance.requirements.back().flags = HAYLEN_REQUIREMENT_OPTIONAL;
+    for (HaylenServiceRequirement& requirement : std::span(part->requirements).last(2)) {
+        requirement.flags = HAYLEN_REQUIREMENT_OPTIONAL;
+    }
 
     *definition = {};
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -38,11 +40,12 @@ HaylenResult DeviceMicrophoneEngine::define(HaylenPluginDefinition* definition) 
     definition->id = text(kId);
     definition->name = text("Device Microphone");
     definition->version = text("1.0.0");
-    definition->requirements = instance.requirements.data();
-    definition->requirementCount = instance.requirements.size();
-    definition->self = &instance;
+    definition->requirements = part->requirements.data();
+    definition->requirementCount = part->requirements.size();
     definition->start = &DeviceMicrophoneEngine::start;
     definition->stop = &DeviceMicrophoneEngine::stop;
+    definition->release = &DeviceMicrophoneEngine::release;
+    definition->self = part.release();
     return HAYLEN_RESULT_OK;
 }
 
@@ -58,29 +61,41 @@ HaylenResult DeviceMicrophoneEngine::fail(HaylenError* error, std::string_view m
     return HAYLEN_RESULT_FAILED;
 }
 
-// The plugin starts with the first engine that needs it and keeps its own copy of the services of the process, which outlive every engine.
-HaylenResult DeviceMicrophoneEngine::start(void* self, const HaylenKernel* kernel, HaylenError* error) {
-    static_cast<void>(kernel);
+HaylenResult DeviceMicrophoneEngine::start(void* self, const HaylenKernel*, HaylenError* error) {
     auto* part = static_cast<DeviceMicrophoneEngine*>(self);
     if (part->hasPlatformPart()) {
         return HAYLEN_RESULT_OK;
     }
 
-    if (part->plugin == nullptr) {
-        part->plugin = new DeviceMicrophonePlugin(part->services);
+    try {
+        part->replies = std::make_shared<DeviceMicrophoneReplies>(part->nativeReplies);
+        part->plugin = std::make_unique<DeviceMicrophonePlugin>(DeviceMicrophoneBridge(part->replies, part->services));
+    } catch (const std::exception& failure) {
+        return fail(error, failure.what());
     }
 
     return part->addHandlers(error);
 }
 
-// Ends the owner of the handlers, which removes them.
+// The end of the owner removes the handlers first, so no call arrives anymore, and then the engine hears no more answers while the plugin ends its work.
 void DeviceMicrophoneEngine::stop(void* self) {
     auto* part = static_cast<DeviceMicrophoneEngine*>(self);
-    if (part->owner == 0) {
-        return;
+    if (part->owner != 0) {
+        static_cast<const HaylenCoreLifetimesTable*>(part->lifetimes.table)->end(part->lifetimes.self, std::exchange(part->owner, 0));
     }
 
-    static_cast<const HaylenCoreLifetimesTable*>(part->lifetimes.table)->end(part->lifetimes.self, std::exchange(part->owner, 0));
+    if (part->replies) {
+        part->replies->close();
+    }
+
+    part->plugin.reset();
+    part->replies.reset();
+}
+
+// The engine stops only a part that started, so what a failed start left ends here.
+void DeviceMicrophoneEngine::release(void* self) {
+    stop(self);
+    const std::unique_ptr<DeviceMicrophoneEngine> part(static_cast<DeviceMicrophoneEngine*>(self));
 }
 
 // No exception of the plugin crosses the contract, so a failure answers the call with its sentence.

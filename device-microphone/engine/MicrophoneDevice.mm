@@ -2,22 +2,21 @@
 
 #import <AVFoundation/AVFoundation.h>
 
-#include "DeviceMicrophonePlugin.hpp"
 #include "MicrophoneDevice.hpp"
 
 #include <string>
 #include <string_view>
+#include <utility>
 
 // The recording of AVAudioEngine, whose input arrives as blocks of 32-bit floats on the thread of the audio system, which AVAudioConverter turns into mono samples at the rate of the stream before they enter it. A change of the input, such as a headset plugged in or out, stops the engine and sends the event `device-microphone.stopped`.
 @interface MicrophoneRecording : NSObject
 
-- (instancetype)initWithPlugin:(const device_microphone::DeviceMicrophonePlugin*)owner stream:(const std::string&)name sampleRate:(int)sampleRate failure:(std::string&)failure code:(std::string&)code;
+- (instancetype)initWithBridge:(const device_microphone::DeviceMicrophoneBridge&)bridge stream:(const std::string&)name sampleRate:(int)sampleRate failure:(std::string&)failure code:(std::string&)code;
 - (void)stop;
 
 @end
 
 @implementation MicrophoneRecording {
-    const device_microphone::DeviceMicrophonePlugin* plugin;
     AVAudioEngine* engine;
     AVAudioConverter* converter;
     AVAudioPCMBuffer* converted;
@@ -25,9 +24,8 @@
     id configurationChanges;
 }
 
-- (instancetype)initWithPlugin:(const device_microphone::DeviceMicrophonePlugin*)owner stream:(const std::string&)name sampleRate:(int)sampleRate failure:(std::string&)failure code:(std::string&)code {
+- (instancetype)initWithBridge:(const device_microphone::DeviceMicrophoneBridge&)bridge stream:(const std::string&)name sampleRate:(int)sampleRate failure:(std::string&)failure code:(std::string&)code {
     self = [super init];
-    plugin = owner;
     engine = [[AVAudioEngine alloc] init];
     AVAudioFormat* input = [engine.inputNode outputFormatForBus:0];
     if (input.sampleRate <= 0 || input.channelCount == 0) {
@@ -39,7 +37,7 @@
     AVAudioFormat* format = [[AVAudioFormat alloc] initWithCommonFormat:AVAudioPCMFormatFloat32 sampleRate:sampleRate channels:1 interleaved:NO];
     converter = [[AVAudioConverter alloc] initFromFormat:input toFormat:format];
     converted = [[AVAudioPCMBuffer alloc] initWithPCMFormat:format frameCapacity:static_cast<AVAudioFrameCount>(sampleRate / 2)];
-    stream = plugin->openStream(name, sampleRate);
+    stream = bridge.openStream(name, sampleRate);
     code = "microphoneFailed";
     if (converter == nil || converted == nil) {
         failure = "The microphone cannot record mono samples at " + std::to_string(sampleRate) + " Hz.";
@@ -51,13 +49,13 @@
     }
     converter.downmix = YES;
 
-    // The notification center keeps its block, so the block holds the plugin instead of the recording.
+    // The notification center keeps its block, so the block holds a copy of the bridge instead of the recording.
     __weak MicrophoneRecording* recording = self;
-    const device_microphone::DeviceMicrophonePlugin* events = plugin;
+    const device_microphone::DeviceMicrophoneBridge events = bridge;
     [engine.inputNode installTapOnBus:0 bufferSize:1024 format:input block:^(AVAudioPCMBuffer* buffer, AVAudioTime*) { [recording push:buffer]; }];
     // clang-format off
     configurationChanges = [NSNotificationCenter.defaultCenter addObserverForName:AVAudioEngineConfigurationChangeNotification object:engine queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification*) {
-        events->emit("device-microphone.stopped", {{"message", "The input of the microphone changed, such as a headset that was plugged in or out, which stopped the recording."}, {"code", "microphoneFailed"}});
+        events.emit("device-microphone.stopped", {{"message", "The input of the microphone changed, such as a headset that was plugged in or out, which stopped the recording."}, {"code", "microphoneFailed"}});
     }];
     // clang-format on
 
@@ -92,7 +90,7 @@
     }];
     // clang-format on
     if (status != AVAudioConverterOutputStatus_Error) {
-        device_microphone::DeviceMicrophonePlugin::push(stream, converted.floatChannelData[0], converted.frameLength);
+        device_microphone::DeviceMicrophoneBridge::push(stream, converted.floatChannelData[0], converted.frameLength);
     }
 }
 
@@ -100,8 +98,10 @@
 
 namespace device_microphone {
 
-struct MicrophoneDevice::System {
-    const DeviceMicrophonePlugin& plugin;
+struct MicrophoneDevice::System : std::enable_shared_from_this<System> {
+    explicit System(DeviceMicrophoneBridge value) : bridge(std::move(value)) {}
+
+    DeviceMicrophoneBridge bridge;
     MicrophoneRecording* recording = nil;
 
     static std::string_view describe(AVAuthorizationStatus status) {
@@ -130,16 +130,21 @@ struct MicrophoneDevice::System {
             return;
         }
         if (status != AVAuthorizationStatusNotDetermined) {
-            plugin.fail(call, DeviceMicrophonePlugin::kRefusal, "denied");
+            bridge.fail(call, DeviceMicrophoneBridge::kRefusal, "denied");
             return;
         }
 
-        System* recorder = this;
+        // The app may end while the person reads the prompt, which then answers nobody.
+        const std::weak_ptr<System> waiting = weak_from_this();
         // clang-format off
         [AVCaptureDevice requestAccessForMediaType:AVMediaTypeAudio completionHandler:^(BOOL allowed) {
             dispatch_async(dispatch_get_main_queue(), ^{
+                const std::shared_ptr<System> recorder = waiting.lock();
+                if (recorder == nullptr) {
+                    return;
+                }
                 if (!allowed) {
-                    recorder->plugin.fail(call, DeviceMicrophonePlugin::kRefusal, "denied");
+                    recorder->bridge.fail(call, DeviceMicrophoneBridge::kRefusal, "denied");
                     return;
                 }
                 recorder->record(call, sampleRate);
@@ -153,19 +158,21 @@ struct MicrophoneDevice::System {
         const std::string name = "microphone-" + std::to_string(sampleRate);
         std::string failure;
         std::string code;
-        MicrophoneRecording* started = [[MicrophoneRecording alloc] initWithPlugin:&plugin stream:name sampleRate:sampleRate failure:failure code:code];
+        MicrophoneRecording* started = [[MicrophoneRecording alloc] initWithBridge:bridge stream:name sampleRate:sampleRate failure:failure code:code];
         if (started == nil) {
-            plugin.fail(call, failure, code);
+            bridge.fail(call, failure, code);
             return;
         }
         recording = started;
-        plugin.succeed(call, {{"sampleRate", sampleRate}, {"channels", 1}, {"stream", name}});
+        bridge.succeed(call, {{"sampleRate", sampleRate}, {"channels", 1}, {"stream", name}});
     }
 };
 
-MicrophoneDevice::MicrophoneDevice(const DeviceMicrophonePlugin& owner) : system(std::make_unique<System>(System{.plugin = owner})) {}
+MicrophoneDevice::MicrophoneDevice(DeviceMicrophoneBridge bridge) : system(std::make_shared<System>(std::move(bridge))) {}
 
-MicrophoneDevice::~MicrophoneDevice() = default;
+MicrophoneDevice::~MicrophoneDevice() {
+    system->stopRecording();
+}
 
 void MicrophoneDevice::start(std::uint64_t call, int sampleRate) {
     system->start(call, sampleRate);
@@ -173,24 +180,24 @@ void MicrophoneDevice::start(std::uint64_t call, int sampleRate) {
 
 void MicrophoneDevice::stop(std::uint64_t call) {
     system->stopRecording();
-    system->plugin.succeed(call, nullptr);
+    system->bridge.succeed(call, nullptr);
 }
 
 // Reads the state of the permission without asking, the state that macOS keeps for the app that started the player.
 void MicrophoneDevice::permission(std::uint64_t call) {
     const AVAuthorizationStatus status = [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeAudio];
-    system->plugin.succeed(call, System::describe(status));
+    system->bridge.succeed(call, System::describe(status));
 }
 
 void MicrophoneDevice::requestPermission(std::uint64_t call) {
     const AVAuthorizationStatus status = [AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeAudio];
     if (status != AVAuthorizationStatusNotDetermined) {
-        system->plugin.succeed(call, System::describe(status));
+        system->bridge.succeed(call, System::describe(status));
         return;
     }
 
-    const DeviceMicrophonePlugin* plugin = &system->plugin;
-    [AVCaptureDevice requestAccessForMediaType:AVMediaTypeAudio completionHandler:^(BOOL allowed) { plugin->succeed(call, allowed ? "granted" : "denied"); }];
+    const DeviceMicrophoneBridge bridge = system->bridge;
+    [AVCaptureDevice requestAccessForMediaType:AVMediaTypeAudio completionHandler:^(BOOL allowed) { bridge.succeed(call, allowed ? "granted" : "denied"); }];
 }
 
 } // namespace device_microphone

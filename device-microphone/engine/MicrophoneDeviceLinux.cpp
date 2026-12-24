@@ -1,6 +1,5 @@
 // The microphone of Linux: the default capture device of ALSA as mono floats, whose plug layer converts the samples of the device to the rate the app asks for. Linux gates no microphone for an app outside a sandbox, so the permission `microphone` is granted and a request shows no prompt. A thread of the recording reads the samples.
 
-#include "DeviceMicrophonePlugin.hpp"
 #include "MicrophoneDevice.hpp"
 
 #include <alsa/asoundlib.h>
@@ -9,6 +8,7 @@
 #include <cerrno>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace device_microphone {
@@ -24,7 +24,7 @@ struct MicrophoneDevice::System {
         };
 
         // Opens the default capture device for mono floats at the rate, or returns the reason it does not. A system without a capture device answers `unsupported`.
-        static Opened open(const DeviceMicrophonePlugin& plugin, int sampleRate) {
+        static Opened open(const DeviceMicrophoneBridge& bridge, int sampleRate) {
             snd_pcm_t* opened = nullptr;
             const int status = snd_pcm_open(&opened, "default", SND_PCM_STREAM_CAPTURE, SND_PCM_NONBLOCK);
             if (status < 0) {
@@ -43,7 +43,7 @@ struct MicrophoneDevice::System {
             }
 
             const std::string name = "microphone-" + std::to_string(sampleRate);
-            const HaylenObject stream = plugin.openStream(name, sampleRate);
+            const HaylenObject stream = bridge.openStream(name, sampleRate);
             if (stream.table == nullptr) {
                 return {.recording = nullptr, .message = "The microphone did not start: the audio stream did not open."};
             }
@@ -51,7 +51,7 @@ struct MicrophoneDevice::System {
             if (started < 0) {
                 return {.recording = nullptr, .message = "The microphone did not start: " + std::string(snd_strerror(started)) + "."};
             }
-            return {.recording = std::unique_ptr<Recording>(new Recording(plugin, std::move(device), stream, sampleRate)), .message = ""};
+            return {.recording = std::unique_ptr<Recording>(new Recording(bridge, std::move(device), stream, sampleRate)), .message = ""};
         }
 
         ~Recording() {
@@ -70,9 +70,9 @@ struct MicrophoneDevice::System {
         using Device = std::unique_ptr<snd_pcm_t, decltype(&snd_pcm_close)>;
 
         static constexpr unsigned kLatencyMicroseconds = 100000;
-        static constexpr int kWaitMilliseconds = 200;
+        static constexpr int kWaitMilliseconds = 100;
 
-        Recording(const DeviceMicrophonePlugin& owner, Device opened, HaylenObject audioStream, int rate) : plugin(owner), device(std::move(opened)), stream(audioStream), sampleRate(rate), block(static_cast<std::size_t>(rate / 100)), reader(&Recording::read, this) {}
+        Recording(const DeviceMicrophoneBridge& owner, Device opened, HaylenObject audioStream, int rate) : bridge(owner), device(std::move(opened)), stream(audioStream), sampleRate(rate), block(static_cast<std::size_t>(rate / 100)), reader(&Recording::read, this) {}
 
         // Reads every block that the device captured and pushes it, until the frame thread stops the recording or the device fails for good. An overrun, when the thread fell behind, starts the device again.
         void read() {
@@ -87,7 +87,7 @@ struct MicrophoneDevice::System {
                     continue;
                 }
                 if (frames >= 0) {
-                    DeviceMicrophonePlugin::push(stream, block.data(), static_cast<std::size_t>(frames));
+                    DeviceMicrophoneBridge::push(stream, block.data(), static_cast<std::size_t>(frames));
                     continue;
                 }
 
@@ -96,13 +96,13 @@ struct MicrophoneDevice::System {
                     recovered = snd_pcm_start(device.get());
                 }
                 if (recovered < 0) {
-                    plugin.emit("device-microphone.stopped", {{"message", "The microphone stopped: " + std::string(snd_strerror(recovered)) + "."}, {"code", "microphoneFailed"}});
+                    bridge.emit("device-microphone.stopped", {{"message", "The microphone stopped: " + std::string(snd_strerror(recovered)) + "."}, {"code", "microphoneFailed"}});
                     return;
                 }
             }
         }
 
-        const DeviceMicrophonePlugin& plugin;
+        DeviceMicrophoneBridge bridge;
         Device device;
         HaylenObject stream;
         const int sampleRate;
@@ -111,38 +111,38 @@ struct MicrophoneDevice::System {
         std::thread reader;
     };
 
-    const DeviceMicrophonePlugin& plugin;
+    DeviceMicrophoneBridge bridge;
     std::unique_ptr<Recording> recording;
 };
 
-MicrophoneDevice::MicrophoneDevice(const DeviceMicrophonePlugin& owner) : system(std::make_unique<System>(System{.plugin = owner, .recording = nullptr})) {}
+MicrophoneDevice::MicrophoneDevice(DeviceMicrophoneBridge bridge) : system(std::make_shared<System>(System{.bridge = std::move(bridge), .recording = nullptr})) {}
 
 MicrophoneDevice::~MicrophoneDevice() = default;
 
 void MicrophoneDevice::start(std::uint64_t call, int sampleRate) {
     system->recording.reset();
-    System::Recording::Opened opened = System::Recording::open(system->plugin, sampleRate);
+    System::Recording::Opened opened = System::Recording::open(system->bridge, sampleRate);
     if (!opened.recording) {
-        system->plugin.fail(call, opened.message, opened.code);
+        system->bridge.fail(call, opened.message, opened.code);
         return;
     }
 
     system->recording = std::move(opened.recording);
     const int rate = system->recording->getSampleRate();
-    system->plugin.succeed(call, {{"sampleRate", rate}, {"channels", 1}, {"stream", "microphone-" + std::to_string(rate)}});
+    system->bridge.succeed(call, {{"sampleRate", rate}, {"channels", 1}, {"stream", "microphone-" + std::to_string(rate)}});
 }
 
 void MicrophoneDevice::stop(std::uint64_t call) {
     system->recording.reset();
-    system->plugin.succeed(call, nullptr);
+    system->bridge.succeed(call, nullptr);
 }
 
 void MicrophoneDevice::permission(std::uint64_t call) {
-    system->plugin.succeed(call, "granted");
+    system->bridge.succeed(call, "granted");
 }
 
 void MicrophoneDevice::requestPermission(std::uint64_t call) {
-    system->plugin.succeed(call, "granted");
+    system->bridge.succeed(call, "granted");
 }
 
 } // namespace device_microphone
