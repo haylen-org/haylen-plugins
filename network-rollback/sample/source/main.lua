@@ -12,6 +12,7 @@ local Sample = {}
 Sample.__index = Sample
 
 Sample.kPort = 7400
+Sample.kPlayers = 2
 Sample.kScale = 10
 Sample.kFieldX = 160
 Sample.kFieldY = 140
@@ -131,6 +132,7 @@ function Sample:host()
         self:showNotice('The page of a browser accepts no connections, so it joins a match that an app on another platform hosts.')
         return
     end
+    self:leave()
     self.server = net.newWebSocketServer({port = Sample.kPort})
     self.peer = self.server:addPeer()
     self.phase = 'waiting'
@@ -138,7 +140,9 @@ function Sample:host()
 end
 
 function Sample:join(address)
+    self:leave()
     self.socket = net.connectWebSocket('ws://' .. address .. ':' .. Sample.kPort, {owner = self})
+    self.socket:on('error', function(failure) self:endMatch(failure.message) end, {owner = self})
     self.peer = self.socket:addPeer()
     self.phase = 'waiting'
     self:showNotice('Joining the match at ' .. address .. '.')
@@ -148,7 +152,11 @@ end
 function Sample:waitForPlayer()
     for _, event in ipairs(self.peer:receive()) do
         if event.kind == 'joined' then
-            self:startMatch()
+            if self.peer.localPlayer > Sample.kPlayers then
+                self:endMatch('The match already has its two players.')
+            else
+                self:startMatch()
+            end
             return
         end
     end
@@ -176,16 +184,21 @@ function Sample:startMatch()
     self:mountPlay()
 end
 
-function Sample:endMatch(message)
-    self.session:close()
-    self.session = nil
-    self.part:disconnect()
-    self.part = nil
-    self.peer:close()
-    self.peer = nil
-    self.server = nil
-    self.socket = nil
+-- Closes the match that runs or waits, if any.
+function Sample:leave()
+    if self.session then
+        self.session:close()
+        self.part:disconnect()
+    end
+    if self.peer then
+        self.peer:close()
+    end
+    self.session, self.part, self.peer, self.server, self.socket = nil, nil, nil, nil, nil
     self.phase = 'menu'
+end
+
+function Sample:endMatch(message)
+    self:leave()
     self:mountMenu()
     self:showNotice(message)
 end
@@ -243,12 +256,7 @@ function Sample:update(dt)
 end
 
 function Sample:exit()
-    if self.session then
-        self.session:close()
-    end
-    if self.peer then
-        self.peer:close()
-    end
+    self:leave()
 end
 
 function Sample:render()
