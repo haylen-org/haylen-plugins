@@ -33,7 +33,7 @@ function Authority:check(player, asked)
 end
 
 function Authority:add(player, number)
-    self.players[player] = {number = number, commands = {}, last = {command = '', lag = 0}, missed = 0, received = self.session.match.step}
+    self.players[player] = {number = number, commands = {}, last = {command = '', lag = 0}, missed = 0, received = self.session.match.step, heard = 0}
 end
 
 function Authority:left(player)
@@ -106,8 +106,14 @@ function Authority:readPacket(player, version, kind, number, reader)
             entry.commands[at] = item
         end
     end
-    local margin = step + count - 1 - now
-    entry.margin = math.min(entry.margin or margin, margin)
+
+    -- A packet repeats the commands that the player does not know to have arrived, so the oldest one that is new here tells how early the player is.
+    local last = step + count - 1
+    if last > entry.heard then
+        local margin = math.max(step, entry.heard + 1) - 1 - now
+        entry.margin = math.min(entry.margin or margin, margin)
+        entry.heard = last
+    end
 end
 
 -- Hands the targets of an object to the replicator, which reads the fields from them in every step.

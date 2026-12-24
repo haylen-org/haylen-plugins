@@ -15,6 +15,9 @@ Session.kCallOptions = {object = true, arguments = true, player = true}
 Session.kMaxPacket = 1100
 Session.kLargestPacket = 65535
 
+-- The most steps that a plugin which sends commands to the authority, such as Network Prediction, sends them ahead by the clock of the session.
+Session.kMaxInputDelay = 240
+
 -- Makes a session for the peer of the match, as `networkReplication.newSession` describes.
 function Session.new(options)
     Options.checkKeys(options, Options.kSession, 'networkReplication.newSession', 3)
@@ -53,7 +56,7 @@ function Session.new(options)
         maxObjects = Options.integer(options, 'maxObjects', 16384, 1, 65536),
     }
     self:fitPackets()
-    self.clock = net.newMatchClock({stepRate = Options.positive(options, 'stepRate', 60, 1000)})
+    self.clock = net.newMatchClock({stepRate = Options.positive(options, 'stepRate', 60, 1000), maxInputDelay = Session.kMaxInputDelay})
 
     self.reached = {}
     for _, player in ipairs(Options.players(options)) do

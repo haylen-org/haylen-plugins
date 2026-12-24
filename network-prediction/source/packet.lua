@@ -43,7 +43,7 @@ function Packet.commands(number, commands, first, last)
     return table.concat(parts)
 end
 
--- Writes what the authority tells a player: the newest step that it ran, the last step up to which it has every command, the fewest steps by which the commands came early since the last report, and the objects whose newest state the player holds.
+-- Writes what the authority tells a player: the newest step that it ran, the last step up to which it has every command, the fewest steps by which the new commands came early since the last report, or 0 when none came, and the objects whose newest state the player holds.
 function Packet.report(number, step, received, margin, objects, first, last)
     return Packet.header(Packet.kReport, number) .. string.pack('<I4I4b', step, received, math.max(-128, math.min(127, margin))) .. string.pack('<' .. string.rep('I4', last - first + 1), table.unpack(objects, first, last))
 end

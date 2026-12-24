@@ -75,6 +75,38 @@ Tests.add('Through latency, jitter and loss every player ends where the server s
     match:checkAgreement()
 end)
 
+Tests.add('The commands of a player at 10 frames in a second reach the server in time', function()
+    local match = Match.new({players = 1, latency = 0.02, jitter = 0.01, seed = 5})
+    local player = match.players[2]
+    player.command = 'r'
+    player.frame = 0.1
+    match:play(300)
+
+    local late, steps = 0, 0
+    match.onServerStep = function()
+        steps = steps + 1
+        late = late + (match.server.session.side.players[2].missed > 0 and 1 or 0)
+    end
+    match:play(600)
+    assert(late < steps * 0.02, late .. ' of ' .. steps .. ' steps of the server ran without the command of the player.')
+    assert(player.session.lead <= 14, 'The player runs ' .. player.session.lead .. ' steps ahead.')
+end)
+
+Tests.add('A late command sends the next ones earlier and no runner leaps for it', function()
+    local match = Match.new({players = 1, latency = 0.05})
+    local player = match.players[2]
+    player.command = 'r'
+    match:play(120)
+    local lead = player.session.lead
+    local watch = Tests.watchMoves(player, player.runner)
+    watch.run()
+    player.session.match.clock:addArrival(-4)
+    match:play(60, watch.run)
+    assert(player.session.lead == lead + 4, 'The player runs ' .. player.session.lead - lead .. ' steps further ahead.')
+    assert(watch.largest < 11, 'The runner leapt by ' .. watch.largest .. ' in one frame.')
+    match:checkAgreement()
+end)
+
 Tests.add('A player that runs into a wall of the server alone stops there, also once both rest', function()
     local match = Match.new({players = 2, latency = 0.08})
     match:play(120)

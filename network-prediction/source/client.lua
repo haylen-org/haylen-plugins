@@ -8,17 +8,13 @@ Client.__index = Client
 -- The steps by which a command comes early beside what the latency and the jitter of the network need.
 Client.kMargin = 1
 
--- The seconds between two changes of the lead, each one by a step, and the seconds without a late command after which the player runs closer to the authority again.
-Client.kLeadInterval = 0.25
-Client.kCalmTime = 5
-
 -- The commands that one packet repeats at most, and the steps before the newest one of the authority that a correction still reaches.
 Client.kRepeated = 32
 Client.kKept = 16
 
 function Client.new(session)
-    -- The commands and their lag by step, the objects that the authority says rest as this player has them, and the time of the lead.
-    return setmetatable({session = session, commands = {}, given = {}, held = {}, reported = 0, received = 0, sent = 0, extra = 0, leadTimer = 0, calm = 0, floor = 0}, Client)
+    -- The commands and their lag by step, and the objects that the authority says rest as this player has them.
+    return setmetatable({session = session, commands = {}, given = {}, held = {}, reported = 0, received = 0, sent = 0, floor = 0}, Client)
 end
 
 function Client:check(player)
@@ -35,10 +31,10 @@ end
 
 function Client:started(event)
     local session = self.session
-    session.lead = self:neededLead()
+    session.lead = session.match.clock.inputDelay + Client.kMargin
     self.reported = event.step
     self.received = event.step
-    self:moveTo(event.step + session.lead)
+    self:moveTo(math.max(event.step + 1, self:target()))
 end
 
 -- Starts to predict from a step anew, with the state as it is now.
@@ -55,10 +51,9 @@ function Client:moveTo(step)
     end
 end
 
--- The steps by which this player runs ahead, so its commands reach the authority in time.
-function Client:neededLead()
-    local clock = self.session.match.clock
-    return math.max(1, math.ceil((clock.roundTrip / 2 + 2 * clock.jitter) * clock.stepRate) + Client.kMargin + self.extra)
+-- The step that this player runs now, so far ahead of the authority that its commands arrive in time. The clock follows the network and the margins that the authority reports.
+function Client:target()
+    return self.session.match.clock.inputStep + Client.kMargin
 end
 
 function Client:readPacket(player, version, kind, number, reader)
@@ -79,7 +74,7 @@ function Client:readPacket(player, version, kind, number, reader)
 
     self.reported = step
     self.received = math.max(self.received, received)
-    self.margin = math.min(self.margin or margin, margin)
+    self.session.match.clock:addArrival(margin)
     for _, object in ipairs(held) do
         self.held[object] = step
     end
@@ -87,38 +82,14 @@ end
 
 function Client:finish(dt, command)
     local session = self.session
-    self:adjustLead(dt)
+    session.lead = session.match.clock.inputDelay + Client.kMargin
     self:fadeOffsets(dt)
     self:correct()
-    self:run(command)
+    self:catchUp(dt, command)
+    self:run(self:target(), command)
     self:send()
     self:forget()
     session.alpha = session.stalled and 0 or session.match.clock.preciseStep % 1
-end
-
--- Moves the lead to what the network needs, one step at a time, and further ahead once a command came too late.
-function Client:adjustLead(dt)
-    local session = self.session
-    self.calm = self.calm + dt
-    self.leadTimer = self.leadTimer - dt
-    if self.leadTimer > 0 then
-        return
-    end
-
-    if self.margin and self.margin < 0 then
-        self.extra = self.extra + 1
-        self.calm = 0
-        self.leadTimer = math.max(Client.kLeadInterval, session.match.roundTrip * 1.5)
-    elseif self.calm > Client.kCalmTime and self.extra > 0 then
-        self.extra = self.extra - 1
-        self.calm = 0
-    end
-    self.margin = nil
-    local needed = self:neededLead()
-    if needed ~= session.lead then
-        session.lead = session.lead + (needed > session.lead and 1 or -1)
-        self.leadTimer = math.max(self.leadTimer, Client.kLeadInterval)
-    end
 end
 
 -- Hands each field of an object to who writes it on this machine: the prediction those that the authority decides and this player predicts, and the replicator every other one, which it shows some steps in the past or takes from the target as the owner.
@@ -232,7 +203,7 @@ function Client:correct()
     end
 
     if ahead then
-        self:jump(math.max(ahead, session.match.step + session.lead))
+        self:jump(math.max(ahead, self:target()))
     elseif first then
         self:replay(first)
     end
@@ -318,10 +289,20 @@ function Client:runStep(step)
     end
 end
 
--- Runs the new steps with the command of this frame. A player that hears nothing of the authority for too long waits, since nobody corrects what it predicts.
-function Client:run(command)
+-- Runs the steps beyond the time of the frame, such as the ones that a late command adds to the lead, and fades them in like a correction, so the objects of the player never leap ahead.
+function Client:catchUp(dt, command)
     local session = self.session
-    local target = session.match.step + session.lead
+    local last = self:target() - math.ceil(dt * session.match.clock.stepRate) - 1
+    if last > session.step then
+        local shown = self:readShown()
+        self:run(last, command)
+        self:keepShown(shown)
+    end
+end
+
+-- Runs the new steps up to `target` with the command of this frame. A player that hears nothing of the authority for too long waits, since nobody corrects what it predicts.
+function Client:run(target, command)
+    local session = self.session
     if math.abs(target - session.step) > session.maxPrediction then
         self:jump(math.max(target, session.match.step + 1))
     end

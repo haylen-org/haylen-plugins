@@ -32,7 +32,7 @@ The commands list both plugins in the `plugins` section of the `haylen.json` of 
 
 - **Commands.** The app hands `session:update` the command of this player in every frame, a short string that holds its input, such as two bytes for a stick and one for the buttons. A command says what the player wants and never where it is, so a player that cheats cannot place itself.
 - **The step.** The function `step` moves the match by one step with the commands that it receives. The authority receives the command of every player, and a player receives its own alone, so the same function runs on every machine and moves only what it has a command for.
-- **Running ahead.** A player runs its steps ahead of the authority by the time that a packet needs, so each command arrives just before the authority runs its step. The plugin follows the network by itself and runs further ahead when commands come too late.
+- **Running ahead.** A player runs its steps ahead of the authority by the time that a packet needs, so each command arrives just before the authority runs its step. The [clock of the match](https://github.com/haylen-org/haylen/blob/main/docs/network/architecture.md#the-clock-of-a-match) follows the network and the margins that the authority reports. So a player on a slow machine, whose commands wait for its long frames, runs further ahead by the steps that a command came too late, and closer again after five seconds without a late one. A frame that runs more steps than its time fades them in like a correction.
 - **Corrections.** A player keeps what it predicted in every step. When the state of the authority for a step differs, it takes the [snapshot](https://github.com/haylen-org/haylen/blob/main/docs/lua-api/snapshots.md) of that step back, writes what the authority says and runs its commands since then again, all within one frame. The object on the screen then moves to its new place over a short time, and it jumps only when that place is as far away as the `snapDistance` of the field.
 - **What a player predicts.** A player predicts the objects that it owns and every object of the types in the option `predicted`, such as a ball that everybody pushes. It sees every other object a few steps in the past, as the Network Replication plugin shows it.
 - **Looking back.** A shooter sees the other players in the past, so by the time its command runs, the target stands somewhere else on the authority. The function `session:rewind` puts the objects back to where the shooter saw them while the authority checks the shot.
@@ -293,7 +293,7 @@ The session refreshes its properties in every update. The game reads them and ne
 | `match` | `Session` | The [session](../network-replication/README.md#session) of the Network Replication plugin that carries the match, with its `state`, its `replicator`, its players and its calls. |
 | `isAuthority` | boolean | Whether this player decides the state. |
 | `step` | integer | The last step that this player ran, ahead of `match.step` on a player that predicts. |
-| `lead` | integer | The steps by which this player runs ahead, `0` on the authority. |
+| `lead` | integer | The steps by which this player runs ahead of the authority, `0` on the authority itself. |
 | `alpha` | number | How far the frame is between the last step and the next one, from `0` to below `1`. |
 | `corrections` | integer | How many times this player corrected itself. |
 | `lastCorrection` | integer | The steps that the last correction ran again. |

@@ -1,4 +1,4 @@
--- A match of the tests: a server and its players over a local network of the engine, played frame by frame at a fixed rate. Every player has a runner that its commands push along a line, and all of them push one ball. The server and the players run the same step, each one on the objects that it holds.
+-- A match of the tests: a server and its players over a local network of the engine, played frame by frame at a fixed rate, which the `frame` of a player lengthens for a slow machine. Every player has a runner that its commands push along a line, and all of them push one ball. The server and the players run the same step, each one on the objects that it holds.
 local net = require('haylen.net')
 local networkPrediction = require('network-prediction')
 local Store = require('store')
@@ -43,7 +43,7 @@ function Match.new(options)
 end
 
 function Match:addPlayer(role, options)
-    local player = {peer = self.network:addPeer(role), objects = {}, heard = {}, command = '', steps = 0}
+    local player = {peer = self.network:addPeer(role), objects = {}, heard = {}, command = '', steps = 0, frame = Match.kFrame, waiting = 0}
     self.players[#self.players + 1] = player
     player.store = Store.new(player.objects)
 
@@ -126,8 +126,10 @@ function Match:play(frames, watch)
     for _ = 1, frames do
         self.network:advance(Match.kFrame)
         for index, player in ipairs(self.players) do
-            if not self.frozen[index] and player.session.match.state ~= 'ended' then
-                player.session:update(Match.kFrame, player.command)
+            player.waiting = player.waiting + Match.kFrame
+            if not self.frozen[index] and player.session.match.state ~= 'ended' and player.waiting >= player.frame - 1e-6 then
+                player.session:update(player.waiting, player.command)
+                player.waiting = 0
             end
         end
         if watch then
