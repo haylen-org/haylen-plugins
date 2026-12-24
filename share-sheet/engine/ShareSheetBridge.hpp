@@ -32,7 +32,7 @@ class ShareSheetBridge final {
 
     // Whether the app can be covered, which an embedded app cannot, since the window belongs to the app around it.
     [[nodiscard]] bool canCover() const;
-    // Covers the app, which becomes inactive until the cover is released, as it does under a screen of the system.
+    // Covers the app, which becomes inactive until the cover is released, as it does under a screen of the system. A failure of the engine throws with its sentence.
     [[nodiscard]] HaylenObject cover() const;
     static void release(HaylenObject cover);
 

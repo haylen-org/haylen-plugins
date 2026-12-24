@@ -1,5 +1,6 @@
 #include "ShareSheetBridge.hpp"
 
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -31,7 +32,18 @@ bool ShareSheetBridge::canCover() const {
 }
 
 HaylenObject ShareSheetBridge::cover() const {
-    return static_cast<const HaylenPlatformCoversTable*>(services.covers.table)->cover(services.covers.self);
+    std::string message;
+    // clang-format off
+    HaylenError error{&message, [](void* user, HaylenString text, HaylenString) {
+        static_cast<std::string*>(user)->assign(text.data, text.size);
+    }};
+    // clang-format on
+    HaylenObject covering{};
+    if (static_cast<const HaylenPlatformCoversTable*>(services.covers.table)->cover(services.covers.self, &covering, &error) != HAYLEN_RESULT_OK) {
+        throw std::runtime_error(message);
+    }
+
+    return covering;
 }
 
 void ShareSheetBridge::release(HaylenObject cover) {

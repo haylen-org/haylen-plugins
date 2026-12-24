@@ -18,9 +18,9 @@ std::optional<WindowsShareSession::Showing> WindowsShareSession::getShowing() co
 
 void WindowsShareSession::begin(Showing value) {
     const std::scoped_lock lock(mutex);
+    cover = bridge.cover();
     showing = std::move(value);
     target.clear();
-    cover = bridge.cover();
 }
 
 void WindowsShareSession::setTarget(std::string value) {
