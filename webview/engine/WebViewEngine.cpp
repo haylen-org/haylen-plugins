@@ -6,6 +6,7 @@
 #include <span>
 #include <utility>
 
+#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenCore.h"
 
 // The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.

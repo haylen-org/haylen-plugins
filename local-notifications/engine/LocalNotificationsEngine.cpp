@@ -6,6 +6,7 @@
 #include <span>
 #include <utility>
 
+#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenCore.h"
 
 #if defined(_WIN32)

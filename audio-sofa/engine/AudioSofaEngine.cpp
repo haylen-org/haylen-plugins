@@ -8,6 +8,7 @@
 #include "PackageFile.hpp"
 #include "haylen/contract/c/HaylenAssets.h"
 #include "haylen/contract/c/HaylenAudio.h"
+#include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_audio_sofa(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
