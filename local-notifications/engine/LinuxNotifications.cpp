@@ -1,13 +1,24 @@
 #include "LinuxNotifications.hpp"
 
 #include <cstring>
-#include <thread>
 #include <utility>
 
 namespace local_notifications {
 
-LinuxNotifications::LinuxNotifications(LocalNotificationsBridge value) : bridge(std::move(value)) {
-    connect();
+LinuxNotifications::LinuxNotifications(LocalNotificationsBridge value) : bridge(std::move(value)), thread(&LinuxNotifications::loop, this) {}
+
+LinuxNotifications::~LinuxNotifications() {
+    {
+        const std::lock_guard<std::mutex> guard(lock);
+        ending = true;
+    }
+    wake.notify_one();
+    thread.join();
+}
+
+void LinuxNotifications::ConnectionRelease::operator()(DBusConnection* connection) const {
+    dbus_connection_close(connection);
+    dbus_connection_unref(connection);
 }
 
 void LinuxNotifications::handle(const HaylenPlatformNativeCallsCall& call) {
@@ -25,12 +36,8 @@ void LinuxNotifications::cancel(std::uint64_t) const {}
 
 // Shows a notification whose title, body, app name and desktop entry come as the four byte buffers of the call, in that order.
 void LinuxNotifications::handleShow(std::uint64_t call, Work work, std::span<const HaylenBytes> buffers) {
-    if (bus == nullptr) {
-        fail(call, busFailure, "unsupported");
-        return;
-    }
     if (buffers.size() != 4) {
-        fail(call, "The call needs the title, the body, the app name and the desktop entry as four byte buffers.", "invalidParams");
+        bridge.fail(call, "The call needs the title, the body, the app name and the desktop entry as four byte buffers.", "invalidParams");
         return;
     }
 
@@ -48,24 +55,18 @@ void LinuxNotifications::handleClose(std::uint64_t call, std::string_view params
     const Json params = Json::parse(paramsJson, nullptr, false);
     const bool valid = params.is_array() && params.size() == 1 && params[0].is_number_unsigned() && params[0].get<std::uint64_t>() <= UINT32_MAX;
     if (!valid) {
-        fail(call, "The call needs the server id of the notification as \"[id]\".", "invalidParams");
+        bridge.fail(call, "The call needs the server id of the notification as \"[id]\".", "invalidParams");
         return;
     }
 
-    if (bus != nullptr) {
-        std::unique_ptr<Job> job = newJob(Work::Close, call);
-        job->serverId = static_cast<dbus_uint32_t>(params[0].get<std::uint64_t>());
-        enqueue(std::move(job));
-    }
-    succeed(call, Json::object());
+    std::unique_ptr<Job> job = newJob(Work::Close, call);
+    job->serverId = static_cast<dbus_uint32_t>(params[0].get<std::uint64_t>());
+    enqueue(std::move(job));
+    bridge.succeed(call, Json::object());
 }
 
 // Answers the permission `notifications`, which the desktop gives every app while a notification server runs and which shows no prompt, so a request answers the same. A desktop without a server fails the call with the code `unsupported`.
 void LinuxNotifications::handlePermission(std::uint64_t call) {
-    if (bus == nullptr) {
-        fail(call, busFailure, "unsupported");
-        return;
-    }
     enqueue(newJob(Work::Permission, call));
 }
 
@@ -74,7 +75,6 @@ void LinuxNotifications::replied(DBusPendingCall* pending, void* user) {
     const auto& job = *static_cast<const Job*>(user);
     const Message reply(dbus_pending_call_steal_reply(pending), &dbus_message_unref);
     job.owner->answer(job, reply.get());
-    dbus_pending_call_unref(pending);
 }
 
 void LinuxNotifications::releaseJob(void* user) {
@@ -90,7 +90,7 @@ DBusHandlerResult LinuxNotifications::filter(DBusConnection*, DBusMessage* messa
         const char* action = nullptr;
         const bool read = dbus_message_get_args(message, nullptr, DBUS_TYPE_UINT32, &serverId, DBUS_TYPE_STRING, &action, DBUS_TYPE_INVALID);
         if (read && std::strcmp(action, "default") == 0) {
-            plugin.emit("local-notifications.activated", {{"serverId", serverId}});
+            plugin.bridge.emit("local-notifications.activated", {{"serverId", serverId}});
         }
         return DBUS_HANDLER_RESULT_HANDLED;
     }
@@ -98,49 +98,63 @@ DBusHandlerResult LinuxNotifications::filter(DBusConnection*, DBusMessage* messa
     if (dbus_message_is_signal(message, kService, "NotificationClosed")) {
         dbus_uint32_t reason = 0;
         if (dbus_message_get_args(message, nullptr, DBUS_TYPE_UINT32, &serverId, DBUS_TYPE_UINT32, &reason, DBUS_TYPE_INVALID)) {
-            plugin.emit("local-notifications.closed", {{"serverId", serverId}});
+            plugin.bridge.emit("local-notifications.closed", {{"serverId", serverId}});
         }
         return DBUS_HANDLER_RESULT_HANDLED;
     }
     return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
 }
 
-std::string LinuxNotifications::write(const Json& value) {
-    return value.dump(-1, ' ', false, Json::error_handler_t::replace);
-}
-
-// Connects to the session bus once, on a connection of its own, so the bus of the window of the engine stays as it is. A failure keeps the reason, which every call then answers.
+// Connects to the session bus once, on a connection of its own, so the bus of the window of the engine stays as it is. A failure keeps the reason, which every call then answers. The threads of several engines may reach libdbus at once, so each one sets up its locks before anything else.
 void LinuxNotifications::connect() {
     dbus_threads_init_default();
 
     DBusError error;
     dbus_error_init(&error);
-    DBusConnection* connection = dbus_bus_get_private(DBUS_BUS_SESSION, &error);
-    if (connection == nullptr) {
+    bus.reset(dbus_bus_get_private(DBUS_BUS_SESSION, &error));
+    if (bus == nullptr) {
         busFailure = std::string("The session bus is not reachable, so the desktop shows no notifications: ") + error.message;
         dbus_error_free(&error);
         return;
     }
 
-    dbus_connection_set_exit_on_disconnect(connection, FALSE);
-    dbus_bus_add_match(connection, kMatch, nullptr);
-    dbus_connection_add_filter(connection, &LinuxNotifications::filter, this, nullptr);
-    bus = connection;
-    std::thread(&LinuxNotifications::loop, this).detach();
+    dbus_connection_set_exit_on_disconnect(bus.get(), FALSE);
+    dbus_bus_add_match(bus.get(), kMatch, nullptr);
+    dbus_connection_add_filter(bus.get(), &LinuxNotifications::filter, this, nullptr);
 }
 
-// The thread of the bus, which lives as long as the process and ends when the session bus goes away.
+// The thread of the bus. Once the session bus goes away, every call answers so, and the work of an app that ends still reaches the bus.
 void LinuxNotifications::loop() {
-    while (dbus_connection_read_write_dispatch(bus, kPollMilliseconds)) {
-        std::vector<std::unique_ptr<Job>> jobs;
-        {
-            const std::lock_guard<std::mutex> guard(lock);
-            jobs.swap(queue);
+    connect();
+    while (!ending) {
+        if (bus == nullptr) {
+            waitForJob();
+        } else if (!dbus_connection_read_write_dispatch(bus.get(), kPollMilliseconds)) {
+            busFailure = "The session bus went away, so the desktop shows no notifications.";
+            bus.reset();
         }
-        for (std::unique_ptr<Job>& job : jobs) {
+        for (std::unique_ptr<Job>& job : takeJobs()) {
             run(std::move(job));
         }
     }
+
+    for (std::unique_ptr<Job>& job : takeJobs()) {
+        run(std::move(job));
+    }
+    if (bus != nullptr) {
+        dbus_connection_flush(bus.get());
+        bus.reset();
+    }
+}
+
+std::vector<std::unique_ptr<LinuxNotifications::Job>> LinuxNotifications::takeJobs() {
+    const std::lock_guard<std::mutex> guard(lock);
+    return std::exchange(queue, {});
+}
+
+void LinuxNotifications::waitForJob() {
+    std::unique_lock<std::mutex> guard(lock);
+    wake.wait(guard, [this] { return ending || !queue.empty(); });
 }
 
 std::unique_ptr<LinuxNotifications::Job> LinuxNotifications::newJob(Work work, std::uint64_t call) {
@@ -148,25 +162,36 @@ std::unique_ptr<LinuxNotifications::Job> LinuxNotifications::newJob(Work work, s
 }
 
 void LinuxNotifications::enqueue(std::unique_ptr<Job> job) {
-    const std::lock_guard<std::mutex> guard(lock);
-    queue.push_back(std::move(job));
+    {
+        const std::lock_guard<std::mutex> guard(lock);
+        queue.push_back(std::move(job));
+    }
+    wake.notify_one();
 }
 
-// Sends a queued job to the bus. A close answers no call, so its reply is not awaited.
+// Sends a queued job to the bus, or answers why there is none. A close answers no call, so its reply is not awaited.
 void LinuxNotifications::run(std::unique_ptr<Job> job) {
+    if (bus == nullptr) {
+        if (job->work != Work::Close) {
+            bridge.fail(job->call, busFailure, "unsupported");
+        }
+        return;
+    }
+
     const Message message = messageOf(*job);
     if (job->work == Work::Close) {
         dbus_message_set_no_reply(message.get(), TRUE);
-        dbus_connection_send(bus, message.get(), nullptr);
+        dbus_connection_send(bus.get(), message.get(), nullptr);
         return;
     }
 
     DBusPendingCall* pending = nullptr;
-    if (!dbus_connection_send_with_reply(bus, message.get(), &pending, kReplyMilliseconds) || pending == nullptr) {
+    if (!dbus_connection_send_with_reply(bus.get(), message.get(), &pending, kReplyMilliseconds) || pending == nullptr) {
         failJob(*job, "The session bus is gone, so the notification server cannot be reached.");
         return;
     }
     dbus_pending_call_set_notify(pending, &LinuxNotifications::replied, job.release(), &LinuxNotifications::releaseJob);
+    dbus_pending_call_unref(pending);
 }
 
 void LinuxNotifications::answer(const Job& job, DBusMessage* reply) {
@@ -183,40 +208,25 @@ void LinuxNotifications::answer(const Job& job, DBusMessage* reply) {
         dbus_bool_t running = FALSE;
         dbus_message_get_args(reply, nullptr, DBUS_TYPE_BOOLEAN, &running, DBUS_TYPE_INVALID);
         if (running) {
-            succeed(job.call, "granted");
+            bridge.succeed(job.call, "granted");
             return;
         }
-        fail(job.call, "No notification server runs on the session bus, so the desktop shows no notifications.", "unsupported");
+        bridge.fail(job.call, "No notification server runs on the session bus, so the desktop shows no notifications.", "unsupported");
         return;
     }
 
     dbus_uint32_t serverId = 0;
     dbus_message_get_args(reply, nullptr, DBUS_TYPE_UINT32, &serverId, DBUS_TYPE_INVALID);
-    succeed(job.call, {{"serverId", serverId}});
-}
-
-void LinuxNotifications::succeed(std::uint64_t call, const Json& result) const {
-    const std::string text = write(result);
-    bridge.resolve(call, true, text);
-}
-
-void LinuxNotifications::fail(std::uint64_t call, std::string_view message, std::string_view code) const {
-    const std::string text = write({{"message", message}, {"code", code}});
-    bridge.resolve(call, false, text);
+    bridge.succeed(job.call, {{"serverId", serverId}});
 }
 
 // A permission that the bus cannot tell fails with the code `unsupported` and the reason, and any other call fails with the code `serverFailed`.
 void LinuxNotifications::failJob(const Job& job, const std::string& message) const {
     if (job.work == Work::Permission) {
-        fail(job.call, message, "unsupported");
+        bridge.fail(job.call, message, "unsupported");
         return;
     }
-    fail(job.call, message, "serverFailed");
-}
-
-void LinuxNotifications::emit(const char* event, const Json& payload) const {
-    const std::string text = write(payload);
-    bridge.emit(event, text);
+    bridge.fail(job.call, message, "serverFailed");
 }
 
 // Builds the `Notify` call of the server with the action `default`, which the server invokes when the person clicks the notification.

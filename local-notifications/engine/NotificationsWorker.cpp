@@ -1,12 +1,24 @@
 #include "NotificationsWorker.hpp"
 
-#include <utility>
+#include <windows.h>
 
-#include <winrt/Windows.Foundation.h>
+#include <roapi.h>
+#include <wrl/wrappers/corewrappers.h>
+
+#include <utility>
 
 namespace local_notifications {
 
 NotificationsWorker::NotificationsWorker() : thread(&NotificationsWorker::run, this) {}
+
+NotificationsWorker::~NotificationsWorker() {
+    {
+        const std::lock_guard<std::mutex> guard(mutex);
+        ended = true;
+    }
+    wake.notify_one();
+    thread.join();
+}
 
 void NotificationsWorker::post(std::function<void()> job) {
     {
@@ -17,12 +29,15 @@ void NotificationsWorker::post(std::function<void()> job) {
 }
 
 void NotificationsWorker::run() {
-    winrt::init_apartment(winrt::apartment_type::multi_threaded);
+    const Microsoft::WRL::Wrappers::RoInitializeWrapper apartment(RO_INIT_MULTITHREADED);
     for (;;) {
         std::function<void()> job;
         {
             std::unique_lock<std::mutex> guard(mutex);
-            wake.wait(guard, [this] { return !jobs.empty(); });
+            wake.wait(guard, [this] { return ended || !jobs.empty(); });
+            if (jobs.empty()) {
+                return;
+            }
             job = std::move(jobs.front());
             jobs.pop_front();
         }

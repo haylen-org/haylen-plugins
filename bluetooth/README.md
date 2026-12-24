@@ -89,6 +89,7 @@ The engine part links libdbus, whose headers come with the package `libdbus-1-de
 - BlueZ joins the discovery filters of every app of the computer, so it may report more devices than a scan asked for. The plugin passes on only the devices that advertise one of the services of the scan.
 - A device that an earlier scan of any app found and that BlueZ still sees reaches `onFound` as soon as the scan starts.
 - A connection belongs to the computer, not to the app, so a device that another app connected counts as connected, and `disconnect` ends the connection for every app. The event `onDisconnected` reaches the app only for the devices that it connected itself.
+- Only a daemon of the system bus that hangs while the plugin connects to it can hold the end of an app, up to the 25 seconds that libdbus waits for it. Every other wait ends with the app within about a tenth of a second.
 - A connection answers once BlueZ found the services of the device, and fails with the code `connectFailed` when that takes more than 30 seconds.
 - BlueZ gives the data of each maker apart, so `manufacturerData` holds the id and the bytes of the first maker that the device advertises.
 

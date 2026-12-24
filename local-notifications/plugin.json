@@ -1,5 +1,5 @@
 {
-    "contract": 122,
+    "contract": 308,
     "id": "local-notifications",
     "name": "Local Notifications",
     "version": "1.0.0",
@@ -7,7 +7,7 @@
     "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
     "parts": {
         "lua": {},
-        "engine": {"platforms": ["windows", "linux"], "cmake": "engine", "entry": "haylen_plugin_local_notifications"},
+        "engine": {"platforms": ["windows", "linux"], "cmake": "engine", "entry": "haylen_plugin_local_notifications", "processEntry": "haylen_plugin_local_notifications_process"},
         "apple": {"platforms": ["ios", "catalyst", "visionos", "macos"], "class": "LocalNotificationsPlugin", "sources": "apple"},
         "android": {"module": "android", "class": "com.haylen.plugins.localnotifications.LocalNotificationsPlugin"},
         "web": {"module": "web/local-notifications.js"}

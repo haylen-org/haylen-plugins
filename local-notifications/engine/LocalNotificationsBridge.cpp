@@ -1,48 +1,60 @@
 #include "LocalNotificationsBridge.hpp"
 
+#include <utility>
+
+#include "haylen/contract/c/HaylenPlatform.h"
+
 namespace local_notifications {
 
-LocalNotificationsBridge::LocalNotificationsBridge(const Services& value) : services(value) {}
+LocalNotificationsBridge::LocalNotificationsBridge(std::shared_ptr<LocalNotificationsReplies> value) : replies(std::move(value)) {}
 
-void LocalNotificationsBridge::resolve(std::uint64_t call, bool ok, std::string_view json, std::span<const HaylenBytes> buffers) const {
+void LocalNotificationsBridge::succeed(std::uint64_t call, const Json& result) const {
+    resolve(call, true, result);
+}
+
+void LocalNotificationsBridge::fail(std::uint64_t call, std::string_view message, std::string_view code, const Json& data) const {
+    Json failure = {{"message", message}, {"code", code}};
+    if (!data.is_null()) {
+        failure["data"] = data;
+    }
+    resolve(call, false, failure);
+}
+
+void LocalNotificationsBridge::emit(std::string_view event, const Json& payload) const {
+    send(event, payload, false);
+}
+
+void LocalNotificationsBridge::emitRetained(std::string_view event, const Json& payload) const {
+    send(event, payload, true);
+}
+
+std::string LocalNotificationsBridge::write(const Json& value) {
+    return value.dump(-1, ' ', false, Json::error_handler_t::replace);
+}
+
+HaylenString LocalNotificationsBridge::text(std::string_view value) {
+    return {value.data(), value.size()};
+}
+
+void LocalNotificationsBridge::resolve(std::uint64_t call, bool ok, const Json& value) const {
+    const std::string json = write(value);
     HaylenPlatformNativeRepliesReply reply{};
     reply.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_REPLY_TYPE;
     reply.id = call;
     reply.ok = ok;
     reply.value = text(json);
-    reply.buffers = buffers.data();
-    reply.buffersCount = buffers.size();
-    static_cast<const HaylenPlatformNativeRepliesTable*>(services.replies.table)->resolve(services.replies.self, &reply, nullptr);
+    replies->resolve(reply);
 }
 
-void LocalNotificationsBridge::emit(std::string_view event, std::string_view json, Delivery delivery, std::span<const HaylenBytes> buffers) const {
+void LocalNotificationsBridge::send(std::string_view event, const Json& payload, bool retained) const {
+    const std::string json = write(payload);
     HaylenPlatformNativeRepliesEvent sent{};
     sent.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_EVENT_TYPE;
     sent.name = text(event);
     sent.payload = text(json);
-    sent.buffers = buffers.data();
-    sent.buffersCount = buffers.size();
-    sent.retain = delivery == Delivery::Retained;
-    sent.batched = delivery == Delivery::Batched;
-    sent.keep = sent.retain;
-    static_cast<const HaylenPlatformNativeRepliesTable*>(services.replies.table)->emit(services.replies.self, &sent, nullptr);
-}
-
-void LocalNotificationsBridge::log(HaylenCoreLogLevel level, std::string_view message) const {
-    HaylenCoreLogContext context{};
-    context.header.type = HAYLEN_CORE_LOG_CONTEXT_TYPE;
-    context.plugin = text("local-notifications");
-
-    HaylenCoreLogRecord record{};
-    record.header.type = HAYLEN_CORE_LOG_RECORD_TYPE;
-    record.header.next = &context.header;
-    record.level = level;
-    record.message = text(message);
-    static_cast<const HaylenCoreLogTable*>(services.log.table)->write(services.log.self, &record, nullptr);
-}
-
-HaylenString LocalNotificationsBridge::text(std::string_view value) {
-    return {value.data(), value.size()};
+    sent.retain = retained;
+    sent.keep = retained;
+    replies->emit(sent);
 }
 
 } // namespace local_notifications

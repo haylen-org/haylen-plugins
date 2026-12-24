@@ -2,35 +2,37 @@
 
 #include <algorithm>
 #include <exception>
+#include <memory>
 #include <span>
 #include <utility>
 
 #include "haylen/contract/c/HaylenCore.h"
 
+#if defined(_WIN32)
+#include "WindowsNotificationsProcess.hpp"
+#endif
+
 // The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
-extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_local_notifications(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    static_cast<void>(kernel);
+extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_local_notifications(const HaylenKernel*, HaylenPluginDefinition* definition) {
     return local_notifications::LocalNotificationsEngine::define(definition);
 }
 
 namespace local_notifications {
 
-LocalNotificationsEngine LocalNotificationsEngine::instance;
 const HaylenPlatformBridgeHandlerTable LocalNotificationsEngine::kHandlerTable{&LocalNotificationsEngine::call, &LocalNotificationsEngine::cancel};
 
-// The native calls of the platform are optional, since only a platform with native parts in a language of its own has them.
+// The native calls of the platform are optional, since only a platform with native parts in a language of its own has them, and so is the window, which tells the app of the process from an embedded app, which has none.
 HaylenResult LocalNotificationsEngine::define(HaylenPluginDefinition* definition) {
-    const std::array<std::pair<const char*, HaylenObject*>, 5> services{{
-        {HAYLEN_CORE_LIFETIMES_SERVICE, &instance.lifetimes},
-        {HAYLEN_PLATFORM_BRIDGE_HANDLERS_SERVICE, &instance.handlers},
-        {HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE, &instance.services.replies},
-        {HAYLEN_CORE_LOG_SERVICE, &instance.services.log},
-        {HAYLEN_PLATFORM_NATIVE_CALLS_SERVICE, &instance.calls},
-    }};
-    for (std::size_t index = 0; index < services.size(); ++index) {
-        instance.requirements[index] = {.service = text(services[index].first), .flags = 0, .resolved = services[index].second};
-    }
-    instance.requirements.back().flags = HAYLEN_REQUIREMENT_OPTIONAL;
+    auto part = std::make_unique<LocalNotificationsEngine>();
+    part->require(HAYLEN_CORE_LIFETIMES_SERVICE, part->lifetimes);
+    part->require(HAYLEN_PLATFORM_BRIDGE_HANDLERS_SERVICE, part->handlers);
+    part->require(HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE, part->nativeReplies);
+    part->require(HAYLEN_PLATFORM_NATIVE_CALLS_SERVICE, part->calls, HAYLEN_REQUIREMENT_OPTIONAL);
+#if defined(_WIN32)
+    part->require(HAYLEN_CORE_LOG_SERVICE, part->log);
+    part->require(WindowsNotificationsProcess::kTaps, part->taps);
+    part->require(HAYLEN_PLATFORM_WINDOW_SERVICE, part->window, HAYLEN_REQUIREMENT_OPTIONAL);
+#endif
 
     *definition = {};
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -38,11 +40,12 @@ HaylenResult LocalNotificationsEngine::define(HaylenPluginDefinition* definition
     definition->id = text(kId);
     definition->name = text("Local Notifications");
     definition->version = text("1.0.0");
-    definition->requirements = instance.requirements.data();
-    definition->requirementCount = instance.requirements.size();
-    definition->self = &instance;
+    definition->requirements = part->requirements.data();
+    definition->requirementCount = part->requirements.size();
     definition->start = &LocalNotificationsEngine::start;
     definition->stop = &LocalNotificationsEngine::stop;
+    definition->release = &LocalNotificationsEngine::release;
+    definition->self = part.release();
     return HAYLEN_RESULT_OK;
 }
 
@@ -58,29 +61,41 @@ HaylenResult LocalNotificationsEngine::fail(HaylenError* error, std::string_view
     return HAYLEN_RESULT_FAILED;
 }
 
-// The plugin starts with the first engine that needs it and keeps its own copy of the services of the process, which outlive every engine.
-HaylenResult LocalNotificationsEngine::start(void* self, const HaylenKernel* kernel, HaylenError* error) {
-    static_cast<void>(kernel);
+HaylenResult LocalNotificationsEngine::start(void* self, const HaylenKernel*, HaylenError* error) {
     auto* part = static_cast<LocalNotificationsEngine*>(self);
     if (part->hasPlatformPart()) {
         return HAYLEN_RESULT_OK;
     }
 
-    if (part->plugin == nullptr) {
-        part->plugin = new Plugin(LocalNotificationsBridge(part->services));
+    try {
+        part->replies = std::make_shared<LocalNotificationsReplies>(part->nativeReplies);
+        part->plugin = part->makePlugin();
+    } catch (const std::exception& failure) {
+        return fail(error, failure.what());
     }
 
     return part->addHandlers(error);
 }
 
-// Ends the owner of the handlers, which removes them.
+// The end of the owner removes the handlers first, so no call arrives anymore, and then the engine hears no more answers while the plugin ends its work.
 void LocalNotificationsEngine::stop(void* self) {
     auto* part = static_cast<LocalNotificationsEngine*>(self);
-    if (part->owner == 0) {
-        return;
+    if (part->owner != 0) {
+        static_cast<const HaylenCoreLifetimesTable*>(part->lifetimes.table)->end(part->lifetimes.self, std::exchange(part->owner, 0));
     }
 
-    static_cast<const HaylenCoreLifetimesTable*>(part->lifetimes.table)->end(part->lifetimes.self, std::exchange(part->owner, 0));
+    if (part->replies) {
+        part->replies->close();
+    }
+
+    part->plugin.reset();
+    part->replies.reset();
+}
+
+// The engine stops only a part that started, so what a failed start left ends here.
+void LocalNotificationsEngine::release(void* self) {
+    stop(self);
+    const std::unique_ptr<LocalNotificationsEngine> part(static_cast<LocalNotificationsEngine*>(self));
 }
 
 // No exception of the plugin crosses the contract, so a failure answers the call with its sentence.
@@ -112,6 +127,19 @@ bool LocalNotificationsEngine::hasPlatformPart() const {
 
     const std::span ids(plugins.ids, plugins.idsCount);
     return std::ranges::any_of(ids, [](HaylenString id) { return std::string_view(id.data, id.size) == kId; });
+}
+
+void LocalNotificationsEngine::require(const char* service, HaylenObject& resolved, std::uint32_t flags) {
+    requirements.push_back({.service = text(service), .flags = flags, .resolved = &resolved});
+}
+
+std::unique_ptr<LocalNotificationsEngine::Plugin> LocalNotificationsEngine::makePlugin() const {
+#if defined(_WIN32)
+    const Plugin::Services services{.log = log, .taps = window.table != nullptr ? taps : HaylenObject{}};
+    return std::make_unique<Plugin>(LocalNotificationsBridge(replies), services);
+#else
+    return std::make_unique<Plugin>(LocalNotificationsBridge(replies));
+#endif
 }
 
 // Adds the handler of every method under an owner that ends when the engine stops the part.

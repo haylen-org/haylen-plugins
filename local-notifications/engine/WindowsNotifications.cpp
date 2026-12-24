@@ -8,8 +8,9 @@
 
 #include <winrt/Windows.Foundation.Collections.h>
 
-#include "NotificationsActivator.hpp"
 #include "NotificationsShortcut.hpp"
+#include "WindowsNotificationsProcess.hpp"
+#include "haylen/contract/c/HaylenCore.h"
 
 namespace local_notifications {
 
@@ -18,23 +19,7 @@ using winrt::Windows::UI::Notifications::ScheduledToastNotification;
 using winrt::Windows::UI::Notifications::ToastNotification;
 using winrt::Windows::UI::Notifications::ToastNotificationManager;
 
-// The activator of the taps reaches the one plugin of the process.
-WindowsNotifications::WindowsNotifications(LocalNotificationsBridge value) : bridge(std::move(value)) {
-    instance = this;
-}
-
-void WindowsNotifications::opened(std::string_view launch) {
-    const Json notification = Json::parse(launch, nullptr, false);
-    const auto id = notification.find("id");
-    if (!notification.is_object() || id == notification.end() || !id->is_string()) {
-        return;
-    }
-
-    const auto data = notification.find("data");
-    const Json payload = {{"id", *id}, {"data", data != notification.end() ? *data : Json(nullptr)}};
-    const std::string text = write(payload);
-    instance->bridge.emit("local-notifications.opened", text, LocalNotificationsBridge::Delivery::Retained);
-}
+WindowsNotifications::WindowsNotifications(LocalNotificationsBridge value, const Services& found) : bridge(std::move(value)), services(found) {}
 
 void WindowsNotifications::handle(const HaylenPlatformNativeCallsCall& call) {
     const std::uint64_t id = call.id;
@@ -145,27 +130,14 @@ std::string WindowsNotifications::state(const ToastNotifier& notifier) {
     return "unknown";
 }
 
-void WindowsNotifications::registerActivator(const GUID& activator) {
-    DWORD cookie = 0;
-    const auto factory = winrt::make<NotificationsActivator::Factory>();
-    winrt::check_hresult(CoRegisterClassObject(activator, factory.as<IUnknown>().get(), CLSCTX_LOCAL_SERVER, REGCLS_MULTIPLEUSE, &cookie));
-}
-
 // Answers a call on the thread of the plugin. The parameters arrive as JSON text, which the plugin reads without exceptions, and every failure becomes an answer, since no exception may leave the thread.
 void WindowsNotifications::run(std::uint64_t call, const std::string& name, const std::string& paramsJson) {
     try {
-        const std::string result = write(dispatch(name, Json::parse(paramsJson, nullptr, false)));
-        bridge.resolve(call, true, result);
+        bridge.succeed(call, dispatch(name, Json::parse(paramsJson, nullptr, false)));
     } catch (const Failure& failure) {
-        Json answer = {{"message", failure.message}, {"code", failure.code}};
-        if (!failure.data.is_null()) {
-            answer["data"] = failure.data;
-        }
-        const std::string text = write(answer);
-        bridge.resolve(call, false, text);
+        bridge.fail(call, failure.message, failure.code, failure.data);
     } catch (const winrt::hresult_error& error) {
-        const std::string text = write({{"message", "Windows refused the call: " + winrt::to_string(error.message())}, {"code", "failed"}});
-        bridge.resolve(call, false, text);
+        bridge.fail(call, "Windows refused the call: " + winrt::to_string(error.message()), "failed");
     }
 }
 
@@ -199,24 +171,33 @@ WindowsNotifications::Json WindowsNotifications::dispatch(const std::string& nam
     throw Failure{"failed", "The plugin of notifications has no method \"" + name + "\".", nullptr};
 }
 
-// Takes the identifier of the app, which the Lua API sends as it loads, as the AppUserModelID of its toasts.
+// Takes the identifier of the app, which the Lua API sends as it loads, as the AppUserModelID of its toasts, and looks for its shortcut at once, since the tap that started the app waits for the activator.
 void WindowsNotifications::configure(const Json& params) {
     identifier = winrt::to_hstring(text(params, "identifier")).c_str();
+    isChecked = false;
     isReady = false;
+    check();
 }
 
-std::optional<WindowsNotifications::Json> WindowsNotifications::missing() {
-    if (isReady) {
-        return std::nullopt;
-    }
-    if (identifier.empty()) {
-        throw Failure{"failed", "The Lua API of the plugin did not configure the plugin.", nullptr};
+void WindowsNotifications::check() {
+    if (isChecked) {
+        return;
     }
 
     const std::optional<GUID> activator = NotificationsShortcut::find(identifier);
-    if (activator && *activator != GUID_NULL && NotificationsShortcut::isRegistered(*activator)) {
-        registerActivator(*activator);
-        isReady = true;
+    isReady = activator && *activator != GUID_NULL && NotificationsShortcut::isRegistered(*activator);
+    if (isReady && services.taps.table != nullptr) {
+        static_cast<const WindowsNotificationsProcess::TapsTable*>(services.taps.table)->listen(services.taps.self, *activator);
+    }
+    isChecked = true;
+}
+
+std::optional<WindowsNotifications::Json> WindowsNotifications::missing() {
+    if (identifier.empty()) {
+        throw Failure{"failed", "The Lua API of the plugin did not configure the plugin.", nullptr};
+    }
+    check();
+    if (isReady) {
         return std::nullopt;
     }
 
@@ -225,14 +206,27 @@ std::optional<WindowsNotifications::Json> WindowsNotifications::missing() {
     const std::string snippet = "Name: \"{autoprograms}\\<name>\"; Filename: \"{app}\\" + executable + ".exe\"; AppUserModelID: \"" + name + "\"; AppUserModelToastActivatorCLSID: \"<clsid>\" in [Icons], and Root: HKA; Subkey: \"Software\\Classes\\CLSID\\{{<clsid>}\\LocalServer32\"; ValueType: string; ValueData: \"\"\"{app}\\" + executable + ".exe\"\"\"; Flags: uninsdeletekey in [Registry]";
     if (!logged) {
         logged = true;
-        const std::string line = "The notifications of Windows need a shortcut of the Start menu whose AppUserModelID is \"" + name + "\", with a toast activator that the installer registers. Add " + snippet + " to the Inno Setup script of the installer, as the README of the Local Notifications plugin describes, and run the app that it installs.";
-        bridge.log(HAYLEN_CORE_LOG_LEVEL_WARNING, line);
+        warn("The notifications of Windows need a shortcut of the Start menu whose AppUserModelID is \"" + name + "\", with a toast activator that the installer registers. Add " + snippet + " to the Inno Setup script of the installer, as the README of the Local Notifications plugin describes, and run the app that it installs.");
     }
 
     const Json shortcut = {{"kind", "shortcut"}, {"name", name}, {"file", "platform/windows/notifications.iss"}, {"snippet", snippet}};
     Json absent = Json::array();
     absent.push_back(shortcut);
     return absent;
+}
+
+void WindowsNotifications::warn(const std::string& message) const {
+    const std::string_view plugin = "local-notifications";
+    HaylenCoreLogContext context{};
+    context.header.type = HAYLEN_CORE_LOG_CONTEXT_TYPE;
+    context.plugin = {plugin.data(), plugin.size()};
+
+    HaylenCoreLogRecord record{};
+    record.header.type = HAYLEN_CORE_LOG_RECORD_TYPE;
+    record.header.next = &context.header;
+    record.level = HAYLEN_CORE_LOG_LEVEL_WARNING;
+    record.message = {message.data(), message.size()};
+    static_cast<const HaylenCoreLogTable*>(services.log.table)->write(services.log.self, &record, nullptr);
 }
 
 // Answers the name of the state, and fails with the code `unsupported` where the project lacks the shortcut or the settings of the system turn the notifications off.

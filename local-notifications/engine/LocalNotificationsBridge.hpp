@@ -1,38 +1,40 @@
 #pragma once
 
 #include <cstdint>
-#include <span>
+#include <memory>
+#include <string>
 #include <string_view>
 
+#include <nlohmann/json.hpp>
+
+#include "LocalNotificationsReplies.hpp"
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/contract/c/HaylenCore.h"
-#include "haylen/contract/c/HaylenPlatform.h"
 
 namespace local_notifications {
 
-// The way back to the app through the services of the process, which outlive every engine, so every method may run on any thread.
+// The way back to the app: the answers of calls and the events of the plugin, written as JSON, from any thread, until the engine that the part joined stops.
 class LocalNotificationsBridge final {
   public:
-    // The services of the process that the engine part hands the bridge once.
-    struct Services {
-        HaylenObject replies{};
-        HaylenObject log{};
-    };
+    using Json = nlohmann::json;
 
-    // How the app receives an event: on its own, in the one list of its name in each frame, or kept for the next app while no app runs.
-    enum class Delivery { Single, Batched, Retained };
+    explicit LocalNotificationsBridge(std::shared_ptr<LocalNotificationsReplies> value);
 
-    explicit LocalNotificationsBridge(const Services& value);
-
-    // Answers a call of the app once, with JSON text that names each buffer as `{"$bytes": <index>}`.
-    void resolve(std::uint64_t call, bool ok, std::string_view json, std::span<const HaylenBytes> buffers = {}) const;
-    void emit(std::string_view event, std::string_view json, Delivery delivery = Delivery::Single, std::span<const HaylenBytes> buffers = {}) const;
-    void log(HaylenCoreLogLevel level, std::string_view message) const;
+    void succeed(std::uint64_t call, const Json& result) const;
+    // Fails a call with its sentence, its code and its data, which is null when it has none.
+    void fail(std::uint64_t call, std::string_view message, std::string_view code, const Json& data = nullptr) const;
+    void emit(std::string_view event, const Json& payload) const;
+    // Sends an event that waits for the first listener of its name, and for the next app while no app runs.
+    void emitRetained(std::string_view event, const Json& payload) const;
 
   private:
+    // The JSON of a value, with bytes that are not UTF-8 replaced, since the text crosses into the engine.
+    [[nodiscard]] static std::string write(const Json& value);
     [[nodiscard]] static HaylenString text(std::string_view value);
 
-    Services services;
+    void resolve(std::uint64_t call, bool ok, const Json& value) const;
+    void send(std::string_view event, const Json& payload, bool retained) const;
+
+    std::shared_ptr<LocalNotificationsReplies> replies;
 };
 
 } // namespace local_notifications
