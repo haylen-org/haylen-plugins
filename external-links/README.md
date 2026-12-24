@@ -9,7 +9,7 @@ The External Links plugin for [Haylen](https://github.com/haylen-org/haylen) app
 | Android | The library module in `android/` | A view intent, which the activity starts. |
 | Web | `web/external-links.js` | A new tab, which the browser opens only shortly after an input of the person. |
 | Windows | The engine part of `engine/`, C++ | The `open` verb of the shell. |
-| Linux | The engine part of `engine/`, C++ | The command `xdg-open` of the desktop, which a thread of the engine part waits for. |
+| Linux | The engine part of `engine/`, C++ | The command `xdg-open` of the desktop, which a thread of the engine part waits for until the app ends. |
 
 ## Installation
 
@@ -110,7 +110,7 @@ None. The plugin runs on every platform of Haylen.
 | --- | --- | --- |
 | `external-links.open` | `{url}` | `true` |
 
-The engine part fails a call without a `url` string in its parameters with the code `invalidUrl`. The Lua API always sends one.
+The engine part fails a call without a `url` string in its parameters with the code `invalidUrl`. The Lua API always sends one. An app that ends while `xdg-open` still runs gets no answer, and the url opens all the same.
 
 ## License
 

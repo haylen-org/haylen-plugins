@@ -27,6 +27,7 @@ class ExternalLinksPlugin final {
     void fail(std::uint64_t call, const std::string& message, std::string_view code) const;
 
     ExternalLinksBridge bridge;
+    LinkOpener opener;
 };
 
 } // namespace external_links

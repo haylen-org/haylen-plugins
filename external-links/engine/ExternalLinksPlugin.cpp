@@ -21,7 +21,7 @@ void ExternalLinksPlugin::handle(const HaylenPlatformNativeCallsCall& call) {
     const std::uint64_t id = call.id;
     const std::string url = found->get<std::string>();
     // clang-format off
-    LinkOpener::open(url, [this, id, url](LinkOpener::Answer result) {
+    opener.open(url, [this, id, url](LinkOpener::Answer result) {
         answer(id, url, result);
     });
     // clang-format on
@@ -45,8 +45,8 @@ void ExternalLinksPlugin::answer(std::uint64_t call, const std::string& url, Lin
     case LinkOpener::Answer::MissingCommand:
         fail(call, "The url \"" + url + "\" cannot open, because the command \"xdg-open\" of the desktop is missing.", "unsupported");
         return;
-    case LinkOpener::Answer::NoThread:
-        fail(call, "The url \"" + url + "\" cannot open, because the plugin of links could not start a thread.", "unsupported");
+    case LinkOpener::Answer::NoResources:
+        fail(call, "The url \"" + url + "\" cannot open, because the system has no resources left to start \"xdg-open\".", "unsupported");
         return;
     }
 }

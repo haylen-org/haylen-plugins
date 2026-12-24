@@ -4,6 +4,13 @@
 
 namespace external_links {
 
+// The system answers on the thread of the call, so nothing waits.
+struct LinkOpener::System {};
+
+LinkOpener::LinkOpener() = default;
+
+LinkOpener::~LinkOpener() = default;
+
 // The workspace of AppKit opens the url with the app that its scheme is associated with, on the thread of the call.
 void LinkOpener::open(std::string url, std::function<void(Answer)> reply) {
     NSString* text = [NSString stringWithUTF8String:url.c_str()];

@@ -7,6 +7,13 @@
 
 namespace external_links {
 
+// The system answers on the thread of the call, so nothing waits.
+struct LinkOpener::System {};
+
+LinkOpener::LinkOpener() = default;
+
+LinkOpener::~LinkOpener() = default;
+
 // The shell opens the url with the app that its scheme is associated with, and answers a value above 32 when one took it.
 void LinkOpener::open(std::string url, std::function<void(Answer)> reply) {
     const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, url.c_str(), -1, nullptr, 0);

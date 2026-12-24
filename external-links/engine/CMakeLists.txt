@@ -4,7 +4,7 @@ project(external-links-engine LANGUAGES CXX)
 
 find_package(haylen CONFIG REQUIRED)
 
-add_library(haylen-plugin-external-links ExternalLinksBridge.cpp ExternalLinksEngine.cpp ExternalLinksPlugin.cpp)
+add_library(haylen-plugin-external-links ExternalLinksBridge.cpp ExternalLinksEngine.cpp ExternalLinksPlugin.cpp ExternalLinksReplies.cpp)
 target_link_libraries(haylen-plugin-external-links PRIVATE haylen::native)
 target_compile_features(haylen-plugin-external-links PRIVATE cxx_std_20)
 if(APPLE)

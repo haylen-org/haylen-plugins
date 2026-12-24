@@ -2,34 +2,34 @@
 
 #include <algorithm>
 #include <exception>
+#include <memory>
 #include <span>
 #include <utility>
 
 #include "haylen/contract/c/HaylenCore.h"
 
 // The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
-extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_external_links(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
-    static_cast<void>(kernel);
+extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_external_links(const HaylenKernel*, HaylenPluginDefinition* definition) {
     return external_links::ExternalLinksEngine::define(definition);
 }
 
 namespace external_links {
 
-ExternalLinksEngine ExternalLinksEngine::instance;
 const HaylenPlatformBridgeHandlerTable ExternalLinksEngine::kHandlerTable{&ExternalLinksEngine::call, &ExternalLinksEngine::cancel};
 
 // The native calls of the platform are optional, since only a platform with native parts in a language of its own has them.
 HaylenResult ExternalLinksEngine::define(HaylenPluginDefinition* definition) {
+    auto part = std::make_unique<ExternalLinksEngine>();
     const std::array<std::pair<const char*, HaylenObject*>, 4> services{{
-        {HAYLEN_CORE_LIFETIMES_SERVICE, &instance.lifetimes},
-        {HAYLEN_PLATFORM_BRIDGE_HANDLERS_SERVICE, &instance.handlers},
-        {HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE, &instance.services.replies},
-        {HAYLEN_PLATFORM_NATIVE_CALLS_SERVICE, &instance.calls},
+        {HAYLEN_CORE_LIFETIMES_SERVICE, &part->lifetimes},
+        {HAYLEN_PLATFORM_BRIDGE_HANDLERS_SERVICE, &part->handlers},
+        {HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE, &part->nativeReplies},
+        {HAYLEN_PLATFORM_NATIVE_CALLS_SERVICE, &part->calls},
     }};
     for (std::size_t index = 0; index < services.size(); ++index) {
-        instance.requirements[index] = {.service = text(services[index].first), .flags = 0, .resolved = services[index].second};
+        part->requirements[index] = {.service = text(services[index].first), .flags = 0, .resolved = services[index].second};
     }
-    instance.requirements.back().flags = HAYLEN_REQUIREMENT_OPTIONAL;
+    part->requirements.back().flags = HAYLEN_REQUIREMENT_OPTIONAL;
 
     *definition = {};
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;
@@ -37,11 +37,12 @@ HaylenResult ExternalLinksEngine::define(HaylenPluginDefinition* definition) {
     definition->id = text(kId);
     definition->name = text("External Links");
     definition->version = text("1.0.0");
-    definition->requirements = instance.requirements.data();
-    definition->requirementCount = instance.requirements.size();
-    definition->self = &instance;
+    definition->requirements = part->requirements.data();
+    definition->requirementCount = part->requirements.size();
     definition->start = &ExternalLinksEngine::start;
     definition->stop = &ExternalLinksEngine::stop;
+    definition->release = &ExternalLinksEngine::release;
+    definition->self = part.release();
     return HAYLEN_RESULT_OK;
 }
 
@@ -57,29 +58,41 @@ HaylenResult ExternalLinksEngine::fail(HaylenError* error, std::string_view mess
     return HAYLEN_RESULT_FAILED;
 }
 
-// The plugin starts with the first engine that needs it and keeps its own copy of the services of the process, which outlive every engine.
-HaylenResult ExternalLinksEngine::start(void* self, const HaylenKernel* kernel, HaylenError* error) {
-    static_cast<void>(kernel);
+HaylenResult ExternalLinksEngine::start(void* self, const HaylenKernel*, HaylenError* error) {
     auto* part = static_cast<ExternalLinksEngine*>(self);
     if (part->hasPlatformPart()) {
         return HAYLEN_RESULT_OK;
     }
 
-    if (part->plugin == nullptr) {
-        part->plugin = new ExternalLinksPlugin(ExternalLinksBridge(part->services));
+    try {
+        part->replies = std::make_shared<ExternalLinksReplies>(part->nativeReplies);
+        part->plugin = std::make_unique<ExternalLinksPlugin>(ExternalLinksBridge(part->replies));
+    } catch (const std::exception& failure) {
+        return fail(error, failure.what());
     }
 
     return part->addHandlers(error);
 }
 
-// Ends the owner of the handlers, which removes them.
+// The end of the owner removes the handlers first, so no call arrives anymore, and then the engine hears no more answers while the plugin ends its work.
 void ExternalLinksEngine::stop(void* self) {
     auto* part = static_cast<ExternalLinksEngine*>(self);
-    if (part->owner == 0) {
-        return;
+    if (part->owner != 0) {
+        static_cast<const HaylenCoreLifetimesTable*>(part->lifetimes.table)->end(part->lifetimes.self, std::exchange(part->owner, 0));
     }
 
-    static_cast<const HaylenCoreLifetimesTable*>(part->lifetimes.table)->end(part->lifetimes.self, std::exchange(part->owner, 0));
+    if (part->replies) {
+        part->replies->close();
+    }
+
+    part->plugin.reset();
+    part->replies.reset();
+}
+
+// The engine stops only a part that started, so what a failed start left ends here.
+void ExternalLinksEngine::release(void* self) {
+    stop(self);
+    const std::unique_ptr<ExternalLinksEngine> part(static_cast<ExternalLinksEngine*>(self));
 }
 
 // No exception of the plugin crosses the contract, so a failure answers the call with its sentence.
