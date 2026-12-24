@@ -62,7 +62,7 @@ if status.available then
 end
 
 steam.on('lobbyJoinRequested', function(event)
-    net.joinLobby(steam.matchmaker, event.lobby)
+    scene.lobby = net.joinLobby(steam.matchmaker, event.lobby)
 end, {owner = scene})
 ```
 
@@ -168,11 +168,22 @@ The plugin adds three services of `haylen.net` to every engine, which the match 
 local net = require('haylen.net')
 local steam = require('steam')
 
-local lobby = net.hostLobby(steam.matchmaker, {maxMembers = 4, visibility = 'friends', data = {mode = 'race'}, owner = scene})
-lobby:on('entered', function(event)
-    steam.inviteToLobbyAsync(event.lobby)
-    local peer = net.newPeer(steam.transport, 'member', {lobby = event.lobby})
-end, {owner = scene})
+local scene = {}
+
+function scene:enter()
+    self.lobby = net.hostLobby(steam.matchmaker, {maxMembers = 4, visibility = 'friends', data = {mode = 'race'}})
+end
+
+function scene:update()
+    for _, event in ipairs(self.lobby:receive()) do
+        if event.kind == 'entered' then
+            steam.inviteToLobbyAsync(self.lobby.id)
+            self.peer = net.newPeer(steam.transport, 'member', {lobby = self.lobby.id})
+        end
+    end
+end
+
+return scene
 ```
 
 ## Errors

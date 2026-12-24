@@ -81,7 +81,7 @@ epicOnlineServices.unlockAchievementAsync('first-win')
 epicOnlineServices.ingestStatAsync('wins', 1)
 
 epicOnlineServices.on('lobbyJoinRequested', function(event)
-    net.joinLobby(epicOnlineServices.matchmaker, event.lobby)
+    scene.lobby = net.joinLobby(epicOnlineServices.matchmaker, event.lobby)
 end, {owner = scene})
 ```
 
@@ -160,10 +160,21 @@ The plugin adds three services of `haylen.net` to every engine, which the match 
 local net = require('haylen.net')
 local epicOnlineServices = require('epic-online-services')
 
-local lobby = net.hostLobby(epicOnlineServices.matchmaker, {maxMembers = 4, visibility = 'friends', data = {mode = 'race'}, owner = scene})
-lobby:on('entered', function(event)
-    local peer = net.newPeer(epicOnlineServices.transport, 'member', {lobby = event.lobby})
-end, {owner = scene})
+local scene = {}
+
+function scene:enter()
+    self.lobby = net.hostLobby(epicOnlineServices.matchmaker, {maxMembers = 4, visibility = 'friends', data = {mode = 'race'}})
+end
+
+function scene:update()
+    for _, event in ipairs(self.lobby:receive()) do
+        if event.kind == 'entered' then
+            self.peer = net.newPeer(epicOnlineServices.transport, 'member', {lobby = self.lobby.id})
+        end
+    end
+end
+
+return scene
 ```
 
 ## Errors
