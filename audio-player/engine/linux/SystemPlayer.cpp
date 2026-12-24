@@ -1,21 +1,22 @@
 #include "../SystemPlayer.hpp"
 
 #include <gio/gio.h>
+#include <glib/gstdio.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <cmath>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../AudioPlayerFailure.hpp"
-#include "../AudioPlayerPlugin.hpp"
 
 namespace audio_player {
 
-// The MPRIS interface of the app on the session bus, which the media controls of GNOME, KDE Plasma and the other desktops, the media keys and the buttons of headsets reach. It shows what the mixer of the app plays, as the Lua API tells it with `showMixer`, and sends every call of a controller to the app as a command. Linux has no player that every desktop ships, so the mixer plays every item there, and the methods of the queue of the platform answer `unsupported`. GDBus runs its callbacks on the default main context of GLib, which the frame thread of the engine dispatches once per frame.
-struct SystemPlayer::State {
+// The MPRIS interface of the app on the session bus, which the media controls of GNOME, KDE Plasma and the other desktops, the media keys and the buttons of headsets reach. It shows what the mixer of the app plays, as the Lua API tells it with `showMixer`, and sends every call of a controller to the app as a command. Linux has no player that every desktop ships, so the mixer plays every item there, and the methods of the queue of the platform answer `unsupported`. Each player has a connection of its own to the bus, since a connection holds one player at the path that MPRIS gives, so an embedded app shows next to the app around it and the end of the player takes it out of the controls. GDBus runs its callbacks on the default main context of GLib, which the frame thread of the engine dispatches once per frame.
+struct SystemPlayer::State : std::enable_shared_from_this<State> {
     using Json = nlohmann::json;
 
     static constexpr const char* kPath = "/org/mpris/MediaPlayer2";
@@ -65,47 +66,98 @@ struct SystemPlayer::State {
 
     static const GDBusInterfaceVTable kVTable;
 
-    explicit State(const AudioPlayerPlugin& owner) : plugin(owner) {}
+    explicit State(AudioPlayerBridge value) : bridge(std::move(value)), instance(std::to_string(getpid()) + "_" + std::to_string(g_random_int())) {}
+    State(const State&) = delete;
+    State& operator=(const State&) = delete;
 
-    const AudioPlayerPlugin& plugin;
+    ~State() {
+        dropArtwork();
+        if (connection == nullptr) {
+            return;
+        }
+        g_bus_unown_name(ownership);
+        for (const guint object : objects) {
+            g_dbus_connection_unregister_object(connection, object);
+        }
+        g_dbus_connection_close(connection, nullptr, nullptr, nullptr);
+        g_object_unref(connection);
+    }
+
+    AudioPlayerBridge bridge;
+    // The part of the name on the bus and of the file of the artwork that belongs to this player alone.
+    std::string instance;
     std::unique_ptr<GDBusNodeInfo, decltype(&g_dbus_node_info_unref)> node{nullptr, &g_dbus_node_info_unref};
     GDBusConnection* connection = nullptr;
+    std::vector<guint> objects;
     guint ownership = 0;
-    Json shown;
+    bool connecting = false;
+    Json shown = Json::object();
     Json item;
     std::string artworkPath;
 
-    // The name of the app on the bus, from the name of its program, with an instance of its process so two copies of the app both show.
-    [[nodiscard]] static std::string busName() {
+    // The name of the app on the bus, from the name of its program, with the instance of the player so two copies of the app both show.
+    [[nodiscard]] std::string busName() const {
         std::string name = g_get_prgname() != nullptr ? g_get_prgname() : "haylen";
         std::ranges::replace_if(name, [](char letter) { return !g_ascii_isalnum(letter) && letter != '_'; }, '_');
         if (name.empty() || g_ascii_isdigit(name.front())) {
             name.insert(0, "app_");
         }
-        return std::string(kRoot) + "." + name + ".instance" + std::to_string(getpid());
+        return std::string(kRoot) + "." + name + ".instance" + instance;
     }
 
-    // The interface goes on the bus the first time the mixer shows what plays, so an app that never plays shows nothing.
+    // The interface goes on the bus the first time the mixer shows what plays, so an app that never plays shows nothing. A thread of GLib opens the connection, since the bus may answer slowly, and the player may end before it does.
     void publish() {
-        if (ownership != 0) {
+        if (connecting) {
             return;
         }
+        connecting = true;
         node.reset(g_dbus_node_info_new_for_xml(kInterface, nullptr));
-        const std::string name = busName();
-        ownership = g_bus_own_name(G_BUS_TYPE_SESSION, name.c_str(), G_BUS_NAME_OWNER_FLAGS_NONE, &State::acquired, nullptr, nullptr, this, nullptr);
+        GTask* task = g_task_new(nullptr, nullptr, &State::connected, new std::weak_ptr<State>(weak_from_this()));
+        g_task_run_in_thread(task, &State::connect);
+        g_object_unref(task);
     }
 
-    static void acquired(GDBusConnection* bus, const gchar*, gpointer self) {
-        auto* state = static_cast<State*>(self);
-        state->connection = bus;
-        for (GDBusInterfaceInfo** interface = state->node->interfaces; *interface != nullptr; ++interface) {
-            g_dbus_connection_register_object(bus, kPath, *interface, &kVTable, self, nullptr, nullptr);
+    static void connect(GTask* task, gpointer, gpointer, GCancellable*) {
+        constexpr auto kFlags = static_cast<GDBusConnectionFlags>(G_DBUS_CONNECTION_FLAGS_AUTHENTICATION_CLIENT | G_DBUS_CONNECTION_FLAGS_MESSAGE_BUS_CONNECTION);
+        GError* error = nullptr;
+        gchar* address = g_dbus_address_get_for_bus_sync(G_BUS_TYPE_SESSION, nullptr, &error);
+        GDBusConnection* made = address != nullptr ? g_dbus_connection_new_for_address_sync(address, kFlags, nullptr, nullptr, &error) : nullptr;
+        g_free(address);
+        if (made == nullptr) {
+            g_task_return_error(task, error);
+            return;
         }
+        g_task_return_pointer(task, made, &g_object_unref);
+    }
+
+    // A session without a bus has no media controls, so the mixer plays on without them there.
+    static void connected(GObject*, GAsyncResult* result, gpointer user) {
+        const std::unique_ptr<std::weak_ptr<State>> waiting(static_cast<std::weak_ptr<State>*>(user));
+        auto* made = static_cast<GDBusConnection*>(g_task_propagate_pointer(G_TASK(result), nullptr));
+        if (made == nullptr) {
+            return;
+        }
+        if (const std::shared_ptr<State> state = waiting->lock()) {
+            state->join(made);
+            return;
+        }
+        g_dbus_connection_close(made, nullptr, nullptr, nullptr);
+        g_object_unref(made);
+    }
+
+    // The objects come before the name, since a controller reads them as soon as it hears of the name.
+    void join(GDBusConnection* made) {
+        connection = made;
+        for (GDBusInterfaceInfo** interface = node->interfaces; *interface != nullptr; ++interface) {
+            objects.push_back(g_dbus_connection_register_object(connection, kPath, *interface, &kVTable, this, nullptr, nullptr));
+        }
+        const std::string name = busName();
+        ownership = g_bus_own_name_on_connection(connection, name.c_str(), G_BUS_NAME_OWNER_FLAGS_NONE, nullptr, nullptr, nullptr, nullptr);
     }
 
     void command(Json payload, const char* name) const {
         payload["command"] = name;
-        plugin.emit("command", payload);
+        bridge.emit("command", payload);
     }
 
     [[nodiscard]] double position() const {
@@ -164,8 +216,8 @@ struct SystemPlayer::State {
     }
 
     [[nodiscard]] GVariant* property(const std::string& name) const {
-        const std::string state = shown.value("state", std::string("idle"));
-        const bool active = !item.is_null() && state != "idle";
+        const std::string playback = shown.value("state", std::string("idle"));
+        const bool active = !item.is_null() && playback != "idle";
         if (name == "CanQuit" || name == "CanRaise" || name == "HasTrackList") {
             return g_variant_new_boolean(FALSE);
         }
@@ -176,7 +228,7 @@ struct SystemPlayer::State {
             return g_variant_new_strv(nullptr, 0);
         }
         if (name == "PlaybackStatus") {
-            return g_variant_new_string(state == "playing" ? "Playing" : state == "paused" ? "Paused" : "Stopped");
+            return g_variant_new_string(playback == "playing" ? "Playing" : playback == "paused" ? "Paused" : "Stopped");
         }
         if (name == "LoopStatus") {
             const std::string mode = shown.value("repeat", std::string("off"));
@@ -238,15 +290,22 @@ struct SystemPlayer::State {
 
     // MPRIS reads artwork only from an address, so the bytes of an artwork go into a file of the cache of the user that the plugin replaces with each item.
     void keepArtwork(const Json& fields, std::span<const HaylenBytes> buffers) {
-        const std::vector<std::byte> bytes = AudioPlayerPlugin::readBytes(fields.value("artwork", Json()), buffers);
+        const std::vector<std::byte> bytes = AudioPlayerBridge::readBytes(fields.value("artwork", Json()), buffers);
         if (bytes.empty()) {
-            artworkPath.clear();
+            dropArtwork();
             return;
         }
         const std::string folder = std::string(g_get_user_cache_dir()) + "/" + (g_get_prgname() != nullptr ? g_get_prgname() : "haylen");
         g_mkdir_with_parents(folder.c_str(), 0700);
-        artworkPath = folder + "/audio-player-artwork-" + std::to_string(getpid());
+        artworkPath = folder + "/audio-player-artwork-" + instance;
         if (g_file_set_contents(artworkPath.c_str(), reinterpret_cast<const gchar*>(bytes.data()), static_cast<gssize>(bytes.size()), nullptr) == FALSE) {
+            artworkPath.clear();
+        }
+    }
+
+    void dropArtwork() {
+        if (!artworkPath.empty()) {
+            g_unlink(artworkPath.c_str());
             artworkPath.clear();
         }
     }
@@ -281,6 +340,7 @@ struct SystemPlayer::State {
     }
 
     void hideMixer() {
+        dropArtwork();
         item = nullptr;
         shown = Json::object();
         announce(position());
@@ -289,9 +349,18 @@ struct SystemPlayer::State {
 
 const GDBusInterfaceVTable SystemPlayer::State::kVTable{&State::call, &State::read, &State::write, {}};
 
-SystemPlayer::SystemPlayer(const AudioPlayerPlugin& owner) : state(std::make_unique<State>(owner)) {}
+SystemPlayer::SystemPlayer(AudioPlayerBridge value) : state(std::make_shared<State>(std::move(value))) {}
 
 SystemPlayer::~SystemPlayer() = default;
+
+void SystemPlayer::setBridge(const AudioPlayerBridge& value) {
+    state->bridge = value;
+}
+
+// The controls show the mixer of the app, which ends with the app.
+bool SystemPlayer::outlivesApp() const {
+    return false;
+}
 
 nlohmann::json SystemPlayer::handle(std::string_view method, const nlohmann::json& params, std::span<const HaylenBytes> buffers) {
     if (method == "attach") {

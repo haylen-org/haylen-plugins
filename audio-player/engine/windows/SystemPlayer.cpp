@@ -17,12 +17,15 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <memory>
+#include <mutex>
 #include <span>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "../AudioPlayerFailure.hpp"
-#include "../AudioPlayerPlugin.hpp"
 
 namespace audio_player {
 
@@ -31,8 +34,8 @@ namespace media = winrt::Windows::Media;
 namespace playback = winrt::Windows::Media::Playback;
 namespace streams = winrt::Windows::Storage::Streams;
 
-// The media player of the Windows Runtime with its playback list, which streams remote items and files of the app, moves to the next item without a gap and shows the queue in the media controls of the system through its command manager. While the mixer of the app plays the queue, the player holds no source and its media controls show what the Lua API tells, with the command manager off. The frame thread calls the methods, and the player and its controls raise their events on threads of the system, which only read the player and send events.
-struct SystemPlayer::State {
+// The media player of the Windows Runtime with its playback list, which streams remote items and files of the app, moves to the next item without a gap and shows the queue in the media controls of the system through its command manager. While the mixer of the app plays the queue, the player holds no source and its media controls show what the Lua API tells, with the command manager off. The frame thread calls the methods, and the player and its controls raise their events on threads of the system, which hold the state weakly, read the queue under its mutex and send events.
+struct SystemPlayer::State : std::enable_shared_from_this<State> {
     using Json = nlohmann::json;
 
     // The media controls and the playback session count time in units of 100 nanoseconds.
@@ -40,26 +43,64 @@ struct SystemPlayer::State {
     static constexpr double kRestartWindow = 3.0;
     static constexpr std::int64_t kProgressInterval = 500;
 
-    explicit State(const AudioPlayerPlugin& owner) : plugin(owner) {
+    explicit State(AudioPlayerBridge value) : bridge(std::move(value)) {}
+
+    playback::MediaPlayer player{nullptr};
+    // Guards the bridge, the list and the items, which only the frame thread changes and which the events read, and the repeat mode, which the media controls change too.
+    mutable std::mutex mutex;
+    AudioPlayerBridge bridge;
+    playback::MediaPlaybackList list{nullptr};
+    std::vector<Json> items;
+    std::string repeat = "off";
+    std::atomic<bool> playing = false;
+    std::atomic<bool> ended = false;
+    std::atomic<bool> mixer = false;
+    std::atomic<bool> shuffle = false;
+    std::atomic<std::int64_t> reported = 0;
+    Json mixerItem;
+
+    // Makes the player with the first call that needs it, so an app that plays nothing makes none.
+    void open() {
+        if (player != nullptr) {
+            return;
+        }
+        player = playback::MediaPlayer();
         player.AudioCategory(playback::MediaPlayerAudioCategory::Media);
         player.AutoPlay(false);
+        listen();
+    }
 
+    void listen() {
+        const std::weak_ptr<State> weak = weak_from_this();
         // clang-format off
-        player.PlaybackSession().PlaybackStateChanged([this](auto&&, auto&&) {
-            tell();
+        player.PlaybackSession().PlaybackStateChanged([weak](auto&&, auto&&) {
+            if (const std::shared_ptr<State> state = weak.lock()) {
+                state->tell();
+            }
         });
-        player.PlaybackSession().PositionChanged([this](auto&&, auto&&) {
-            report();
+        player.PlaybackSession().PlaybackRateChanged([weak](auto&&, auto&&) {
+            if (const std::shared_ptr<State> state = weak.lock()) {
+                state->tell();
+            }
         });
-        player.MediaEnded([this](auto&&, auto&&) {
-            ended = true;
-            playing = false;
-            tell();
+        player.PlaybackSession().PositionChanged([weak](auto&&, auto&&) {
+            if (const std::shared_ptr<State> state = weak.lock()) {
+                state->report();
+            }
         });
-        player.MediaFailed([this](auto&&, const playback::MediaPlayerFailedEventArgs& failure) {
-            playing = false;
-            plugin.emit("failed", {{"index", index()}, {"code", "failed"}, {"message", winrt::to_string(failure.ErrorMessage())}});
-            tell();
+        player.MediaEnded([weak](auto&&, auto&&) {
+            if (const std::shared_ptr<State> state = weak.lock()) {
+                state->ended = true;
+                state->playing = false;
+                state->tell();
+            }
+        });
+        player.MediaFailed([weak](auto&&, const playback::MediaPlayerFailedEventArgs& failure) {
+            if (const std::shared_ptr<State> state = weak.lock()) {
+                state->playing = false;
+                state->emit("failed", {{"index", state->read().getIndex()}, {"code", "failed"}, {"message", winrt::to_string(failure.ErrorMessage())}});
+                state->tell();
+            }
         });
         // clang-format on
 
@@ -67,16 +108,32 @@ struct SystemPlayer::State {
         listenToControls();
     }
 
-    const AudioPlayerPlugin& plugin;
-    playback::MediaPlayer player;
-    playback::MediaPlaybackList list{nullptr};
-    std::vector<Json> items;
-    std::string repeat = "off";
-    std::atomic<bool> playing = false;
-    std::atomic<bool> ended = false;
-    std::atomic<bool> mixer = false;
-    std::atomic<std::int64_t> reported = 0;
-    Json mixerItem;
+    // Closes the player on the frame thread, which takes its media controls away, and an event that still runs finds it closed. No app hears of a failure anymore, and the last reference to the player ends it then.
+    void close() noexcept {
+        if (player == nullptr) {
+            return;
+        }
+        try {
+            player.Close();
+        } catch (const winrt::hresult_error&) {
+            player = nullptr;
+        }
+    }
+
+    // What the events read of the queue: its list, the seconds that the app gave the current item and the repeat mode.
+    struct Queue {
+        playback::MediaPlaybackList list{nullptr};
+        std::vector<double> durations;
+        std::string repeat;
+
+        [[nodiscard]] int getIndex() const {
+            if (list == nullptr) {
+                return -1;
+            }
+            const std::uint32_t current = list.CurrentItemIndex();
+            return current < durations.size() ? static_cast<int>(current) : -1;
+        }
+    };
 
     static foundation::TimeSpan units(double seconds) {
         return foundation::TimeSpan(std::llround(seconds * kUnitsPerSecond));
@@ -86,36 +143,48 @@ struct SystemPlayer::State {
         return static_cast<double>(value.count()) / kUnitsPerSecond;
     }
 
-    [[nodiscard]] int index() const {
-        if (list == nullptr || list.Items().Size() == 0) {
-            return -1;
+    [[nodiscard]] Queue read() const {
+        const std::lock_guard lock(mutex);
+        Queue queue{.list = list, .durations = {}, .repeat = repeat};
+        for (const Json& item : items) {
+            queue.durations.push_back(item.value("duration", 0.0));
         }
-        const std::uint32_t current = list.CurrentItemIndex();
-        return current < list.Items().Size() ? static_cast<int>(current) : -1;
+        return queue;
     }
 
-    [[nodiscard]] double duration() const {
+    [[nodiscard]] double readDuration(const Queue& queue) const {
         const double known = seconds(player.PlaybackSession().NaturalDuration());
         if (known > 0.0) {
             return known;
         }
-        const int current = index();
-        return current >= 0 ? items[static_cast<std::size_t>(current)].value("duration", 0.0) : 0.0;
+        const int current = queue.getIndex();
+        return current >= 0 ? queue.durations[static_cast<std::size_t>(current)] : 0.0;
+    }
+
+    void emit(std::string_view event, const Json& payload) const {
+        std::unique_lock lock(mutex);
+        const AudioPlayerBridge target = bridge;
+        lock.unlock();
+        target.emit(event, payload);
     }
 
     // The status of the queue as the Lua API reads it, with the index counting from 0 and -1 without an item.
     [[nodiscard]] Json status() const {
+        if (player == nullptr) {
+            return {{"state", "idle"}, {"index", -1}};
+        }
+        const Queue queue = read();
         const playback::MediaPlaybackState session = player.PlaybackSession().PlaybackState();
         const bool waiting = session == playback::MediaPlaybackState::Buffering || session == playback::MediaPlaybackState::Opening;
-        const char* state = items.empty() ? "idle" : ended ? "ended" : playing ? "playing" : "paused";
+        const char* state = queue.durations.empty() ? "idle" : ended ? "ended" : playing ? "playing" : "paused";
         return {
-            {"state", state}, {"buffering", playing && waiting}, {"index", index()}, {"position", seconds(player.PlaybackSession().Position())}, {"duration", duration()}, {"rate", player.PlaybackSession().PlaybackRate()}, {"repeat", repeat}, {"shuffle", list != nullptr && list.ShuffleEnabled()},
+            {"state", state}, {"buffering", playing && waiting}, {"index", queue.getIndex()}, {"position", seconds(player.PlaybackSession().Position())}, {"duration", readDuration(queue)}, {"rate", player.PlaybackSession().PlaybackRate()}, {"repeat", queue.repeat}, {"shuffle", shuffle.load()},
         };
     }
 
     void tell() const {
         if (!mixer) {
-            plugin.emit("status", status());
+            emit("status", status());
         }
     }
 
@@ -126,92 +195,119 @@ struct SystemPlayer::State {
             return;
         }
         reported = now;
-        const double total = duration();
+        const double total = readDuration(read());
         const double position = seconds(player.PlaybackSession().Position());
-        plugin.emit("progress", {{"position", position}, {"duration", total}, {"buffered", total * player.PlaybackSession().DownloadProgress()}});
+        emit("progress", {{"position", position}, {"duration", total}, {"buffered", total * player.PlaybackSession().DownloadProgress()}});
     }
 
     void command(Json payload, const char* name) const {
         payload["command"] = name;
-        plugin.emit("command", payload);
+        emit("command", payload);
     }
 
     // The command manager plays the commands of the media controls on the queue by itself, and the app hears each one.
     void listenToCommands() {
+        const std::weak_ptr<State> weak = weak_from_this();
         const playback::MediaPlaybackCommandManager commands = player.CommandManager();
         // clang-format off
-        commands.PlayReceived([this](auto&&, auto&&) {
-            playing = true;
-            command({}, "play");
+        commands.PlayReceived([weak](auto&&, auto&&) {
+            if (const std::shared_ptr<State> state = weak.lock()) {
+                state->playing = true;
+                state->command({}, "play");
+            }
         });
-        commands.PauseReceived([this](auto&&, auto&&) {
-            playing = false;
-            command({}, "pause");
+        commands.PauseReceived([weak](auto&&, auto&&) {
+            if (const std::shared_ptr<State> state = weak.lock()) {
+                state->playing = false;
+                state->command({}, "pause");
+            }
         });
-        commands.NextReceived([this](auto&&, auto&&) {
-            command({}, "next");
+        commands.NextReceived([weak](auto&&, auto&&) {
+            if (const std::shared_ptr<State> state = weak.lock()) {
+                state->command({}, "next");
+            }
         });
-        commands.PreviousReceived([this](auto&&, auto&&) {
-            command({}, "previous");
+        commands.PreviousReceived([weak](auto&&, auto&&) {
+            if (const std::shared_ptr<State> state = weak.lock()) {
+                state->command({}, "previous");
+            }
         });
-        commands.PositionReceived([this](auto&&, const playback::MediaPlaybackCommandManagerPositionReceivedEventArgs& event) {
-            command({{"position", seconds(event.Position())}}, "seek");
+        commands.PositionReceived([weak](auto&&, const playback::MediaPlaybackCommandManagerPositionReceivedEventArgs& event) {
+            if (const std::shared_ptr<State> state = weak.lock()) {
+                state->command({{"position", seconds(event.Position())}}, "seek");
+            }
         });
-        commands.RateReceived([this](auto&&, const playback::MediaPlaybackCommandManagerRateReceivedEventArgs& event) {
-            command({{"rate", event.PlaybackRate()}}, "setRate");
+        commands.RateReceived([weak](auto&&, const playback::MediaPlaybackCommandManagerRateReceivedEventArgs& event) {
+            if (const std::shared_ptr<State> state = weak.lock()) {
+                state->command({{"rate", event.PlaybackRate()}}, "setRate");
+            }
         });
-        commands.ShuffleReceived([this](auto&&, const playback::MediaPlaybackCommandManagerShuffleReceivedEventArgs& event) {
-            command({{"shuffle", event.IsShuffleRequested()}}, "setShuffle");
+        commands.ShuffleReceived([weak](auto&&, const playback::MediaPlaybackCommandManagerShuffleReceivedEventArgs& event) {
+            if (const std::shared_ptr<State> state = weak.lock()) {
+                state->shuffle = event.IsShuffleRequested();
+                state->command({{"shuffle", event.IsShuffleRequested()}}, "setShuffle");
+                state->tell();
+            }
+        });
+        commands.AutoRepeatModeReceived([weak](auto&&, const playback::MediaPlaybackCommandManagerAutoRepeatModeReceivedEventArgs& event) {
+            if (const std::shared_ptr<State> state = weak.lock()) {
+                const char* mode = repeatName(event.AutoRepeatMode());
+                state->keepRepeat(mode);
+                state->command({{"repeat", mode}}, "setRepeat");
+                state->tell();
+            }
         });
         // clang-format on
     }
 
     // The media controls send their buttons to the app while the mixer plays the queue, since the command manager serves them otherwise.
     void listenToControls() {
+        const std::weak_ptr<State> weak = weak_from_this();
         const media::SystemMediaTransportControls controls = player.SystemMediaTransportControls();
         // clang-format off
-        controls.ButtonPressed([this](auto&&, const media::SystemMediaTransportControlsButtonPressedEventArgs& event) {
-            if (!mixer) {
+        controls.ButtonPressed([weak](auto&&, const media::SystemMediaTransportControlsButtonPressedEventArgs& event) {
+            const std::shared_ptr<State> state = weak.lock();
+            if (!state || !state->mixer) {
                 return;
             }
             switch (event.Button()) {
             case media::SystemMediaTransportControlsButton::Play:
-                command({}, "play");
+                state->command({}, "play");
                 break;
             case media::SystemMediaTransportControlsButton::Pause:
-                command({}, "pause");
+                state->command({}, "pause");
                 break;
             case media::SystemMediaTransportControlsButton::Stop:
-                command({}, "stop");
+                state->command({}, "stop");
                 break;
             case media::SystemMediaTransportControlsButton::Next:
-                command({}, "next");
+                state->command({}, "next");
                 break;
             case media::SystemMediaTransportControlsButton::Previous:
-                command({}, "previous");
+                state->command({}, "previous");
                 break;
             default:
                 break;
             }
         });
-        controls.PlaybackPositionChangeRequested([this](auto&&, const media::PlaybackPositionChangeRequestedEventArgs& event) {
-            if (mixer) {
-                command({{"position", seconds(event.RequestedPlaybackPosition())}}, "seek");
+        controls.PlaybackPositionChangeRequested([weak](auto&&, const media::PlaybackPositionChangeRequestedEventArgs& event) {
+            if (const std::shared_ptr<State> state = weak.lock(); state && state->mixer) {
+                state->command({{"position", seconds(event.RequestedPlaybackPosition())}}, "seek");
             }
         });
-        controls.PlaybackRateChangeRequested([this](auto&&, const media::PlaybackRateChangeRequestedEventArgs& event) {
-            if (mixer) {
-                command({{"rate", event.RequestedPlaybackRate()}}, "setRate");
+        controls.PlaybackRateChangeRequested([weak](auto&&, const media::PlaybackRateChangeRequestedEventArgs& event) {
+            if (const std::shared_ptr<State> state = weak.lock(); state && state->mixer) {
+                state->command({{"rate", event.RequestedPlaybackRate()}}, "setRate");
             }
         });
-        controls.ShuffleEnabledChangeRequested([this](auto&&, const media::ShuffleEnabledChangeRequestedEventArgs& event) {
-            if (mixer) {
-                command({{"shuffle", event.RequestedShuffleEnabled()}}, "setShuffle");
+        controls.ShuffleEnabledChangeRequested([weak](auto&&, const media::ShuffleEnabledChangeRequestedEventArgs& event) {
+            if (const std::shared_ptr<State> state = weak.lock(); state && state->mixer) {
+                state->command({{"shuffle", event.RequestedShuffleEnabled()}}, "setShuffle");
             }
         });
-        controls.AutoRepeatModeChangeRequested([this](auto&&, const media::AutoRepeatModeChangeRequestedEventArgs& event) {
-            if (mixer) {
-                command({{"repeat", repeatName(event.RequestedAutoRepeatMode())}}, "setRepeat");
+        controls.AutoRepeatModeChangeRequested([weak](auto&&, const media::AutoRepeatModeChangeRequestedEventArgs& event) {
+            if (const std::shared_ptr<State> state = weak.lock(); state && state->mixer) {
+                state->command({{"repeat", repeatName(event.RequestedAutoRepeatMode())}}, "setRepeat");
             }
         });
         // clang-format on
@@ -230,7 +326,7 @@ struct SystemPlayer::State {
 
     // The bytes of an artwork reach the controls as a stream over memory, and an address as a reference that the system downloads.
     static streams::RandomAccessStreamReference artwork(const Json& fields, std::span<const HaylenBytes> buffers) {
-        const std::vector<std::byte> bytes = AudioPlayerPlugin::readBytes(fields.value("artwork", Json()), buffers);
+        const std::vector<std::byte> bytes = AudioPlayerBridge::readBytes(fields.value("artwork", Json()), buffers);
         if (!bytes.empty()) {
             winrt::com_ptr<IStream> memory;
             memory.attach(SHCreateMemStream(reinterpret_cast<const BYTE*>(bytes.data()), static_cast<UINT>(bytes.size())));
@@ -288,23 +384,29 @@ struct SystemPlayer::State {
         const Json& entries = params.at("items");
         const std::size_t first = params.value("index", std::size_t{0});
         const double position = params.value("position", 0.0);
-        const bool shuffle = list != nullptr && list.ShuffleEnabled();
 
-        items.clear();
-        list = playback::MediaPlaybackList();
-        list.ShuffleEnabled(shuffle);
-        list.AutoRepeatEnabled(repeat == "all");
+        const playback::MediaPlaybackList queue;
+        std::vector<Json> fields;
+        queue.ShuffleEnabled(shuffle);
+        queue.AutoRepeatEnabled(read().repeat == "all");
         // clang-format off
-        list.CurrentItemChanged([this](auto&&, auto&&) {
-            tell();
+        queue.CurrentItemChanged([weak = weak_from_this()](auto&&, auto&&) {
+            if (const std::shared_ptr<State> state = weak.lock()) {
+                state->tell();
+            }
         });
         // clang-format on
         for (std::size_t entry = 0; entry < entries.size(); ++entry) {
-            list.Items().Append(makeItem(entries[entry], buffers, entry == first ? position : 0.0));
-            items.push_back(describe(entries[entry]));
+            queue.Items().Append(makeItem(entries[entry], buffers, entry == first ? position : 0.0));
+            fields.push_back(describe(entries[entry]));
         }
-        if (first < items.size()) {
-            list.StartingItem(list.Items().GetAt(static_cast<std::uint32_t>(first)));
+        if (first < fields.size()) {
+            queue.StartingItem(queue.Items().GetAt(static_cast<std::uint32_t>(first)));
+        }
+        {
+            const std::lock_guard lock(mutex);
+            list = queue;
+            items = std::move(fields);
         }
 
         ended = false;
@@ -321,6 +423,7 @@ struct SystemPlayer::State {
         auto at = params.value("index", std::size_t{0});
         for (const Json& entry : entries) {
             list.Items().InsertAt(static_cast<std::uint32_t>(at), makeItem(entry, buffers, 0.0));
+            const std::lock_guard lock(mutex);
             items.insert(items.begin() + static_cast<std::ptrdiff_t>(at), describe(entry));
             ++at;
         }
@@ -329,7 +432,10 @@ struct SystemPlayer::State {
 
     void remove(std::size_t at) {
         list.Items().RemoveAt(static_cast<std::uint32_t>(at));
-        items.erase(items.begin() + static_cast<std::ptrdiff_t>(at));
+        {
+            const std::lock_guard lock(mutex);
+            items.erase(items.begin() + static_cast<std::ptrdiff_t>(at));
+        }
         if (items.empty()) {
             player.Source(nullptr);
             playing = false;
@@ -341,9 +447,12 @@ struct SystemPlayer::State {
         const playback::MediaPlaybackItem item = list.Items().GetAt(static_cast<std::uint32_t>(from));
         list.Items().RemoveAt(static_cast<std::uint32_t>(from));
         list.Items().InsertAt(static_cast<std::uint32_t>(to), item);
-        Json fields = std::move(items[from]);
-        items.erase(items.begin() + static_cast<std::ptrdiff_t>(from));
-        items.insert(items.begin() + static_cast<std::ptrdiff_t>(to), std::move(fields));
+        {
+            const std::lock_guard lock(mutex);
+            Json fields = std::move(items[from]);
+            items.erase(items.begin() + static_cast<std::ptrdiff_t>(from));
+            items.insert(items.begin() + static_cast<std::ptrdiff_t>(to), std::move(fields));
+        }
         tell();
     }
 
@@ -377,19 +486,35 @@ struct SystemPlayer::State {
     }
 
     void previous() {
-        if (seconds(player.PlaybackSession().Position()) > kRestartWindow || (index() == 0 && repeat != "all")) {
+        const Queue queue = read();
+        if (seconds(player.PlaybackSession().Position()) > kRestartWindow || (queue.getIndex() == 0 && queue.repeat != "all")) {
             player.PlaybackSession().Position(units(0.0));
             return;
         }
         list.MovePrevious();
     }
 
+    // The next queue keeps the mode that the app or the media controls set last.
+    void keepRepeat(const std::string& mode) {
+        const std::lock_guard lock(mutex);
+        repeat = mode;
+    }
+
     // The player loops the current item for `one`, and the list starts again after its end for `all`.
     void setRepeat(const std::string& mode) {
-        repeat = mode;
+        keepRepeat(mode);
         player.IsLoopingEnabled(mode == "one");
         if (list != nullptr) {
             list.AutoRepeatEnabled(mode == "all");
+        }
+        tell();
+    }
+
+    // The next queue keeps the order that the app or the media controls set last.
+    void setShuffle(bool enabled) {
+        shuffle = enabled;
+        if (list != nullptr) {
+            list.ShuffleEnabled(enabled);
         }
         tell();
     }
@@ -399,7 +524,10 @@ struct SystemPlayer::State {
         if (!mixer) {
             mixer = true;
             playing = false;
-            items.clear();
+            {
+                const std::lock_guard lock(mutex);
+                items.clear();
+            }
             player.Source(nullptr);
             player.CommandManager().IsEnabled(false);
         }
@@ -446,6 +574,9 @@ struct SystemPlayer::State {
     }
 
     void hideMixer() {
+        if (player == nullptr) {
+            return;
+        }
         const media::SystemMediaTransportControls controls = player.SystemMediaTransportControls();
         controls.DisplayUpdater().ClearAll();
         controls.IsEnabled(false);
@@ -456,16 +587,25 @@ struct SystemPlayer::State {
         if (method == "attach") {
             return {{"library", false}, {"items", items}, {"status", status()}};
         }
-        if (method == "showMixer") {
-            showMixer(params, buffers);
-            return nullptr;
-        }
         if (method == "hideMixer") {
             hideMixer();
             return nullptr;
         }
+        open();
+        if (method == "showMixer") {
+            showMixer(params, buffers);
+            return nullptr;
+        }
         if (method == "setQueue") {
             setQueue(params, buffers);
+            return nullptr;
+        }
+        if (method == "setRepeat") {
+            setRepeat(params.value("repeat", std::string("off")));
+            return nullptr;
+        }
+        if (method == "setShuffle") {
+            setShuffle(params.value("shuffle", false));
             return nullptr;
         }
         if (list == nullptr || items.empty()) {
@@ -496,20 +636,26 @@ struct SystemPlayer::State {
             previous();
         } else if (method == "setRate") {
             session.PlaybackRate(params.value("rate", 1.0));
-            tell();
-        } else if (method == "setRepeat") {
-            setRepeat(params.value("repeat", std::string("off")));
-        } else if (method == "setShuffle") {
-            list.ShuffleEnabled(params.value("shuffle", false));
-            tell();
         }
         return nullptr;
     }
 };
 
-SystemPlayer::SystemPlayer(const AudioPlayerPlugin& owner) : state(std::make_unique<State>(owner)) {}
+SystemPlayer::SystemPlayer(AudioPlayerBridge value) : state(std::make_shared<State>(std::move(value))) {}
 
-SystemPlayer::~SystemPlayer() = default;
+SystemPlayer::~SystemPlayer() {
+    state->close();
+}
+
+void SystemPlayer::setBridge(const AudioPlayerBridge& value) {
+    const std::lock_guard lock(state->mutex);
+    state->bridge = value;
+}
+
+// The queue of the player plays on while an app restarts, and that of the mixer ends with the app.
+bool SystemPlayer::outlivesApp() const {
+    return !state->items.empty();
+}
 
 // A failure of the Windows Runtime answers the call with its message.
 nlohmann::json SystemPlayer::handle(std::string_view method, const nlohmann::json& params, std::span<const HaylenBytes> buffers) {

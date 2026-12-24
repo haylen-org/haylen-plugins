@@ -4,7 +4,7 @@ project(audio-player-engine LANGUAGES CXX)
 
 find_package(haylen CONFIG REQUIRED)
 
-add_library(haylen-plugin-audio-player AudioPlayerBridge.cpp AudioPlayerEngine.cpp AudioPlayerPlugin.cpp)
+add_library(haylen-plugin-audio-player AudioPlayerBridge.cpp AudioPlayerEngine.cpp AudioPlayerPlugin.cpp AudioPlayerProcess.cpp AudioPlayerReplies.cpp)
 target_link_libraries(haylen-plugin-audio-player PRIVATE haylen::native)
 target_compile_features(haylen-plugin-audio-player PRIVATE cxx_std_20)
 if(WIN32)

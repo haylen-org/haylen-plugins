@@ -1,35 +1,39 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string_view>
+#include <vector>
 
+#include <nlohmann/json.hpp>
+
+#include "AudioPlayerReplies.hpp"
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/contract/c/HaylenPlatform.h"
 
 namespace audio_player {
 
-// The way back to the app through the services of the process, which outlive every engine, so every method may run on any thread.
+// The answers and the events of the plugin for its engine, from any thread. Every copy speaks to the same engine, so the player of the system holds one of its own.
 class AudioPlayerBridge final {
   public:
-    // The services of the process that the engine part hands the bridge once.
-    struct Services {
-        HaylenObject replies{};
-    };
+    explicit AudioPlayerBridge(std::shared_ptr<AudioPlayerReplies> engine);
 
-    // How the app receives an event: on its own, in the one list of its name in each frame, or kept for the next app while no app runs.
-    enum class Delivery { Single, Batched, Retained };
+    void succeed(std::uint64_t call, const nlohmann::json& value) const;
+    void fail(std::uint64_t call, std::string_view message, std::string_view code) const;
 
-    explicit AudioPlayerBridge(const Services& value);
+    // Sends the event `audio-player.<event>` to the app.
+    void emit(std::string_view event, const nlohmann::json& payload) const;
 
-    // Answers a call of the app once, with JSON text that names each buffer as `{"$bytes": <index>}`.
-    void resolve(std::uint64_t call, bool ok, std::string_view json, std::span<const HaylenBytes> buffers = {}) const;
-    void emit(std::string_view event, std::string_view json, Delivery delivery = Delivery::Single, std::span<const HaylenBytes> buffers = {}) const;
+    // The bytes of the buffer of the call that `{"$bytes": N}` names, or none for any other value.
+    [[nodiscard]] static std::vector<std::byte> readBytes(const nlohmann::json& value, std::span<const HaylenBytes> buffers);
 
   private:
-    [[nodiscard]] static HaylenString text(std::string_view value);
+    void resolve(std::uint64_t call, bool ok, const nlohmann::json& value) const;
+    // The JSON of a value, with bytes that are not UTF-8 replaced, since the text crosses into the engine.
+    [[nodiscard]] static std::string write(const nlohmann::json& value);
 
-    Services services;
+    std::shared_ptr<AudioPlayerReplies> replies;
 };
 
 } // namespace audio_player

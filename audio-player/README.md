@@ -48,7 +48,7 @@ Without `--reference`, the command copies the plugin into `plugins/audio-player/
 - **Apple platforms.** The plugin links `AVFoundation.framework` and `MediaPlayer.framework`, and adds the mode `audio` to `UIBackgroundModes` of the `Info.plist` on iOS, tvOS and visionOS. An app of the plugin sets `audio.session` of its `haylen.json` to `playback`, the only category that iOS and tvOS play in the background and show on the lock screen.
 - **Android.** The manifest of the module declares the service `com.haylen.plugins.audioplayer.AudioPlayerService`, a `MediaLibraryService` of Media3 of the type `mediaPlayback`, with the permissions `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` and `WAKE_LOCK`, which Android grants at install, and the plugin declares the use `media` of Android Auto through the contribution `android.automotiveUses`, which the Android backend joins with the uses of the other plugins of the app, such as the templates of the Car Display plugin, into the one car description of the app. The service is exported, since cars, watches and the assistant bind to it, and Media3 checks each caller. The media notification needs no `POST_NOTIFICATIONS`, since Android exempts the notifications of a media session from it. Google Play asks apps with a foreground service to declare its type in the Play Console.
 - **Web.** Nothing. A remote item plays only from an address that allows the page to read it, and a browser starts sound only after a gesture of the person, as [errors](#errors) describes.
-- **Windows and Linux.** The `engine` part of `plugin.json` names the CMake project of `engine/`, a plugin of the plugin contract of the engine, which the tooling builds against the desktop SDK of the engine. It links `windowsapp` on Windows and GIO through `pkg-config` on Linux. Every app of the plugin links it in, and the desktop player loads it as a library.
+- **Windows and Linux.** The `engine` part of `plugin.json` names the CMake project of `engine/`, a plugin of the plugin contract of the engine, which the tooling builds against the desktop SDK of the engine. It links `windowsapp` on Windows and GIO through `pkg-config` on Linux. Every app of the plugin links it in, and the desktop player loads it as a library. On Windows the queue plays on while the app restarts, and the next app finds it as it starts. On Linux the controls of the app leave the desktop when it ends, since its mixer ends with it. An app that another app embeds has a player of its own, which ends with it.
 
 ```json
 {
@@ -255,7 +255,7 @@ Indexes count from 0 in the native API, and `-1` is no item.
 
 | Method | Params | Answer |
 | --- | --- | --- |
-| `audio-player.attach` | `{}` | `{library, items, status}`, what the player of the process plays as the app starts |
+| `audio-player.attach` | `{}` | `{library, items, status}`, what the player of the platform plays as the app starts |
 | `audio-player.setQueue` | `{items, index, position, play}` | `null` |
 | `audio-player.add` | `{items, index}` | `null` |
 | `audio-player.remove`, `move` | `{index}`, `{from, to}` | `null` |
