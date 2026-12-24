@@ -131,7 +131,7 @@ end)
 
 ### playgama.showBanner(options), playgama.hideBanner()
 
-Show and hide the banner of the platform, whose states reach `onBannerChanged`. The options of `showBanner` take `position`, `'bottom'` by default or `'top'`, and `placement`.
+Show and hide the banner of the platform, whose states reach `onBannerChanged`. The options of `showBanner` take `position`, `'bottom'` by default or `'top'`, and `placement`. The banner hides with the app that showed it, also when the app restarts.
 
 ### playgama.storageGet(key), playgama.storageSet(key, value), playgama.storageDelete(key)
 

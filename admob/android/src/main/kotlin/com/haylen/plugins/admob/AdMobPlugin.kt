@@ -81,7 +81,9 @@ class AdMobPlugin : HaylenPlugin() {
         }
     }
 
+    // The banner ends with the app that showed it, while the plugin lives as long as the process.
     private fun addBannerHandlers() {
+        context.on("appStopping") { hideBanner() }
         context.addHandler("showBanner") { params, reply ->
             val request = params as JSONObject
             showBanner(request)
@@ -89,10 +91,14 @@ class AdMobPlugin : HaylenPlugin() {
             reply.success(JSONObject())
         }
         context.addHandler("hideBanner") { _, reply ->
-            removeBanner()
-            bannerRequest = null
+            hideBanner()
             reply.success(JSONObject())
         }
+    }
+
+    private fun hideBanner() {
+        removeBanner()
+        bannerRequest = null
     }
 
     // An ad that shows cannot be closed by the app, so a cancel of the app waits for the person to close it.

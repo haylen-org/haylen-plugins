@@ -24,6 +24,13 @@ export default class AudioPlayerPlugin {
         this.progress = setInterval(() => this.report(), AudioPlayerPlugin.kProgressInterval);
         this.setActions();
 
+        // The mixer ends with its app and so do the controls that show it, while the queue of the page plays on.
+        context.on("appStopping", () => {
+            if (this.mixer) {
+                this.hideMixer();
+            }
+        });
+
         const methods = {
             attach: () => ({ library: false, items: this.items.map((item) => this.fields(item)), status: this.status() }),
             setQueue: (params) => this.setQueue(params.items, params.index, params.position, params.play),

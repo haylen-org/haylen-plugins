@@ -82,7 +82,7 @@ Each item names exactly one of `url`, `file` and `sound`. The player of an item 
 | `url` | The player of the platform, or the mixer on Linux and where the plugin has no native part, such as the desktop player of macOS. |
 | `file` | The player of the platform, or the mixer on Linux, on the web, whose page reaches no file of the storage, and where the plugin has no native part. |
 
-One queue holds the items of one player, since the player of the platform moves from item to item without a gap and the mixer plays only its own voices. A queue whose items need both players fails with a sentence that names the first item of the other player. The mixer plays each item on the bus of `audioPlayer.setBus`, starts the next one at the frame after the current one ended, and raises the pitch with the speed.
+One queue holds the items of one player, since the player of the platform moves from item to item without a gap and the mixer plays only its own voices. A queue whose items need both players fails with a sentence that names the first item of the other player. The mixer plays each item on the bus of `audioPlayer.setBus`, starts the next one at the frame after the current one ended, and raises the pitch with the speed. The mixer ends with the app, also when the app restarts, and so do the controls of the system that show it, while the player of the platform plays its queue on.
 
 ## Playing in the background
 

@@ -20,6 +20,13 @@ final class AudioPlayerPlugin: NSObject, HaylenPlugin {
         }
         controls.commanded = { [unowned self] command in self.receive(command) }
 
+        // The mixer ends with its app and so do the controls that show it, while the queue of the platform plays on.
+        context.on("appStopping") { [unowned self] _ in
+            if self.mixerShown {
+                self.hideMixer()
+            }
+        }
+
         add("attach") { [unowned self] _ in
             ["library": false, "items": self.queue.items.map(\.fields), "status": self.queue.status]
         }
@@ -91,9 +98,7 @@ final class AudioPlayerPlugin: NSObject, HaylenPlugin {
             return nil
         }
         add("hideMixer") { [unowned self] _ in
-            self.mixerShown = false
-            self.mixerItem = nil
-            self.controls.clear()
+            self.hideMixer()
             return nil
         }
     }
@@ -123,6 +128,11 @@ final class AudioPlayerPlugin: NSObject, HaylenPlugin {
     private func useQueue() {
         mixerShown = false
         mixerItem = nil
+    }
+
+    private func hideMixer() {
+        useQueue()
+        controls.clear()
     }
 
     private func queueChanged() {

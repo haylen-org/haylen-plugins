@@ -37,6 +37,12 @@ final class HapticFeedbackPlugin: NSObject, HaylenPlugin {
     #endif
 
     func start(with context: HaylenPluginContext) {
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+        // A vibration ends with the app that started it, and the next vibration starts the engine again.
+        context.on("appStopping") { [self] _ in
+            engine?.stop()
+        }
+        #endif
         context.addHandler("vibrate") { [self] (params: Vibration) async throws -> Bool in
             try await vibrate(seconds: params.seconds)
             return true

@@ -22,6 +22,9 @@ final class ShareSheetPlugin: NSObject, HaylenPlugin {
     private var context: HaylenPluginContext!
     private var pending: HaylenReply?
 
+    // Closes the sheet that shows.
+    private var dismiss: (() -> Void)?
+
     #if os(macOS)
     private var picker: SharePicker?
     #endif
@@ -40,6 +43,7 @@ final class ShareSheetPlugin: NSObject, HaylenPlugin {
             do {
                 let request = try Self.request(from: fields)
                 try self.present(request, reply: reply)
+                return { [unowned self] in self.giveUp() }
             } catch let failure as HaylenFailure {
                 reply(false, ["message": failure.message, "code": failure.code ?? "failed"])
             } catch {
@@ -80,12 +84,29 @@ final class ShareSheetPlugin: NSObject, HaylenPlugin {
         return Request(text: params["text"] as? String, url: url, title: params["title"] as? String, files: files, anchor: anchor)
     }
 
+    // Answers the share, unless the app gave it up before its sheet closed.
     private func finish(shared: Bool, target: String?) {
+        guard let reply = pending else {
+            return
+        }
+        pending = nil
+        dismiss = nil
         context.uncoverApp()
+
         var result: [String: Any] = ["shared": shared]
         result["target"] = target
-        pending?(true, result)
+        reply(true, result)
+    }
+
+    // The sheet closes with the app that opened it, whose end gives its calls up.
+    private func giveUp() {
+        guard pending != nil else {
+            return
+        }
         pending = nil
+        context.uncoverApp()
+        dismiss?()
+        dismiss = nil
     }
 
     #if os(macOS)
@@ -110,6 +131,10 @@ final class ShareSheetPlugin: NSObject, HaylenPlugin {
             self.finish(shared: service != nil, target: service?.title)
         }
         pending = reply
+        dismiss = { [unowned self] in
+            self.picker?.close()
+            self.picker = nil
+        }
         self.picker = picker
         context.coverApp()
         picker.show(relativeTo: rect, of: view)
@@ -143,6 +168,9 @@ final class ShareSheetPlugin: NSObject, HaylenPlugin {
             self.finish(shared: completed, target: completed ? activity?.rawValue : nil)
         }
         pending = reply
+        dismiss = { [weak sheet] in
+            sheet?.presentingViewController?.dismiss(animated: true)
+        }
         context.coverApp()
         presenter.present(sheet, animated: true)
     }
@@ -166,6 +194,10 @@ final class SharePicker: NSObject, NSSharingServicePickerDelegate {
 
     func show(relativeTo rect: CGRect, of view: NSView) {
         picker.show(relativeTo: rect, of: view, preferredEdge: .minY)
+    }
+
+    func close() {
+        picker.close()
     }
 
     func sharingServicePicker(_ sharingServicePicker: NSSharingServicePicker, didChoose service: NSSharingService?) {

@@ -53,7 +53,7 @@ Every function returns a promise of a call of `haylen.bridge`, whose `await` giv
 
 ### hapticFeedback.vibrate(seconds)
 
-Vibrates the device for `seconds`. A value that is not a positive finite number raises `A vibration lasts a positive number of seconds.`. A platform may cut a long vibration short, as browsers do.
+Vibrates the device for `seconds`. A value that is not a positive finite number raises `A vibration lasts a positive number of seconds.`. A platform may cut a long vibration short, as browsers do, and a vibration that still runs ends with the app, also when the app restarts.
 
 ```lua
 local hapticFeedback = require('haptic-feedback')

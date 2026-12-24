@@ -12,6 +12,9 @@ class AudioPlayerPlugin : HaylenPlugin() {
         AudioPlayerHub.start(context)
         val exo = AudioPlayerHub.exo
 
+        // The mixer ends with its app and so do the controls that show it, while the queue of the platform plays on.
+        context.on("appStopping") { AudioPlayerHub.usePlatform() }
+
         add(context, "attach") {
             JSONObject().put("library", true).put("items", AudioPlayerHub.items()).put("status", AudioPlayerHub.status())
         }

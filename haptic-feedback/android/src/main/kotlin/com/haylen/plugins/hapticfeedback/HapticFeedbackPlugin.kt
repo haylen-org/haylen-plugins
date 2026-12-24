@@ -15,7 +15,12 @@ import kotlin.math.roundToLong
 
 // Native part of the Haptic Feedback plugin on Android. The `haylen` library creates it from the `meta-data` of its manifest, and loads it when the app process starts. It vibrates the device through its vibrator, which needs the permission `VIBRATE`, and plays the haptic feedback of the system on the view of the activity, which needs none.
 class HapticFeedbackPlugin : HaylenPlugin() {
+    // The vibrator that the app vibrated last, whose vibration may still run.
+    private var vibrating: Vibrator? = null
+
     override fun start(context: HaylenPluginContext) {
+        context.on("appStopping") { endVibration() }
+
         // Answers `haptic-feedback.vibrate` with `true` once the vibrator took the vibration, which lasts at least a millisecond.
         context.addHandler("vibrate") { params, reply ->
             context.requirements().require(HaylenRequirements.Requirement.permission(Manifest.permission.VIBRATE))
@@ -26,6 +31,7 @@ class HapticFeedbackPlugin : HaylenPlugin() {
 
             val milliseconds = max(1L, ((params as JSONObject).getDouble("seconds") * 1000.0).roundToLong())
             vibrator.vibrate(VibrationEffect.createOneShot(milliseconds, VibrationEffect.DEFAULT_AMPLITUDE))
+            vibrating = vibrator
             reply.success(true)
         }
 
@@ -63,6 +69,16 @@ class HapticFeedbackPlugin : HaylenPlugin() {
             perform(context, feedback)
             reply.success(true)
         }
+    }
+
+    override fun stop(context: HaylenPluginContext) {
+        endVibration()
+    }
+
+    // A vibration ends with the app that started it.
+    private fun endVibration() {
+        vibrating?.cancel()
+        vibrating = null
     }
 
     // The view of the activity plays the feedback through the system, which skips it on a device without a vibration motor or with touch feedback turned off.

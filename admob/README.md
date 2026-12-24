@@ -137,7 +137,7 @@ end)
 
 ### admob.showBanner(adUnitId, position)
 
-Shows an adaptive banner of the ad unit at the `'bottom'`, the default, or the `'top'` of the safe area, which reserves that edge, so the interface of the app anchored to the safe area moves out of its way. A banner that shows already goes away first. The banner keeps the width that it took when it showed, so an app whose `orientation` is `any` shows it again after the screen turns. On Android a new activity, such as one that a change of the language creates, places the banner again by itself. The `await` gives `{}` once the banner is placed, and `onBannerLoaded` and `onBannerFailed` tell whether an ad came. Another position raises `The position of a banner is "top" or "bottom", not "<position>".`.
+Shows an adaptive banner of the ad unit at the `'bottom'`, the default, or the `'top'` of the safe area, which reserves that edge, so the interface of the app anchored to the safe area moves out of its way. A banner that shows already goes away first. The banner keeps the width that it took when it showed, so an app whose `orientation` is `any` shows it again after the screen turns. On Android a new activity, such as one that a change of the language creates, places the banner again by itself. The banner goes away with the app that showed it, also when the app restarts. The `await` gives `{}` once the banner is placed, and `onBannerLoaded` and `onBannerFailed` tell whether an ad came. Another position raises `The position of a banner is "top" or "bottom", not "<position>".`.
 
 ### admob.hideBanner()
 

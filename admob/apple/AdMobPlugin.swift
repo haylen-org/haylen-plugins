@@ -99,7 +99,11 @@ final class AdMobPlugin: NSObject, HaylenPlugin, BannerViewDelegate {
         }
     }
 
+    // The banner ends with the app that showed it, while the plugin lives as long as the process.
     private func addBannerHandlers() {
+        context.on("appStopping") { [unowned self] _ in
+            self.hideBanner()
+        }
         context.addHandler("showBanner") { [unowned self] (params: Banner) async throws -> Empty in
             try self.showBanner(params)
             return Empty()
