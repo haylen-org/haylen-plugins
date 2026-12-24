@@ -82,7 +82,7 @@ function HttpClient:send(method, path, options, name)
     local url = self.client:httpEndpoint(path)
     local promise = call:start(timeout, options)
     self.client:track(call)
-    if call.settled then
+    if call:isSettled() then
         return promise
     end
     async.spawn(function()

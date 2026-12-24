@@ -256,12 +256,12 @@ function Client:matchmake(method, roomName, joinOptions, options, name)
     local path = '/matchmake/' .. method .. '/' .. HttpClient.encodeComponent(roomName)
     local promise = call:start(timeout, options)
     self:track(call)
-    if call.settled then
+    if call:isSettled() then
         return promise
     end
     async.spawn(function()
         local response, message, failure = self.http:post(path, {body = joinOptions or {}, timeout = timeout, cancel = request}):await()
-        if call.settled then
+        if call:isSettled() then
             return
         end
         if response == nil then
@@ -292,7 +292,7 @@ function Client:consumeSeatReservation(reservation, options)
     local call = Call.new('client:consumeSeatReservation')
     local promise = call:start(timeout, options)
     self:track(call)
-    if not call.settled then
+    if not call:isSettled() then
         self:seat(reservation, call, options.owner)
     end
     return promise
@@ -327,7 +327,7 @@ function Client:getLatency(options)
         probe:close()
     end)
     self:track(call)
-    if not call.settled then
+    if not call:isSettled() then
         probe:measure(call, protocol, address, pingCount)
     end
     return call:start(timeout, options)
