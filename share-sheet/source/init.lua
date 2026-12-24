@@ -54,7 +54,7 @@ local function fileParams(files)
     return params
 end
 
--- The native parts place the popover of the sheet over a rectangle in fractions of the window, which the rectangle in design units turns into here. The rectangle is a table or a `haylen.Rect`, such as the one of `gui:bounds(id)`.
+-- The native parts place the popover of the sheet over a rectangle in fractions of the window, which the rectangle in design units turns into here. The rectangle is a table or a `haylen.Rect2D`, such as the one of `gui:bounds(id)`.
 local function anchorParams(anchor)
     local kind = type(anchor)
     if kind ~= 'table' and kind ~= 'userdata' then
