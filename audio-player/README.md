@@ -71,7 +71,7 @@ An item is a table with the media it plays and what the controls show.
 | `artwork` | string | none | The bytes of a PNG or JPEG image, such as what `assets.bytes` returns. |
 | `artworkUrl` | string | none | The `http` or `https` address of the artwork, which the native part downloads. |
 | `url` | string | none | The `http` or `https` address of a remote item. |
-| `file` | string | none | The path of a file of the storage of the app, relative to `storage.root()`, such as a downloaded episode. |
+| `file` | string | none | The path of a file of the storage of the app, relative to `storage.root()`, such as a downloaded episode, which streams from the disk whatever its length. |
 | `sound` | string | none | The path of a sound of the package, relative to `content/`. |
 
 Each item names exactly one of `url`, `file` and `sound`. The player of an item follows from its media:

@@ -40,7 +40,7 @@ HaylenResult SteamSession::start(const HaylenKernel* kernel, HaylenObject lifeti
     overlay = std::make_unique<SteamOverlay>(client, bridge, group);
     stats = std::make_unique<SteamStats>(client, group);
     cloud = std::make_unique<SteamCloud>(client, group);
-    workshop = std::make_unique<SteamWorkshop>(client, bridge, group, SteamWorkshop::Services{find(kernel, HAYLEN_IO_MOUNTS_SERVICE), find(kernel, HAYLEN_PLATFORM_DATA_VIEWS_SERVICE), owner});
+    workshop = std::make_unique<SteamWorkshop>(client, bridge, group, SteamWorkshop::Services{find(kernel, HAYLEN_IO_MOUNTS_SERVICE), owner});
     input = std::make_unique<SteamInput>(client, SteamInput::Services{find(kernel, HAYLEN_INPUT_ACTION_SOURCES_SERVICE), owner});
     network = std::make_unique<SteamNetwork>(client);
     lobbies = std::make_unique<SteamLobbies>(client, group);

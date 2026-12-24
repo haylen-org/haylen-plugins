@@ -1,10 +1,8 @@
--- The queue of the Audio Player plugin that plays through the mixer of the app, which `require('audio-player')` uses for the items that name a `sound`, and for every item where the platform has no player of its own, such as on Linux. Each item streams: a sound of the package through `assets.loadAsync`, a remote item through `audio.openStreamAsync` and a file of the storage of the app through `audio.newSound`. The queue loads the next item while the current one ends, and starts it in the frame after the current voice ended.
-local async = require('async')
+-- The queue of the Audio Player plugin that plays through the mixer of the app, which `require('audio-player')` uses for the items that name a `sound`, and for every item where the platform has no player of its own, such as on Linux. Each item streams: a sound of the package through `assets.loadAsync`, a remote item through `audio.openStreamAsync` and a file of the storage of the app through `assets.loadAsync` by its address. The queue loads the next item while the current one ends, and starts it in the frame after the current voice ended.
 local assets = require('haylen.assets')
 local audio = require('haylen.audio')
 local events = require('haylen.events')
 local haylen = require('haylen')
-local storage = require('haylen.storage')
 local timer = require('haylen.timer')
 
 local MixerQueue = {}
@@ -43,7 +41,7 @@ function MixerQueue.new(owner, report)
     return self
 end
 
--- Loads the sound of an item and returns its promise. A file of the storage arrives whole and streams from memory, since the mixer reads no file outside the package.
+-- Loads the sound of an item and returns its promise. A file of the storage streams from the disk by its address, so an episode of any length plays in little memory.
 function MixerQueue.load(item)
     if item.sound then
         return assets.loadAsync(item.sound, 'sound', {stream = true})
@@ -52,13 +50,7 @@ function MixerQueue.load(item)
         return audio.openStreamAsync(item.url)
     end
 
-    return async.promise(function()
-        local bytes, message, failure = storage.readTextAsync(item.file):await()
-        if not bytes then
-            error(failure or message, 0)
-        end
-        return audio.newSound(bytes, {stream = true})
-    end)
+    return assets.loadAsync('storage://' .. item.file, 'sound', {stream = true})
 end
 
 -- Moves the item that plays to the bus, which the items after it play on too.

@@ -29,8 +29,6 @@ endif()
 add_library(
   haylen-plugin-steam
   Contract.cpp
-  FolderPackage.cpp
-  FolderReader.cpp
   LobbyData.cpp
   SteamAccount.cpp
   SteamApps.cpp

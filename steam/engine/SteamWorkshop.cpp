@@ -1,11 +1,9 @@
 #include "SteamWorkshop.hpp"
 
 #include <array>
-#include <filesystem>
 #include <vector>
 
 #include "Contract.hpp"
-#include "FolderPackage.hpp"
 #include "haylen/contract/c/HaylenIo.h"
 
 namespace steam_plugin {
@@ -126,7 +124,7 @@ void SteamWorkshop::query(const Json& params, const SteamReply& reply) {
 
 // The mount lasts until the app unmounts it or the engine stops, whose owner ends every mount.
 void SteamWorkshop::mount(PublishedFileId_t item, const SteamReply& reply) {
-    if (services.mounts.table == nullptr || services.views.table == nullptr) {
+    if (services.mounts.table == nullptr) {
         reply.reject("unsupported", "The engine of the app mounts no packages, so the item of the Workshop cannot be mounted.");
         return;
     }
@@ -140,11 +138,9 @@ void SteamWorkshop::mount(PublishedFileId_t item, const SteamReply& reply) {
     }
 
     removeMount(item);
-    const std::string name = "steam.workshop." + std::to_string(item);
-    const HaylenObject package{&FolderPackage::kTable, new FolderPackage(std::filesystem::path(folder.data()), services.views)};
     HaylenHandle handle = 0;
     const auto* table = static_cast<const HaylenIoMountsTable*>(services.mounts.table);
-    if (table->add(services.mounts.self, Contract::text(name), package, services.owner, &handle, nullptr) != HAYLEN_RESULT_OK) {
+    if (table->addPath(services.mounts.self, Contract::text(folder.data()), services.owner, &handle, nullptr) != HAYLEN_RESULT_OK) {
         reply.reject("failed", "The engine did not mount the item " + std::to_string(item) + " of the Workshop.");
         return;
     }

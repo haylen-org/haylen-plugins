@@ -22,10 +22,9 @@ class SteamWorkshop final {
 
     static constexpr std::array<std::string_view, 9> kMethods{"workshopItems", "queryWorkshop", "subscribe", "unsubscribe", "downloadItem", "mountWorkshopItem", "unmountWorkshopItem", "createItem", "submitItem"};
 
-    // The services of the engine that the mounts of items need.
+    // The service of the engine that mounts the items, and the owner of the mounts.
     struct Services {
         HaylenObject mounts{};
-        HaylenObject views{};
         HaylenOwner owner = 0;
     };
 
