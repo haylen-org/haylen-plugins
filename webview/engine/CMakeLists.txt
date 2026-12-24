@@ -4,7 +4,7 @@ project(webview-engine LANGUAGES CXX)
 
 find_package(haylen CONFIG REQUIRED)
 
-add_library(haylen-plugin-webview WebViewBridge.cpp WebViewEngine.cpp WebViewEvents.cpp WebViewPlugin.cpp WebViewSettings.cpp)
+add_library(haylen-plugin-webview WebViewBridge.cpp WebViewContent.cpp WebViewEngine.cpp WebViewEvents.cpp WebViewPlugin.cpp WebViewSettings.cpp WebViewReplies.cpp)
 target_link_libraries(haylen-plugin-webview PRIVATE haylen::native)
 target_compile_features(haylen-plugin-webview PRIVATE cxx_std_20)
 if(WIN32)

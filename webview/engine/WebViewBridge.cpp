@@ -1,33 +1,30 @@
 #include "WebViewBridge.hpp"
 
+#include <utility>
+
 #include "haylen/contract/c/HaylenCore.h"
+#include "haylen/contract/c/HaylenPlatform.h"
 
 namespace webview {
 
-WebViewBridge::WebViewBridge(const Services& value) : services(value) {}
+WebViewBridge::WebViewBridge(std::shared_ptr<WebViewReplies> engine, HaylenObject processLog) : replies(std::move(engine)), log(processLog) {}
 
-void WebViewBridge::resolve(std::uint64_t call, bool ok, std::string_view json, std::span<const HaylenBytes> buffers) const {
+void WebViewBridge::succeed(std::uint64_t call, const nlohmann::json& value) const {
+    resolve(call, true, value);
+}
+
+void WebViewBridge::fail(std::uint64_t call, std::string_view message, std::string_view code) const {
+    resolve(call, false, {{"message", message}, {"code", code}});
+}
+
+void WebViewBridge::resolve(std::uint64_t call, bool ok, const nlohmann::json& value) const {
+    const std::string json = value.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
     HaylenPlatformNativeRepliesReply reply{};
     reply.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_REPLY_TYPE;
     reply.id = call;
     reply.ok = ok;
     reply.value = text(json);
-    reply.buffers = buffers.data();
-    reply.buffersCount = buffers.size();
-    static_cast<const HaylenPlatformNativeRepliesTable*>(services.replies.table)->resolve(services.replies.self, &reply, nullptr);
-}
-
-void WebViewBridge::emit(std::string_view event, std::string_view json, Delivery delivery, std::span<const HaylenBytes> buffers) const {
-    HaylenPlatformNativeRepliesEvent sent{};
-    sent.header.type = HAYLEN_PLATFORM_NATIVE_REPLIES_EVENT_TYPE;
-    sent.name = text(event);
-    sent.payload = text(json);
-    sent.buffers = buffers.data();
-    sent.buffersCount = buffers.size();
-    sent.retain = delivery == Delivery::Retained;
-    sent.batched = delivery == Delivery::Batched;
-    sent.keep = sent.retain;
-    static_cast<const HaylenPlatformNativeRepliesTable*>(services.replies.table)->emit(services.replies.self, &sent, nullptr);
+    replies->resolve(reply);
 }
 
 void WebViewBridge::logError(std::string_view message) const noexcept {
@@ -35,7 +32,7 @@ void WebViewBridge::logError(std::string_view message) const noexcept {
     record.header.type = HAYLEN_CORE_LOG_RECORD_TYPE;
     record.level = HAYLEN_CORE_LOG_LEVEL_ERROR;
     record.message = text(message);
-    static_cast<const HaylenCoreLogTable*>(services.log.table)->write(services.log.self, &record, nullptr);
+    static_cast<const HaylenCoreLogTable*>(log.table)->write(log.self, &record, nullptr);
 }
 
 HaylenString WebViewBridge::text(std::string_view value) {

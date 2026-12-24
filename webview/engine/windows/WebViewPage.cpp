@@ -112,6 +112,7 @@ struct WebViewPage::State : std::enable_shared_from_this<State> {
             }).Get());
         // clang-format on
         if (FAILED(started)) {
+            close();
             throw WebViewFailure(runtimeMissing(started), "unsupported");
         }
     }

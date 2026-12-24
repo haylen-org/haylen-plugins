@@ -1,39 +1,34 @@
 #pragma once
 
 #include <cstdint>
-#include <span>
+#include <memory>
+#include <string>
 #include <string_view>
 
+#include <nlohmann/json.hpp>
+
+#include "WebViewReplies.hpp"
 #include "haylen/contract/HaylenContract.h"
-#include "haylen/contract/c/HaylenPlatform.h"
 
 namespace webview {
 
-// The way back to the app through the services of the process, which outlive every engine, so every method may run on any thread.
+// The answers of the plugin to its engine and its failures in the log of the process. Every copy speaks to the same engine, so a callback of a page holds one of its own.
 class WebViewBridge final {
   public:
-    // The services of the process that the engine part hands the bridge once.
-    struct Services {
-        HaylenObject replies{};
-        HaylenObject log{};
-    };
+    WebViewBridge(std::shared_ptr<WebViewReplies> engine, HaylenObject processLog);
 
-    // How the app receives an event: on its own, in the one list of its name in each frame, or kept for the next app while no app runs.
-    enum class Delivery { Single, Batched, Retained };
-
-    explicit WebViewBridge(const Services& value);
-
-    // Answers a call of the app once, with JSON text that names each buffer as `{"$bytes": <index>}`.
-    void resolve(std::uint64_t call, bool ok, std::string_view json, std::span<const HaylenBytes> buffers = {}) const;
-    void emit(std::string_view event, std::string_view json, Delivery delivery = Delivery::Single, std::span<const HaylenBytes> buffers = {}) const;
+    void succeed(std::uint64_t call, const nlohmann::json& value) const;
+    void fail(std::uint64_t call, std::string_view message, std::string_view code) const;
 
     // Writes a failure that no caller hears to the log of the engine.
     void logError(std::string_view message) const noexcept;
 
   private:
+    void resolve(std::uint64_t call, bool ok, const nlohmann::json& value) const;
     [[nodiscard]] static HaylenString text(std::string_view value);
 
-    Services services;
+    std::shared_ptr<WebViewReplies> replies;
+    HaylenObject log;
 };
 
 } // namespace webview

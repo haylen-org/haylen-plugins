@@ -153,7 +153,7 @@ A wrong option raises a sentence at the call, such as `The option "url" is an ab
 | Code | When |
 | --- | --- |
 | `cancelled` | The cancellation of the call came first. |
-| `unsupported` | The platform has no web view, or the browser does not let the app act on a page of another site. |
+| `unsupported` | The platform has no web view, the browser does not let the app act on a page of another site, or the call comes from an embedded app. |
 | `unavailable` | The view shows no page, since its node left its GUI or never showed. |
 | `scriptFailed` | The script of `view:evaluateAsync` threw an error, which the message holds. |
 | `failed` | The system refused the call, with its reason. |
@@ -172,6 +172,8 @@ A wrong option raises a sentence at the call, such as `The option "url" is an ab
 | `clearDataAsync` | Yes | Yes | No, since a page clears no data of other sites | Yes | Yes |
 
 On the web, the files of the package reach the frame through the service worker of the site, which the plugin adds, so the site serves them from its own origin.
+
+An embedded app shows no web view, since its window belongs to the app around it, so on Windows and Linux every call of one fails with the code `unsupported`.
 
 ## Design
 

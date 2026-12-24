@@ -2,12 +2,13 @@
 
 #include <exception>
 #include <string>
+#include <utility>
 
 #include "haylen/contract/c/HaylenPlatform.h"
 
 namespace webview {
 
-WebViewEvents::WebViewEvents(const WebViewBridge& log, HaylenCallback events) : bridge(log), callback(events) {}
+WebViewEvents::WebViewEvents(WebViewBridge log, HaylenCallback events) : bridge(std::move(log)), callback(events) {}
 
 void WebViewEvents::send(std::string_view name, const nlohmann::json& data) const {
     const std::string text = data.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
