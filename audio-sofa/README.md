@@ -144,4 +144,4 @@ The plugin has no methods of the bridge. Its engine part speaks to the engine th
 
 ## License
 
-MIT, like Haylen. libmysofa comes under the BSD 3-Clause License and zlib under the zlib License, which the archives of their releases carry.
+MIT, like Haylen. libmysofa comes under the BSD 3-Clause License and zlib under the zlib License, which the archives of their releases carry. The texts are in `licenses/`, with those of the search tree and of the resampler that libmysofa holds, and every app of the plugin carries them in its folder `licenses/`, where `system.licensesAsync` of Haylen lists them.

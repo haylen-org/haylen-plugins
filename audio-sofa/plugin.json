@@ -8,5 +8,11 @@
     "parts": {
         "lua": {},
         "engine": {"cmake": "engine", "entry": "haylen_plugin_audio_sofa"}
-    }
+    },
+    "contributions": [
+        {"type": "license", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"], "name": "libmysofa", "license": "BSD-3-Clause", "file": "licenses/libmysofa.txt"},
+        {"type": "license", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"], "name": "kdtree", "license": "BSD-3-Clause", "file": "licenses/kdtree.txt"},
+        {"type": "license", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"], "name": "speex-resampler", "license": "BSD-3-Clause", "file": "licenses/speex-resampler.txt"},
+        {"type": "license", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"], "name": "zlib", "license": "Zlib", "file": "licenses/zlib.txt"}
+    ]
 }
