@@ -11,7 +11,7 @@
 #include "WindowsAsync.hpp"
 #include "WindowsText.hpp"
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 using ABI::Windows::Devices::Enumeration::IDeviceInformation;
 using ABI::Windows::Devices::Enumeration::IDeviceInformationStatics;
@@ -90,4 +90,4 @@ std::string WindowsCameraDevices::facing(const std::wstring& link, HANDLE ending
     return panel == Panel::Panel_Back ? "back" : "external";
 }
 
-} // namespace device_camera
+} // namespace device_camera_plugin

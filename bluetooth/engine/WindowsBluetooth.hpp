@@ -21,7 +21,7 @@
 #include "BluetoothRequest.hpp"
 #include "WindowsBluetoothWorker.hpp"
 
-namespace bluetooth {
+namespace bluetooth_plugin {
 
 // The central of Bluetooth Low Energy on Windows, through the Windows Runtime, called with C++/WinRT, whose headers come with the Windows SDK: `BluetoothLEAdvertisementWatcher` scans, a `GattSession` that maintains its connection connects, and the GATT objects of `BluetoothLEDevice` read, write and notify. Windows gates Bluetooth Low Energy behind no permission for desktop apps, so the permission `bluetooth` tells whether the computer has an adapter with Bluetooth Low Energy. The requests run on a thread of the plugin in the multithreaded apartment, which alone touches the state of the plugin. The events of the Windows Runtime post their work to that thread too and hold it weakly, since one may still run after the plugin ended.
 class WindowsBluetooth final {
@@ -164,4 +164,4 @@ class WindowsBluetooth final {
     std::map<std::string, Connection> devices;
 };
 
-} // namespace bluetooth
+} // namespace bluetooth_plugin

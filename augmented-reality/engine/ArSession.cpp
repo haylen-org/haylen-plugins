@@ -9,7 +9,7 @@
 #include "ArRuntime.hpp"
 #include "Contract.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 const HaylenXrSessionTable ArSession::kTable{
     &ArSession::getState, &ArSession::beginFrame, &ArSession::getView, &ArSession::getTarget, &ArSession::addLayer, &ArSession::updateLayer, &ArSession::getLayerTarget, &ArSession::removeLayer, &ArSession::locate, &ArSession::getBoundsCount, &ArSession::getBoundsPoint, &ArSession::getInputCount, &ArSession::getInputSource, &ArSession::getInputProfile, &ArSession::pulse, &ArSession::requestModels, &ArSession::getModelCount, &ArSession::getModel, &ArSession::getModelData, &ArSession::getModelNodeName, &ArSession::getModelNode, &ArSession::getActionCount, &ArSession::getActionName, &ArSession::getActionState, &ArSession::getFeatureCount, &ArSession::getFeature, &ArSession::getBlendModeCount, &ArSession::getOfferedBlendMode, &ArSession::getBlendMode, &ArSession::setBlendMode, &ArSession::addAnchor, &ArSession::removeAnchor, &ArSession::addHitTest, &ArSession::removeHitTest, &ArSession::getNative, &ArSession::endFrame, &ArSession::getFrameRateCount, &ArSession::getOfferedFrameRate, &ArSession::getFrameRate, &ArSession::requestFrameRate, &ArSession::requestViewScale, &ArSession::getFoveation, &ArSession::setFoveation, &ArSession::setDepthRange, &ArSession::close, &ArSession::release,
@@ -520,4 +520,4 @@ void ArSession::release(void* self) noexcept {
     session->runtime.forget(*session);
 }
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

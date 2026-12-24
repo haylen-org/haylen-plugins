@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 void EosStats::run(std::string_view method, const Json& params, const EosReply& reply) {
     if (method == "achievements") {
@@ -245,4 +245,4 @@ void EosStats::queryLeaderboard(const std::string& id, const EosReply& reply) {
     client.getApi().leaderboardsQueryLeaderboardRanks(client.getInterfaces().leaderboards, &options, pending, &EosClient::complete<EOS_Leaderboards_OnQueryLeaderboardRanksCompleteCallbackInfo>);
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

@@ -5,7 +5,7 @@
 
 #include "WindowsLocationAsync.hpp"
 
-namespace device_location {
+namespace device_location_plugin {
 
 using ABI::Windows::Foundation::AsyncStatus;
 using ABI::Windows::Foundation::IAsyncOperation;
@@ -72,4 +72,4 @@ WindowsLocationPermission::Answer WindowsLocationPermission::answer(Status statu
     return {.state = "unknown", .message = ""};
 }
 
-} // namespace device_location
+} // namespace device_location_plugin

@@ -12,7 +12,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace audio_player {
+namespace audio_player_plugin {
 
 // The desktop half of the Audio Player plugin for one engine, which answers the methods of the plugin on the frame thread with the player of the system, whose events reach the app from any thread. It takes the player that the process kept from the app before, and hands a player whose queue plays on to the process as it ends.
 class AudioPlayerPlugin final {
@@ -37,4 +37,4 @@ class AudioPlayerPlugin final {
     std::unique_ptr<SystemPlayer> player;
 };
 
-} // namespace audio_player
+} // namespace audio_player_plugin

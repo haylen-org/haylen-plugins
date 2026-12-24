@@ -6,7 +6,7 @@
 #include "DialogsRequest.hpp"
 #include "SystemDialogsBridge.hpp"
 
-namespace system_dialogs {
+namespace system_dialogs_plugin {
 
 // The dialogs of macOS, each a sheet of the window of the app: an alert, and the panels of files to open, of a place to save, of a folder and of images. They run on the frame thread, which is the main thread of AppKit, and picked files are files of the Mac, which the app reads where they are. One sheet shows at a time, since AppKit drops a panel that begins while another sheet shows, and the sheets that wait begin in the order the app asked for them.
 class MacosDialogs final {
@@ -32,4 +32,4 @@ class MacosDialogs final {
     std::unique_ptr<State> state;
 };
 
-} // namespace system_dialogs
+} // namespace system_dialogs_plugin

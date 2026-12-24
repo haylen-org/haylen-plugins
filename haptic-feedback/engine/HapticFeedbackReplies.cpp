@@ -1,6 +1,6 @@
 #include "HapticFeedbackReplies.hpp"
 
-namespace haptic_feedback {
+namespace haptic_feedback_plugin {
 
 HapticFeedbackReplies::HapticFeedbackReplies(HaylenObject value) : replies(value) {}
 
@@ -16,4 +16,4 @@ void HapticFeedbackReplies::resolve(const HaylenPlatformNativeRepliesReply& repl
     }
 }
 
-} // namespace haptic_feedback
+} // namespace haptic_feedback_plugin

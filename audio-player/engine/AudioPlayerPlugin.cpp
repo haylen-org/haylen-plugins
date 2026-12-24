@@ -6,7 +6,7 @@
 #include "AudioPlayerFailure.hpp"
 #include "AudioPlayerProcess.hpp"
 
-namespace audio_player {
+namespace audio_player_plugin {
 
 AudioPlayerPlugin::AudioPlayerPlugin(AudioPlayerBridge value, HaylenObject kept) : bridge(std::move(value)), keptPlayer(kept) {
     if (keptPlayer.table != nullptr) {
@@ -41,4 +41,4 @@ void AudioPlayerPlugin::handle(const HaylenPlatformNativeCallsCall& call) {
 
 void AudioPlayerPlugin::cancel(std::uint64_t) const {}
 
-} // namespace audio_player
+} // namespace audio_player_plugin

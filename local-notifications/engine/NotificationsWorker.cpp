@@ -7,7 +7,7 @@
 
 #include <utility>
 
-namespace local_notifications {
+namespace local_notifications_plugin {
 
 NotificationsWorker::NotificationsWorker() : thread(&NotificationsWorker::run, this) {}
 
@@ -45,4 +45,4 @@ void NotificationsWorker::run() {
     }
 }
 
-} // namespace local_notifications
+} // namespace local_notifications_plugin

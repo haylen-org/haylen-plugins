@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace bluetooth {
+namespace bluetooth_plugin {
 
 BluetoothBridge::BluetoothBridge(std::shared_ptr<BluetoothReplies> engine, const Services& value) : replies(std::move(engine)), services(value) {}
 
@@ -73,4 +73,4 @@ void BluetoothBridge::send(std::string_view event, const Json& payload, Delivery
     replies->emit(sent);
 }
 
-} // namespace bluetooth
+} // namespace bluetooth_plugin

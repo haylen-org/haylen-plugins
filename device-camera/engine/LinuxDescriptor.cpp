@@ -7,7 +7,7 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 LinuxDescriptor::LinuxDescriptor(int value) : descriptor(value) {}
 
@@ -49,4 +49,4 @@ int LinuxDescriptor::control(unsigned long request, void* argument) const {
     return result;
 }
 
-} // namespace device_camera
+} // namespace device_camera_plugin

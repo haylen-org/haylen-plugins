@@ -15,7 +15,7 @@
 // The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_audio_sofa(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
 
-namespace audio_sofa {
+namespace audio_sofa_plugin {
 
 // The engine part of the Audio SOFA plugin, which joins every engine of the app through the plugin contract. It registers the type `audio-sofa.HrtfSet` of the values of its assets and adds the asset type `audio-sofa.hrtfSet` under an owner of its own, which ends when the engine stops, and it hands a set to the mixer of the engine when a script asks.
 class AudioSofaEngine final {
@@ -72,4 +72,4 @@ class AudioSofaEngine final {
     std::uint32_t sampleRate = 0;
 };
 
-} // namespace audio_sofa
+} // namespace audio_sofa_plugin

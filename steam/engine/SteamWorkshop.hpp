@@ -13,7 +13,7 @@
 #include "SteamReply.hpp"
 #include "haylen/contract/HaylenContract.h"
 
-namespace steam {
+namespace steam_plugin {
 
 // The items of the Steam Workshop: the items that the user subscribed to, the search of the items of the app, the items that the user publishes and the mounts of installed items over the package of the app, whose content the app then loads by its paths like its own.
 class SteamWorkshop final {
@@ -53,4 +53,4 @@ class SteamWorkshop final {
     std::map<PublishedFileId_t, HaylenHandle> mounted;
 };
 
-} // namespace steam
+} // namespace steam_plugin

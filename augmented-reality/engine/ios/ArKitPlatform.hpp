@@ -5,7 +5,7 @@
 
 #include "../ArPlatform.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // ARKit, the augmented reality of iOS and iPadOS.
 class ArKitPlatform final : public ArPlatform {
@@ -24,4 +24,4 @@ class ArKitPlatform final : public ArPlatform {
     HaylenObject handles;
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

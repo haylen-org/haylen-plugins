@@ -18,7 +18,7 @@
 
 #include "LocalNotificationsBridge.hpp"
 
-namespace local_notifications {
+namespace local_notifications_plugin {
 
 // The desktop half of the Local Notifications plugin on Linux, which shows notifications through the notification server of the session bus, `org.freedesktop.Notifications`, and sends the taps and the closes of the person as the events `local-notifications.activated` and `local-notifications.closed`. The Lua module `local-notifications.linux` waits for the notifications that the app schedules and calls `local-notifications.show` when each one is due. One thread of the plugin does all the work with the bus, so the frame thread never waits for the server: the handlers queue their work for it, and it answers the calls once the server replied. The thread connects to the bus as the plugin starts and ends with it.
 class LinuxNotifications final {
@@ -104,4 +104,4 @@ class LinuxNotifications final {
     std::thread thread;
 };
 
-} // namespace local_notifications
+} // namespace local_notifications_plugin

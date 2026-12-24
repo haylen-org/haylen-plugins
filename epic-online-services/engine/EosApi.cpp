@@ -3,7 +3,7 @@
 #include <string_view>
 #include <type_traits>
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 std::string EosApi::load(const EosModule& module) {
     std::string missing;
@@ -129,4 +129,4 @@ std::string EosApi::load(const EosModule& module) {
     return missing;
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

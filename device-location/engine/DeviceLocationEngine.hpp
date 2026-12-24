@@ -17,7 +17,7 @@
 #include "LinuxLocation.hpp"
 #endif
 
-namespace device_location {
+namespace device_location_plugin {
 
 // The engine part of the Device Location plugin, which joins every engine of the app through the plugin contract, the engine of each embedded app included. It reads one fix and the updates of the location through the API of each system, and answers the permissions of the plugin. It adds the handlers of the methods of the plugin wherever no native part of the plugin in the language of the platform answers them, such as in the desktop player. Each engine has a plugin of its own, with its calls, its watch and its threads, which start and end with the engine and answer that engine alone.
 class DeviceLocationEngine final {
@@ -58,4 +58,4 @@ class DeviceLocationEngine final {
     std::unique_ptr<Plugin> plugin;
 };
 
-} // namespace device_location
+} // namespace device_location_plugin

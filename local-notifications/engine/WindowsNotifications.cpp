@@ -12,7 +12,7 @@
 #include "WindowsNotificationsProcess.hpp"
 #include "haylen/contract/c/HaylenCore.h"
 
-namespace local_notifications {
+namespace local_notifications_plugin {
 
 using winrt::Windows::UI::Notifications::NotificationSetting;
 using winrt::Windows::UI::Notifications::ScheduledToastNotification;
@@ -346,4 +346,4 @@ WindowsNotifications::Json WindowsNotifications::delivered() {
     return list(std::move(notifications));
 }
 
-} // namespace local_notifications
+} // namespace local_notifications_plugin

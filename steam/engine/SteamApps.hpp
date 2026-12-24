@@ -9,7 +9,7 @@
 #include "SteamKeyboard.hpp"
 #include "SteamReply.hpp"
 
-namespace steam {
+namespace steam_plugin {
 
 // The methods of the Lua API about the app on Steam: the state of Steam and its user, the downloadable content that the user owns and the places where Steam shows its own UI over the app.
 class SteamApps final {
@@ -31,4 +31,4 @@ class SteamApps final {
     SteamKeyboard& keyboard;
 };
 
-} // namespace steam
+} // namespace steam_plugin

@@ -10,7 +10,7 @@
 
 #include <wrl/wrappers/corewrappers.h>
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 // A thread of the plugin that runs its jobs in order, in the multithreaded apartment of COM, where Media Foundation, WIC and the Windows Runtime work. It lives as long as the camera of its engine.
 class WindowsWorker final {
@@ -40,4 +40,4 @@ class WindowsWorker final {
     std::thread thread;
 };
 
-} // namespace device_camera
+} // namespace device_camera_plugin

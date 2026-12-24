@@ -1,6 +1,6 @@
 #include "SystemDialogsReplies.hpp"
 
-namespace system_dialogs {
+namespace system_dialogs_plugin {
 
 SystemDialogsReplies::SystemDialogsReplies(HaylenObject value) : replies(value) {}
 
@@ -16,4 +16,4 @@ void SystemDialogsReplies::resolve(const HaylenPlatformNativeRepliesReply& reply
     }
 }
 
-} // namespace system_dialogs
+} // namespace system_dialogs_plugin

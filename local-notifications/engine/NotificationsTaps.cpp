@@ -9,7 +9,7 @@
 #include "LocalNotificationsBridge.hpp"
 #include "NotificationsActivator.hpp"
 
-namespace local_notifications {
+namespace local_notifications_plugin {
 
 // COM drops the classes of the multithreaded apartment with its last thread, and the thread of an engine part ends with its app, so the taps hold the apartment themselves.
 NotificationsTaps::NotificationsTaps(HaylenObject nativeReplies) : replies(std::make_shared<LocalNotificationsReplies>(nativeReplies)) {
@@ -41,4 +41,4 @@ void NotificationsTaps::listen(const GUID& activator) {
     registrations.push_back({activator, cookie});
 }
 
-} // namespace local_notifications
+} // namespace local_notifications_plugin

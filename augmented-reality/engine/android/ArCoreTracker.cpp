@@ -13,7 +13,7 @@
 #include "../ArLight.hpp"
 #include "../ArYuvImage.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 ArCoreTracker::ArCoreTracker(std::shared_ptr<ArCoreJava> module, ArFeatures& asked) : java(std::move(module)) {
     jobject activity = java->getActivity();
@@ -487,4 +487,4 @@ HaylenResult ArCoreTracker::ignore(void*, const HaylenStruct*, HaylenError*) noe
     return HAYLEN_RESULT_OK;
 }
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

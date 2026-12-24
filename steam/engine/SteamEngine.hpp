@@ -13,7 +13,7 @@
 // The entry of the plugin, a plugin of the process scope, which the generated project of the app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_steam_process(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
 
-namespace steam {
+namespace steam_plugin {
 
 // The engine part of the Steam plugin, a plugin of the process on Windows, Linux and macOS. It starts the Steam API once, before the window of the app opens, for the app id of its parameters, so the overlay of Steam hooks the graphics of the app, and asks Steam to start the app again through itself when Steam did not start it. It wraps the text input of the platform for the floating keyboard of Steam, and adds a session to every engine of the process, which serves the Lua API and the network of Steam.
 class SteamEngine final {
@@ -43,4 +43,4 @@ class SteamEngine final {
     std::unique_ptr<SteamSession> session;
 };
 
-} // namespace steam
+} // namespace steam_plugin

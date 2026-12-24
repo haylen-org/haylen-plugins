@@ -16,7 +16,7 @@
 #include "ArHarmonics.hpp"
 #include "ArPose.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // Publishes what the system tracks through the `Tracking` of a session, turned from the world of the system into the space of the session. Every function throws an `ArFailure` with the sentence of the engine for a value that the engine refuses.
 class ArPublisher final {
@@ -115,4 +115,4 @@ class ArPublisher final {
     bool faced = false;
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

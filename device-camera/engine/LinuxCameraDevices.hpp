@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 // The capture nodes of Video4Linux, each with its path, which is its id, and its card, which is its name.
 class LinuxCameraDevices final {
@@ -22,4 +22,4 @@ class LinuxCameraDevices final {
     static constexpr std::size_t kMaxDevices = 64;
 };
 
-} // namespace device_camera
+} // namespace device_camera_plugin

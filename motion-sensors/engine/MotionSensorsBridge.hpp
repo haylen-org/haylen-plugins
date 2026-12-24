@@ -11,7 +11,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace motion_sensors {
+namespace motion_sensors_plugin {
 
 // The way back to the app through the replies of the engine that the part joined, from any thread, until that engine stops.
 class MotionSensorsBridge final {
@@ -42,4 +42,4 @@ class MotionSensorsBridge final {
     Services services;
 };
 
-} // namespace motion_sensors
+} // namespace motion_sensors_plugin

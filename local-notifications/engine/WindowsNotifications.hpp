@@ -18,7 +18,7 @@
 #include "LocalNotificationsBridge.hpp"
 #include "NotificationsWorker.hpp"
 
-namespace local_notifications {
+namespace local_notifications_plugin {
 
 // The desktop half of the Local Notifications plugin on Windows, which schedules the toasts of the app with `Windows.UI.Notifications`, called with C++/WinRT, and Windows keeps them while the app is closed. A desktop app shows toasts only under the AppUserModelID of a shortcut of the Start menu, and Windows hands the tap on a toast to the COM class that the shortcut names as its toast activator, starting the app for it when the app is closed. The installer of the app creates the shortcut and registers the class, and the plugin checks both and hands the class to the process part, which sends the taps. An app that another app embeds has no process part of its own, since a tap on its toasts starts the app that the installer put on the computer. The handlers run on the frame thread and hand their work to a thread of the plugin in the multithreaded apartment.
 class WindowsNotifications final {
@@ -98,4 +98,4 @@ class WindowsNotifications final {
     NotificationsWorker worker;
 };
 
-} // namespace local_notifications
+} // namespace local_notifications_plugin

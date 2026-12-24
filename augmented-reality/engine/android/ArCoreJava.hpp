@@ -7,7 +7,7 @@
 #include <haylen/contract/HaylenContract.h>
 #include <jni.h>
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // Reaches the object `ArCore` of the Android module of the plugin, which holds what ARCore offers to Java alone: whether the device runs it, the prompt of the camera and the install of Google Play Services for AR. Every function runs on the frame thread of the engine, which Java knows.
 class ArCoreJava final {
@@ -56,4 +56,4 @@ class ArCoreJava final {
     std::optional<Classes> classes;
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

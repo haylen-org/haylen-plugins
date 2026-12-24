@@ -5,7 +5,7 @@
 
 #include <windows.h>
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 // Text between the UTF-16 of Windows and the UTF-8 of the engine, and the codes of COM in messages.
 class WindowsText final {
@@ -16,4 +16,4 @@ class WindowsText final {
     [[nodiscard]] static std::string hresult(HRESULT result);
 };
 
-} // namespace device_camera
+} // namespace device_camera_plugin

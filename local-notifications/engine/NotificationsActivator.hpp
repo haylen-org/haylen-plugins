@@ -8,7 +8,7 @@
 
 #include "LocalNotificationsBridge.hpp"
 
-namespace local_notifications {
+namespace local_notifications_plugin {
 
 // The COM class of the toast activator, whose `Activate` Windows calls with the launch arguments of the toast that the person tapped, the JSON of the notification that the plugin wrote. It sends the tap as `{id, data}`, retained, so the tap that started the app reaches the first listener.
 struct NotificationsActivator : winrt::implements<NotificationsActivator, INotificationActivationCallback> {
@@ -29,4 +29,4 @@ struct NotificationsActivator : winrt::implements<NotificationsActivator, INotif
     LocalNotificationsBridge bridge;
 };
 
-} // namespace local_notifications
+} // namespace local_notifications_plugin

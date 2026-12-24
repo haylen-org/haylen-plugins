@@ -1,6 +1,6 @@
 #include "ArHarmonics.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // The first band is a vector and the second one a symmetric matrix of the direction, so the turn carries both as it carries any vector and matrix, one color at a time.
 ArHarmonics::Coefficients ArHarmonics::rotate(const Coefficients& light, const ArPose& turn) noexcept {
@@ -37,4 +37,4 @@ ArHarmonics::Coefficients ArHarmonics::rotate(const Coefficients& light, const A
     return result;
 }
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

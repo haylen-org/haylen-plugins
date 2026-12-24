@@ -14,7 +14,7 @@
 #include "ArCoreJava.hpp"
 #include "ArRelease.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // Follows the device and the room with ARCore through its C interface on the frame thread. The image of the camera comes in a buffer of the GPU, which the engine draws without a copy where the driver of its graphics API samples the video of a camera, and is converted from the memory of the process elsewhere.
 class ArCoreTracker final : public ArTracker {
@@ -102,4 +102,4 @@ class ArCoreTracker final : public ArTracker {
     std::vector<std::uint8_t> pixels;
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

@@ -10,7 +10,7 @@
 #include "haylen/contract/c/HaylenNet.h"
 #include "haylen/core/ContractCallback.hpp"
 
-namespace steam {
+namespace steam_plugin {
 
 // The authenticator `steam.Account`, which signs in the user that Steam runs the app for and hands the server of the app a ticket for the Web API of Steam, which the server checks with Steam to know the account. The option `identity` names the service that the ticket is for, which the server checks too.
 class SteamAccount final {
@@ -31,4 +31,4 @@ class SteamAccount final {
     std::vector<HAuthTicket> tickets;
 };
 
-} // namespace steam
+} // namespace steam_plugin

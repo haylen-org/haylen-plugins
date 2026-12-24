@@ -11,7 +11,7 @@
 #include <poll.h>
 #include <sys/mman.h>
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 LinuxCapture::Opened LinuxCapture::open(const DeviceCameraBridge& bridge, const LinuxCameraDevices::Device& camera, int wantedWidth, int wantedHeight) {
     LinuxDescriptor node = LinuxDescriptor::openDevice(camera.path);
@@ -217,4 +217,4 @@ void LinuxCapture::readFrames() {
     }
 }
 
-} // namespace device_camera
+} // namespace device_camera_plugin

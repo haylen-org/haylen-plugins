@@ -13,7 +13,7 @@
 #include "EosSettings.hpp"
 #include "EosSystem.hpp"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 // The client of Epic Online Services for the whole process: it loads the library of the SDK, starts the SDK and its platform once before the first engine, since the SDK starts only once in a process, and keeps the user that signed in, which outlives a restart of the app. The calls of the SDK complete inside the tick of the platform on the frame thread, and each part of the plugin waits for them in a group of its own, which it forgets as it ends, so no completion reaches a part that is gone.
 class EosClient final {
@@ -161,4 +161,4 @@ class EosClient final {
     std::map<void*, std::unique_ptr<Pending>> pendings;
 };
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

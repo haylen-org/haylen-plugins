@@ -14,7 +14,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenInput.h"
 
-namespace steam {
+namespace steam_plugin {
 
 // Steam Input as a source of the actions of the app: an action of the app that the app binds to an action of the action manifest of Steam reads its value from the controllers that Steam Input serves, in place of the gamepad bindings of the action map, so the user moves it to any button in the configurator of Steam while its keys and mouse bindings still read.
 class SteamInput final {
@@ -64,4 +64,4 @@ class SteamInput final {
     int controllerCount = 0;
 };
 
-} // namespace steam
+} // namespace steam_plugin

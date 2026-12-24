@@ -7,7 +7,7 @@
 #include "../engine/ArFailure.hpp"
 #include "../engine/ArYuvImage.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 class ArYuvImageTest : public testing::Test {
   protected:
@@ -42,4 +42,4 @@ TEST_F(ArYuvImageTest, RefusesAnImageWithoutAllOfItsPixels) {
     EXPECT_THROW(getImage().toRgba(pixels), ArFailure);
 }
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

@@ -13,7 +13,7 @@
 #include "WindowsLocationPermission.hpp"
 #include "WindowsLocationPlace.hpp"
 
-namespace device_location {
+namespace device_location_plugin {
 
 using ABI::Windows::Devices::Geolocation::Geolocator;
 using ABI::Windows::Devices::Geolocation::Geoposition;
@@ -268,4 +268,4 @@ void WindowsLocation::endWatch() {
     bridge.emit("device-location.stopped", DeviceLocationBridge::failure(message, refused ? "denied" : "locationOff"));
 }
 
-} // namespace device_location
+} // namespace device_location_plugin

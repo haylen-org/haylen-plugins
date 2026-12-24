@@ -12,7 +12,7 @@
 #include "EosLobby.hpp"
 #include "haylen/core/ContractCallback.hpp"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 const HaylenNetMatchmakerTable EosLobbies::kTable{&EosLobbies::hostLobby, &EosLobbies::joinLobby, &EosLobbies::findLobbies};
 
@@ -184,4 +184,4 @@ HaylenResult EosLobbies::findLobbies(void* self, HaylenVariant filter, HaylenCal
     });
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

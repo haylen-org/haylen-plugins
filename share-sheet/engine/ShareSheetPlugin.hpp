@@ -12,7 +12,7 @@
 #include "WindowsShare.hpp"
 #endif
 
-namespace share_sheet {
+namespace share_sheet_plugin {
 
 // The desktop half of the Share Sheet plugin on macOS and Windows, which answers `share-sheet.share` with the share UI of the system over the window of the app: the sharing service picker of AppKit on macOS, and the share UI of `IDataTransferManagerInterop` on Windows. The handler runs on the frame thread, where the plugin starts and ends with its engine.
 class ShareSheetPlugin final {
@@ -38,4 +38,4 @@ class ShareSheetPlugin final {
     ShareSystem system;
 };
 
-} // namespace share_sheet
+} // namespace share_sheet_plugin

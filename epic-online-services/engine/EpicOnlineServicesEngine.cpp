@@ -8,10 +8,10 @@
 
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_epic_online_services_process(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
     static_cast<void>(kernel);
-    return epic_online_services::EpicOnlineServicesEngine::define(definition);
+    return epic_online_services_plugin::EpicOnlineServicesEngine::define(definition);
 }
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 HaylenResult EpicOnlineServicesEngine::define(HaylenPluginDefinition* definition) {
     auto part = std::make_unique<EpicOnlineServicesEngine>();
@@ -115,4 +115,4 @@ void EpicOnlineServicesEngine::log(std::uint32_t level, std::string_view message
     static_cast<const HaylenCoreLogTable*>(logs.table)->write(logs.self, &record, nullptr);
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

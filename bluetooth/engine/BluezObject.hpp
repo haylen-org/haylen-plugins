@@ -7,7 +7,7 @@
 
 #include <dbus/dbus.h>
 
-namespace bluetooth {
+namespace bluetooth_plugin {
 
 // An object that BlueZ publishes on the system bus, an adapter, a device, a service or a characteristic, with the properties of its interface that the plugin reads.
 struct BluezObject {
@@ -69,4 +69,4 @@ struct BluezObject {
     void readMaker(DBusMessageIter* dictionary);
 };
 
-} // namespace bluetooth
+} // namespace bluetooth_plugin

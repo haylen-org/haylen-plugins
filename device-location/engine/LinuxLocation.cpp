@@ -10,7 +10,7 @@
 
 #include "GeoClueSession.hpp"
 
-namespace device_location {
+namespace device_location_plugin {
 
 LinuxLocation::LinuxLocation(DeviceLocationBridge value) : bridge(std::move(value)), threaded(dbus_threads_init_default() != 0) {}
 
@@ -308,4 +308,4 @@ void LinuxLocation::stopWatchLocked() {
     wake.notify_one();
 }
 
-} // namespace device_location
+} // namespace device_location_plugin

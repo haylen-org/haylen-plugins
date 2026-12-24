@@ -7,7 +7,7 @@
 #include "SystemDialogsBridge.hpp"
 #include "WindowsDialogLoop.hpp"
 
-namespace system_dialogs {
+namespace system_dialogs_plugin {
 
 // The dialogs of Windows, which a thread of the plugin shows one after the other. The thread starts with the first dialog and ends once the dialog that shows closed after the end of the plugin.
 class WindowsDialogs final {
@@ -27,4 +27,4 @@ class WindowsDialogs final {
     std::shared_ptr<WindowsDialogLoop> loop;
 };
 
-} // namespace system_dialogs
+} // namespace system_dialogs_plugin

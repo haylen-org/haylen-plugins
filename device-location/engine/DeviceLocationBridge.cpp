@@ -4,7 +4,7 @@
 #include <charconv>
 #include <utility>
 
-namespace device_location {
+namespace device_location_plugin {
 
 DeviceLocationBridge::DeviceLocationBridge(std::shared_ptr<DeviceLocationReplies> value) : replies(std::move(value)) {}
 
@@ -112,4 +112,4 @@ std::string DeviceLocationBridge::write(const Json& value) {
     return value.dump(-1, ' ', false, Json::error_handler_t::replace);
 }
 
-} // namespace device_location
+} // namespace device_location_plugin

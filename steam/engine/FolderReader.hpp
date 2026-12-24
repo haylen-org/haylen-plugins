@@ -11,7 +11,7 @@
 #include "haylen/contract/c/HaylenIo.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace steam {
+namespace steam_plugin {
 
 // A file of a folder package, which every thread reads in ranges, one read at a time.
 class FolderReader final {
@@ -36,4 +36,4 @@ class FolderReader final {
     std::vector<char> buffer;
 };
 
-} // namespace steam
+} // namespace steam_plugin

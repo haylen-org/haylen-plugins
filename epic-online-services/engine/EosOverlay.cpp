@@ -2,7 +2,7 @@
 
 #include <string>
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 EosOverlay::EosOverlay(EosClient& value, EpicOnlineServicesBridge events, std::uint64_t owner) : client(value), bridge(events), group(owner) {
     if (client.isRunning()) {
@@ -134,4 +134,4 @@ void EOS_CALL EosOverlay::onUnlocked(const EOS_Achievements_OnAchievementsUnlock
     // clang-format on
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

@@ -5,7 +5,7 @@
 
 #include "Contract.hpp"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 std::optional<EosAttributes> EosAttributes::read(HaylenVariant value) {
     EosAttributes attributes;
@@ -174,4 +174,4 @@ HaylenVariant EosAttributes::viewOf(const Value& value) {
     return variant;
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

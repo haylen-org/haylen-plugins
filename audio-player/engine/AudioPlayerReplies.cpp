@@ -1,6 +1,6 @@
 #include "AudioPlayerReplies.hpp"
 
-namespace audio_player {
+namespace audio_player_plugin {
 
 AudioPlayerReplies::AudioPlayerReplies(HaylenObject value) : replies(value) {}
 
@@ -23,4 +23,4 @@ void AudioPlayerReplies::emit(const HaylenPlatformNativeRepliesEvent& event) {
     }
 }
 
-} // namespace audio_player
+} // namespace audio_player_plugin

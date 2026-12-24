@@ -7,7 +7,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace steam {
+namespace steam_plugin {
 
 // Wraps the text input of the platform, so a field that starts editing on a Steam Deck or in the Big Picture mode of Steam opens the floating keyboard of Steam over the rest of the field, whose keys reach the text input of the platform as typed text. Everything else goes to the text input that it wraps, and an app turns the keyboard off with `steam.setFloatingKeyboardAsync(false)`.
 class SteamKeyboard final {
@@ -44,4 +44,4 @@ class SteamKeyboard final {
     std::uint64_t editing = 0;
 };
 
-} // namespace steam
+} // namespace steam_plugin

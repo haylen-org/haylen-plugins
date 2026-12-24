@@ -16,7 +16,7 @@
 
 #include "EosModule.hpp"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 // The functions of the SDK of Epic Online Services that the plugin calls, which it finds in the library at run time by the names of the C API, so the engine part links no library of the SDK.
 struct EosApi {
@@ -135,4 +135,4 @@ struct EosApi {
     [[nodiscard]] std::string load(const EosModule& module);
 };
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

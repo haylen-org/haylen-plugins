@@ -15,7 +15,7 @@
 
 #include "DeviceLocationBridge.hpp"
 
-namespace device_location {
+namespace device_location_plugin {
 
 // The desktop half of the Device Location plugin on Linux, in the desktop player and the Linux app: the location of GeoClue, the location service of Linux, over the system bus of D-Bus, and the handlers of the permissions `location`, `preciseLocation` and `backgroundLocation`. GeoClue asks the person through its agent when a client of the app starts and tells nothing before, so the permissions answer `unknown`, and the agent knows the app by its desktop id, the identifier of the app that the Lua API sends. A desktop app reads the location in the background as it does in use. The handlers run on the frame thread, and a thread of the plugin talks to GeoClue.
 class LinuxLocation final {
@@ -90,4 +90,4 @@ class LinuxLocation final {
     std::vector<std::future<void>> checks;
 };
 
-} // namespace device_location
+} // namespace device_location_plugin

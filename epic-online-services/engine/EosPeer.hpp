@@ -14,7 +14,7 @@
 #include "EosClient.hpp"
 #include "haylen/contract/c/HaylenNet.h"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 // A peer of a match over the peer-to-peer network of Epic Online Services, whose players are the members of one lobby, each named by a number that the peer derives from the id of the member. Packets travel to the product user of each player, through the relays of the service where no direct path opens, so no player shows an address. A member reaches every other member, a server every member and a client only the owner of the lobby, which hosts the match. The service carries packets of at most 1170 bytes, so the peer splits a reliable message into packets that arrive in order and joins them again, and measures the round trip and the loss with a ping of its own each second.
 class EosPeer final {
@@ -94,4 +94,4 @@ class EosPeer final {
     std::vector<std::uint8_t> packet;
 };
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

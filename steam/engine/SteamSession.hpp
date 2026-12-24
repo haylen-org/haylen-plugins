@@ -22,7 +22,7 @@
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace steam {
+namespace steam_plugin {
 
 // What the plugin adds to one engine of the app: the handlers of the Lua API, the hook that dispatches the callbacks of Steam at the start of every frame, the network of Steam, Steam Input and the mounts of the Workshop, all under one owner that ends with the engine, so a restart of the app adds them again to the next engine.
 class SteamSession final {
@@ -67,4 +67,4 @@ class SteamSession final {
     std::unique_ptr<SteamAccount> account;
 };
 
-} // namespace steam
+} // namespace steam_plugin

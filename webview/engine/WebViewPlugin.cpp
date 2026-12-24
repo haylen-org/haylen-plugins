@@ -5,7 +5,7 @@
 
 #include "WebViewFailure.hpp"
 
-namespace webview {
+namespace webview_plugin {
 
 const HaylenPlatformNativeViewMakerTable WebViewPlugin::kMakerTable{&WebViewPlugin::make};
 
@@ -135,4 +135,4 @@ std::vector<std::byte> WebViewPlugin::readBytes(const Json& value, std::span<con
     return {bytes, bytes + buffer.size};
 }
 
-} // namespace webview
+} // namespace webview_plugin

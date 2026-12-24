@@ -17,7 +17,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace webview {
+namespace webview_plugin {
 
 // The desktop half of the Web View plugin for one engine, which makes the view `page` of every `nativeView` node that names it and answers the methods of the plugin on the frame thread for the view that each call names in `view`.
 class WebViewPlugin final {
@@ -54,4 +54,4 @@ class WebViewPlugin final {
     std::shared_ptr<WebViewContent::Pages> pages;
 };
 
-} // namespace webview
+} // namespace webview_plugin

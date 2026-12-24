@@ -6,7 +6,7 @@
 
 #include "Contract.hpp"
 
-namespace steam {
+namespace steam_plugin {
 
 const HaylenInputActionSourceTable SteamInput::Binding::kTable{&SteamInput::Binding::read};
 
@@ -134,4 +134,4 @@ HaylenResult SteamInput::Binding::read(void* self, HaylenInputActionSourceReadin
     return HAYLEN_RESULT_OK;
 }
 
-} // namespace steam
+} // namespace steam_plugin

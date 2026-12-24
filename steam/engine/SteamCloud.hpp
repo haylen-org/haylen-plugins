@@ -10,7 +10,7 @@
 #include "SteamClient.hpp"
 #include "SteamReply.hpp"
 
-namespace steam {
+namespace steam_plugin {
 
 // The files of the user in Steam Cloud, which Steam keeps for the app on every machine of the user and which the app reads and writes whole without blocking the frame.
 class SteamCloud final {
@@ -32,4 +32,4 @@ class SteamCloud final {
     std::uint64_t group = 0;
 };
 
-} // namespace steam
+} // namespace steam_plugin

@@ -10,10 +10,10 @@
 
 // The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_motion_sensors(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    return motion_sensors::MotionSensorsEngine::define(definition);
+    return motion_sensors_plugin::MotionSensorsEngine::define(definition);
 }
 
-namespace motion_sensors {
+namespace motion_sensors_plugin {
 
 const HaylenPlatformBridgeHandlerTable MotionSensorsEngine::kHandlerTable{&MotionSensorsEngine::call, &MotionSensorsEngine::cancel};
 
@@ -149,4 +149,4 @@ HaylenResult MotionSensorsEngine::addHandlers(HaylenError* error) {
     return HAYLEN_RESULT_OK;
 }
 
-} // namespace motion_sensors
+} // namespace motion_sensors_plugin

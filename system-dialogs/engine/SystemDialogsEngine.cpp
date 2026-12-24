@@ -10,10 +10,10 @@
 
 // The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_system_dialogs(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    return system_dialogs::SystemDialogsEngine::define(definition);
+    return system_dialogs_plugin::SystemDialogsEngine::define(definition);
 }
 
-namespace system_dialogs {
+namespace system_dialogs_plugin {
 
 const HaylenPlatformBridgeHandlerTable SystemDialogsEngine::kHandlerTable{&SystemDialogsEngine::call, &SystemDialogsEngine::cancel};
 
@@ -149,4 +149,4 @@ HaylenResult SystemDialogsEngine::addHandlers(HaylenError* error) {
     return HAYLEN_RESULT_OK;
 }
 
-} // namespace system_dialogs
+} // namespace system_dialogs_plugin

@@ -5,7 +5,7 @@
 
 #include <nlohmann/json.hpp>
 
-namespace webview {
+namespace webview_plugin {
 
 const HaylenPlatformNativeViewContentTable WebViewContent::kTable{
     &WebViewContent::getWindow, &WebViewContent::getAccessible, &WebViewContent::setParams, &WebViewContent::setVisible, &WebViewContent::pointer, &WebViewContent::key, &WebViewContent::text, &WebViewContent::focus, &WebViewContent::release,
@@ -72,4 +72,4 @@ HaylenResult WebViewContent::refuse(HaylenError* error, std::string_view message
     return HAYLEN_RESULT_UNSUPPORTED;
 }
 
-} // namespace webview
+} // namespace webview_plugin

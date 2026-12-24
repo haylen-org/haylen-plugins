@@ -5,7 +5,7 @@
 #include <string_view>
 #include <utility>
 
-namespace motion_sensors {
+namespace motion_sensors_plugin {
 
 struct MotionDevice::System {
 #if defined(__APPLE__)
@@ -36,4 +36,4 @@ void MotionDevice::start(std::uint64_t call, std::int64_t, double, std::vector<s
     system->bridge.fail(call, System::kReason, "unsupported");
 }
 
-} // namespace motion_sensors
+} // namespace motion_sensors_plugin

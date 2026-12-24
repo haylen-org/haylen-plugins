@@ -5,7 +5,7 @@
 #include "AudioSofaEngine.hpp"
 #include "SofaAsset.hpp"
 
-namespace audio_sofa {
+namespace audio_sofa_plugin {
 
 const HaylenAssetsTypeTable SofaType::kTable{&SofaType::describe, &SofaType::listExtensions, &SofaType::listOptions, &SofaType::decode};
 
@@ -38,4 +38,4 @@ HaylenResult SofaType::decode(void* self, HaylenObject file, const HaylenAssetsA
     return engine.guard(error, [&] { *result = (new SofaAsset(engine, engine.readSet(file, path)))->getObject(); });
 }
 
-} // namespace audio_sofa
+} // namespace audio_sofa_plugin

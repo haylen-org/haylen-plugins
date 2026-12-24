@@ -8,7 +8,7 @@
 
 struct MYSOFA_HRTF;
 
-namespace audio_sofa {
+namespace audio_sofa_plugin {
 
 // The responses of the ears of a head that a SOFA file holds, resampled to the rate of the mixer and laid out as a file of the `.hrtf` format of the engine, which the mixer takes as it is.
 class HrtfSet final {
@@ -69,4 +69,4 @@ class HrtfSet final {
     std::vector<std::byte> file;
 };
 
-} // namespace audio_sofa
+} // namespace audio_sofa_plugin

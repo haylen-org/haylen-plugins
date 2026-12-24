@@ -8,7 +8,7 @@
 #import "MacosCameraDevices.h"
 #import "MacosCapture.h"
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 struct MacosCamera::Session {
     MacosCapture* capture = nil;
@@ -139,4 +139,4 @@ void MacosCamera::stopCapture() {
     session->capture = nil;
 }
 
-} // namespace device_camera
+} // namespace device_camera_plugin

@@ -9,7 +9,7 @@
 
 #include "Contract.hpp"
 
-namespace steam {
+namespace steam_plugin {
 
 std::optional<LobbyData> LobbyData::read(HaylenVariant value) {
     LobbyData data;
@@ -162,4 +162,4 @@ char LobbyData::getKind(const Value& value) {
     return kinds[value.index()];
 }
 
-} // namespace steam
+} // namespace steam_plugin

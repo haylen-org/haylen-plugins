@@ -9,7 +9,7 @@
 #include "AudioPlayerBridge.hpp"
 #include "haylen/contract/HaylenContract.h"
 
-namespace audio_player {
+namespace audio_player_plugin {
 
 // The player of the system on a desktop, which `windows/SystemPlayer.cpp` makes with the media player of the Windows Runtime and its media controls, and `linux/SystemPlayer.cpp` with the MPRIS interface on the session bus, which shows what the mixer of the app plays, since Linux has no player that every desktop ships.
 class SystemPlayer final {
@@ -34,4 +34,4 @@ class SystemPlayer final {
     std::shared_ptr<State> state;
 };
 
-} // namespace audio_player
+} // namespace audio_player_plugin

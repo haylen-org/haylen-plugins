@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-namespace steam {
+namespace steam_plugin {
 
 // The Steam API library of the Steamworks SDK, which the plugin loads at run time from the folder of the binary that holds the engine part, or from the folder `Frameworks` of a macOS app, so an app that runs without the library, such as a build for another store, reports that Steam is not there instead of failing to start.
 // The library stays loaded until the process ends, since the client of Steam keeps threads in it.
@@ -47,4 +47,4 @@ class SteamModule final {
     void* handle = nullptr;
 };
 
-} // namespace steam
+} // namespace steam_plugin

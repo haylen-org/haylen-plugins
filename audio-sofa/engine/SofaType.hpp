@@ -3,7 +3,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenAssets.h"
 
-namespace audio_sofa {
+namespace audio_sofa_plugin {
 
 class AudioSofaEngine;
 
@@ -27,4 +27,4 @@ class SofaType final {
     const AudioSofaEngine& engine;
 };
 
-} // namespace audio_sofa
+} // namespace audio_sofa_plugin

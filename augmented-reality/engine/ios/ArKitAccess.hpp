@@ -2,7 +2,7 @@
 
 #include "../ArInquiry.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // Whether the device runs ARKit and the person lets the app use the camera, which the system knows at any time.
 class ArKitAccess final : public ArInquiry {
@@ -18,4 +18,4 @@ class ArKitAccess final : public ArInquiry {
     bool asks;
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

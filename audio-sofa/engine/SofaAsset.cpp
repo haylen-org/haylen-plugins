@@ -4,7 +4,7 @@
 
 #include "AudioSofaEngine.hpp"
 
-namespace audio_sofa {
+namespace audio_sofa_plugin {
 
 const HaylenAssetsAssetTable SofaAsset::kTable{&SofaAsset::listDependencies, &SofaAsset::finalize, &SofaAsset::reload, &SofaAsset::getValue, &SofaAsset::release};
 
@@ -37,4 +37,4 @@ void SofaAsset::release(void* self) {
     delete static_cast<SofaAsset*>(self);
 }
 
-} // namespace audio_sofa
+} // namespace audio_sofa_plugin

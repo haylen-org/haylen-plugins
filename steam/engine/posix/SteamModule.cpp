@@ -5,7 +5,7 @@
 
 #include <dlfcn.h>
 
-namespace steam {
+namespace steam_plugin {
 
 std::unique_ptr<SteamModule> SteamModule::load(std::string& failure) {
 #if defined(__APPLE__)
@@ -62,4 +62,4 @@ void* SteamModule::open(const std::filesystem::path& path) {
     return dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
 }
 
-} // namespace steam
+} // namespace steam_plugin

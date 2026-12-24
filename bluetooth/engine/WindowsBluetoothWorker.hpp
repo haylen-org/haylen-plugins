@@ -15,7 +15,7 @@
 
 #include "BluetoothFailure.hpp"
 
-namespace bluetooth {
+namespace bluetooth_plugin {
 
 // A thread of the plugin that runs its jobs in order, at once or once their delay passed, in the multithreaded apartment, where a job may wait for an asynchronous operation of the Windows Runtime. It lives as long as the plugin, and a callback of the Windows Runtime that posts a job later reaches no thread.
 class WindowsBluetoothWorker final {
@@ -58,4 +58,4 @@ class WindowsBluetoothWorker final {
     std::thread thread;
 };
 
-} // namespace bluetooth
+} // namespace bluetooth_plugin

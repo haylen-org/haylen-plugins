@@ -10,7 +10,7 @@
 #include "LocalNotificationsReplies.hpp"
 #include "haylen/contract/HaylenContract.h"
 
-namespace local_notifications {
+namespace local_notifications_plugin {
 
 // The way back to the app: the answers of calls and the events of the plugin, written as JSON, from any thread, until the engine that the part joined stops.
 class LocalNotificationsBridge final {
@@ -37,4 +37,4 @@ class LocalNotificationsBridge final {
     std::shared_ptr<LocalNotificationsReplies> replies;
 };
 
-} // namespace local_notifications
+} // namespace local_notifications_plugin

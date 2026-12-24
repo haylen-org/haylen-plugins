@@ -22,7 +22,7 @@
 #include "WindowsShareSession.hpp"
 #include "WindowsShareWorker.hpp"
 
-namespace share_sheet {
+namespace share_sheet_plugin {
 
 // The share of Windows: the share UI of `IDataTransferManagerInterop` over the window of the app, called with C++/WinRT. The handler runs on the frame thread, which owns the window of the app, and shows the UI there. Windows asks for the data once the UI shows, and the plugin hands it over with a deferral from a thread of its own, which writes the files of the share into a folder of its own in the temporary folder, emptied before every share, and opens them as storage files. The anchor of a share changes nothing, since Windows places its share UI itself.
 class WindowsShare final {
@@ -64,4 +64,4 @@ class WindowsShare final {
     DataTransferManager::TargetApplicationChosen_revoker choices;
 };
 
-} // namespace share_sheet
+} // namespace share_sheet_plugin

@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace device_microphone {
+namespace device_microphone_plugin {
 
 DeviceMicrophoneBridge::DeviceMicrophoneBridge(std::shared_ptr<DeviceMicrophoneReplies> engine, const Services& value) : replies(std::move(engine)), services(value) {}
 
@@ -67,4 +67,4 @@ void DeviceMicrophoneBridge::resolve(std::uint64_t call, bool ok, const Json& va
     replies->resolve(reply);
 }
 
-} // namespace device_microphone
+} // namespace device_microphone_plugin

@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace system_dialogs {
+namespace system_dialogs_plugin {
 
 WindowsDialogEvents::WindowsDialogEvents(std::function<void()> value) : opened(std::move(value)) {}
 
@@ -35,4 +35,4 @@ IFACEMETHODIMP WindowsDialogEvents::OnOverwrite(IFileDialog*, IShellItem*, FDE_O
     return E_NOTIMPL;
 }
 
-} // namespace system_dialogs
+} // namespace system_dialogs_plugin

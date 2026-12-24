@@ -10,7 +10,7 @@
 
 #include <wrl/wrappers/corewrappers.h>
 
-namespace device_location {
+namespace device_location_plugin {
 
 // A thread of the plugin that runs its jobs in order, in the multithreaded apartment of COM, where the Windows Runtime works. It lives as long as the plugin, and a callback of the Windows Runtime that posts a job later reaches no thread.
 class WindowsLocationWorker final {
@@ -39,4 +39,4 @@ class WindowsLocationWorker final {
     std::thread thread;
 };
 
-} // namespace device_location
+} // namespace device_location_plugin

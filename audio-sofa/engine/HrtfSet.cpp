@@ -13,7 +13,7 @@
 
 #include <mysofa.h>
 
-namespace audio_sofa {
+namespace audio_sofa_plugin {
 
 HrtfSet::Loaded::~Loaded() {
     mysofa_free(hrtf);
@@ -169,4 +169,4 @@ void HrtfSet::put(float value) {
     put(std::bit_cast<std::uint32_t>(value));
 }
 
-} // namespace audio_sofa
+} // namespace audio_sofa_plugin

@@ -7,7 +7,7 @@
 
 #include "Contract.hpp"
 
-namespace steam {
+namespace steam_plugin {
 
 const HaylenNetPeerTable SteamPeer::kTable{
     &SteamPeer::getLocalPlayer, &SteamPeer::getRole, &SteamPeer::getMaxMessageSize, &SteamPeer::send, &SteamPeer::receive, &SteamPeer::getStats, &SteamPeer::disconnect, &SteamPeer::release,
@@ -193,4 +193,4 @@ void SteamPeer::release(void* self) {
     delete peer;
 }
 
-} // namespace steam
+} // namespace steam_plugin

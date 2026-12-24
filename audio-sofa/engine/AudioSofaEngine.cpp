@@ -12,10 +12,10 @@
 
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_audio_sofa(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
     static_cast<void>(kernel);
-    return audio_sofa::AudioSofaEngine::define(definition);
+    return audio_sofa_plugin::AudioSofaEngine::define(definition);
 }
 
-namespace audio_sofa {
+namespace audio_sofa_plugin {
 
 const HaylenCoreTypeAccessorsTable AudioSofaEngine::kAccessors{&AudioSofaEngine::read, &AudioSofaEngine::write, &AudioSofaEngine::invoke, &AudioSofaEngine::isValid};
 
@@ -175,4 +175,4 @@ bool AudioSofaEngine::isValid(void* self, HaylenInstance target) {
     return true;
 }
 
-} // namespace audio_sofa
+} // namespace audio_sofa_plugin

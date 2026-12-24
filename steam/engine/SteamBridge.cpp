@@ -1,6 +1,6 @@
 #include "SteamBridge.hpp"
 
-namespace steam {
+namespace steam_plugin {
 
 SteamBridge::SteamBridge(const Services& value) : services(value) {}
 
@@ -32,4 +32,4 @@ HaylenString SteamBridge::text(std::string_view value) {
     return {value.data(), value.size()};
 }
 
-} // namespace steam
+} // namespace steam_plugin

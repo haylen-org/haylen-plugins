@@ -2,7 +2,7 @@
 
 #include <filesystem>
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 bool EosSystem::isReady(std::string&) {
     return true;
@@ -13,4 +13,4 @@ void EosSystem::prepare() {
     cacheDirectory = (std::filesystem::temp_directory_path() / "haylen-epic-online-services").string();
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

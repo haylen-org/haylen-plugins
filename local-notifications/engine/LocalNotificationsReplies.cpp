@@ -1,6 +1,6 @@
 #include "LocalNotificationsReplies.hpp"
 
-namespace local_notifications {
+namespace local_notifications_plugin {
 
 LocalNotificationsReplies::LocalNotificationsReplies(HaylenObject value) : replies(value) {}
 
@@ -23,4 +23,4 @@ void LocalNotificationsReplies::emit(const HaylenPlatformNativeRepliesEvent& eve
     }
 }
 
-} // namespace local_notifications
+} // namespace local_notifications_plugin

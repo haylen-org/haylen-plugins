@@ -15,7 +15,7 @@
 #include "LinuxNotifications.hpp"
 #endif
 
-namespace local_notifications {
+namespace local_notifications_plugin {
 
 // The engine part of the Local Notifications plugin, which joins every engine of the app through the plugin contract. On Windows it schedules the toasts of the app, and on Linux it shows notifications through the notification server of the session bus. It adds the handlers of the methods of the plugin wherever no native part of the plugin in the language of the platform answers them, such as in the desktop player. Each engine, that of an embedded app included, has a plugin of its own, which starts and ends with it and answers that engine alone, and the process part holds what lives between two apps, the taps of Windows.
 class LocalNotificationsEngine final {
@@ -62,4 +62,4 @@ class LocalNotificationsEngine final {
     std::unique_ptr<Plugin> plugin;
 };
 
-} // namespace local_notifications
+} // namespace local_notifications_plugin

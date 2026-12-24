@@ -4,7 +4,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNet.h"
 
-namespace steam {
+namespace steam_plugin {
 
 // The transport `steam.Network`, which opens a peer of a match among the members of a Steam lobby that the user is in, as `net.newPeer("steam.Network", role, {lobby = id})` does in Lua.
 class SteamNetwork final {
@@ -19,4 +19,4 @@ class SteamNetwork final {
     SteamClient& client;
 };
 
-} // namespace steam
+} // namespace steam_plugin

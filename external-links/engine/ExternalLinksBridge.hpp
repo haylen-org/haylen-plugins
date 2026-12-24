@@ -8,7 +8,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace external_links {
+namespace external_links_plugin {
 
 // The way back to the app through the replies of the engine that the part joined, from any thread, until that engine stops.
 class ExternalLinksBridge final {
@@ -24,4 +24,4 @@ class ExternalLinksBridge final {
     std::shared_ptr<ExternalLinksReplies> replies;
 };
 
-} // namespace external_links
+} // namespace external_links_plugin

@@ -4,7 +4,7 @@
 #include <memory>
 #include <string>
 
-namespace external_links {
+namespace external_links_plugin {
 
 // Opens urls with the app that the system picks for each: through the workspace of AppKit on macOS, the shell on Windows and the command `xdg-open` on Linux. The file `LinkOpener.mm` serves macOS, `LinkOpenerWindows.cpp` Windows and `LinkOpenerLinux.cpp` Linux.
 class LinkOpener final {
@@ -26,4 +26,4 @@ class LinkOpener final {
     std::unique_ptr<System> system;
 };
 
-} // namespace external_links
+} // namespace external_links_plugin

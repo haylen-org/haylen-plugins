@@ -5,7 +5,7 @@
 #include <mfapi.h>
 #include <roapi.h>
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 WindowsWorker::WindowsWorker() : ending(CreateEventExW(nullptr, nullptr, CREATE_EVENT_MANUAL_RESET, EVENT_ALL_ACCESS)), thread(&WindowsWorker::run, this) {}
 
@@ -56,4 +56,4 @@ void WindowsWorker::run() {
     MFShutdown();
 }
 
-} // namespace device_camera
+} // namespace device_camera_plugin

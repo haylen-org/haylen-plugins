@@ -10,7 +10,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace webview {
+namespace webview_plugin {
 
 // The engine part of the Web View plugin, which joins every engine of the app through the plugin contract on Windows and Linux. It adds the maker of the view `page` to `haylen.platform.NativeViewMakers` and the handlers of the methods of the plugin. Each engine, that of an embedded app included, has a plugin of its own, which starts and ends with it and answers that engine alone.
 class WebViewEngine final {
@@ -46,4 +46,4 @@ class WebViewEngine final {
     std::unique_ptr<WebViewPlugin> plugin;
 };
 
-} // namespace webview
+} // namespace webview_plugin

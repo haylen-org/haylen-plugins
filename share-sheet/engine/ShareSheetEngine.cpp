@@ -10,10 +10,10 @@
 
 // The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_share_sheet(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    return share_sheet::ShareSheetEngine::define(definition);
+    return share_sheet_plugin::ShareSheetEngine::define(definition);
 }
 
-namespace share_sheet {
+namespace share_sheet_plugin {
 
 const HaylenPlatformBridgeHandlerTable ShareSheetEngine::kHandlerTable{&ShareSheetEngine::call, &ShareSheetEngine::cancel};
 
@@ -152,4 +152,4 @@ HaylenResult ShareSheetEngine::addHandlers(HaylenError* error) {
     return HAYLEN_RESULT_OK;
 }
 
-} // namespace share_sheet
+} // namespace share_sheet_plugin

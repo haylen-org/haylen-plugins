@@ -5,7 +5,7 @@
 
 #include "LinuxCapture.hpp"
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 LinuxCamera::LinuxCamera(const DeviceCameraBridge& owner) : bridge(owner) {}
 
@@ -89,4 +89,4 @@ nlohmann::json LinuxCamera::describe(const LinuxCameraDevices::Device& device) {
     return DeviceCameraBridge::describe(device.path, device.name, "external");
 }
 
-} // namespace device_camera
+} // namespace device_camera_plugin

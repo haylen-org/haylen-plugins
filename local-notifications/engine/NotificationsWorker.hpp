@@ -6,7 +6,7 @@
 #include <mutex>
 #include <thread>
 
-namespace local_notifications {
+namespace local_notifications_plugin {
 
 // A thread of the plugin that runs its jobs in order, in the multithreaded apartment, where the notifier of Windows and COM work. It lives as long as the plugin.
 class NotificationsWorker final {
@@ -30,4 +30,4 @@ class NotificationsWorker final {
     std::thread thread;
 };
 
-} // namespace local_notifications
+} // namespace local_notifications_plugin

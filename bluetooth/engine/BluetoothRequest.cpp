@@ -4,7 +4,7 @@
 
 #include "BluetoothFailure.hpp"
 
-namespace bluetooth {
+namespace bluetooth_plugin {
 
 BluetoothRequest::Kind BluetoothRequest::kindOf(std::string_view method) {
     const auto found = std::ranges::find(kMethods, method, &std::pair<std::string_view, Kind>::first);
@@ -106,4 +106,4 @@ std::vector<std::uint8_t> BluetoothRequest::readBytes(const Json& params, const 
     return std::vector<std::uint8_t>(data, data + buffer.size);
 }
 
-} // namespace bluetooth
+} // namespace bluetooth_plugin

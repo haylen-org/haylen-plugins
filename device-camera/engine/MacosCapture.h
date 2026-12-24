@@ -15,7 +15,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly) int height;
 
 // Opens the camera in its format whose size is the closest to the one the app asks for and starts it, or returns nil with the reason in `error`.
-- (nullable instancetype)initWithDevice:(AVCaptureDevice*)device width:(int)width height:(int)height bridge:(const device_camera::DeviceCameraBridge&)bridge error:(std::string*)error;
+- (nullable instancetype)initWithDevice:(AVCaptureDevice*)device width:(int)width height:(int)height bridge:(const device_camera_plugin::DeviceCameraBridge&)bridge error:(std::string*)error;
 - (void)stop;
 - (BOOL)hasFrame;
 

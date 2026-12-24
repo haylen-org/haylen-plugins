@@ -7,7 +7,7 @@
 #include <shobjidl.h>
 #include <wrl/implements.h>
 
-namespace system_dialogs {
+namespace system_dialogs_plugin {
 
 // The events of a file dialog, which tell once the dialog opened, since a dialog that is not open yet cannot close.
 class WindowsDialogEvents final : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, IFileDialogEvents> {
@@ -27,4 +27,4 @@ class WindowsDialogEvents final : public Microsoft::WRL::RuntimeClass<Microsoft:
     std::function<void()> opened;
 };
 
-} // namespace system_dialogs
+} // namespace system_dialogs_plugin

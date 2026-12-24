@@ -14,7 +14,7 @@
 #include "../ArFailure.hpp"
 #include "../ArLight.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 ArKitTracker::ArKitTracker(HaylenObject windowHandles, ArFeatures& asked) : handles(windowHandles) {
     ARConfiguration* configuration = configure(asked);
@@ -558,4 +558,4 @@ HaylenResult ArKitTracker::ignore(void*, const HaylenStruct*, HaylenError*) noex
     return HAYLEN_RESULT_OK;
 }
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

@@ -8,7 +8,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenIo.h"
 
-namespace steam {
+namespace steam_plugin {
 
 // The files of a folder on disk as a package that the engine mounts over the package of the app, such as an item of the Workshop that Steam installed. Every thread lists and opens its files by paths relative to the folder, and a path that leaves the folder names no file.
 class FolderPackage final {
@@ -30,4 +30,4 @@ class FolderPackage final {
     HaylenObject views{};
 };
 
-} // namespace steam
+} // namespace steam_plugin

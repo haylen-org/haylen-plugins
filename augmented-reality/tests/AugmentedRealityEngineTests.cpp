@@ -31,7 +31,7 @@
 
 extern "C" HaylenResult haylen_plugin_augmented_reality(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // Runs the engine part through its entry with the fakes of the services of an engine and with a system that the test makes up, and opens sessions as the XR of an engine opens them.
 class AugmentedRealityEngineTest : public testing::Test {
@@ -486,4 +486,4 @@ TEST_F(AugmentedRealityEngineTest, HandsOutTheObjectsOfTheSystemByName) {
     EXPECT_NE(fail([&] { static_cast<void>(session.getNative("nothing")); }), "The call passed.");
 }
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

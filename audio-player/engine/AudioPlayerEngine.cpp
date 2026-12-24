@@ -11,10 +11,10 @@
 
 // The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_audio_player(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    return audio_player::AudioPlayerEngine::define(definition);
+    return audio_player_plugin::AudioPlayerEngine::define(definition);
 }
 
-namespace audio_player {
+namespace audio_player_plugin {
 
 const HaylenPlatformBridgeHandlerTable AudioPlayerEngine::kHandlerTable{&AudioPlayerEngine::call, &AudioPlayerEngine::cancel};
 
@@ -153,4 +153,4 @@ HaylenResult AudioPlayerEngine::addHandlers(HaylenError* error) {
     return HAYLEN_RESULT_OK;
 }
 
-} // namespace audio_player
+} // namespace audio_player_plugin

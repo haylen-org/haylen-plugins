@@ -10,10 +10,10 @@
 
 // The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_bluetooth(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    return bluetooth::BluetoothEngine::define(definition);
+    return bluetooth_plugin::BluetoothEngine::define(definition);
 }
 
-namespace bluetooth {
+namespace bluetooth_plugin {
 
 const HaylenPlatformBridgeHandlerTable BluetoothEngine::kHandlerTable{&BluetoothEngine::call, &BluetoothEngine::cancel};
 
@@ -149,4 +149,4 @@ HaylenResult BluetoothEngine::addHandlers(HaylenError* error) {
     return HAYLEN_RESULT_OK;
 }
 
-} // namespace bluetooth
+} // namespace bluetooth_plugin

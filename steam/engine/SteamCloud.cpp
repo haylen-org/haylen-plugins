@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-namespace steam {
+namespace steam_plugin {
 
 void SteamCloud::run(std::string_view method, const Json& params, std::span<const HaylenBytes> buffers, const SteamReply& reply) {
     const std::string name = params.value("name", std::string());
@@ -81,4 +81,4 @@ SteamCloud::Json SteamCloud::getFiles() const {
     return list;
 }
 
-} // namespace steam
+} // namespace steam_plugin

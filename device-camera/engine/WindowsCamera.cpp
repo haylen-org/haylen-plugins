@@ -11,7 +11,7 @@
 #include "WindowsCapture.hpp"
 #include "WindowsPhoto.hpp"
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 WindowsCamera::WindowsCamera(const DeviceCameraBridge& owner) : bridge(owner) {}
 
@@ -159,4 +159,4 @@ void WindowsCamera::photograph(std::uint64_t call) const {
     bridge.succeed(call, {{"jpeg", {{"$bytes", 0}}}, {"width", frame->width}, {"height", frame->height}}, std::span(&buffer, 1));
 }
 
-} // namespace device_camera
+} // namespace device_camera_plugin

@@ -8,7 +8,7 @@
 
 #include "Contract.hpp"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 const HaylenNetAuthenticatorTable EosAccount::kTable{&EosAccount::signIn, &EosAccount::signOut};
 
@@ -414,4 +414,4 @@ HaylenResult EosAccount::signOut(void* self, HaylenError*) {
     return HAYLEN_RESULT_OK;
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

@@ -5,7 +5,7 @@
 
 #include "ArFailure.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 void ArFeatures::add(std::string_view name, bool required) {
     const auto known = std::ranges::find(kNames, name);
@@ -48,4 +48,4 @@ bool ArFeatures::has(std::string_view name) const noexcept {
     return std::ranges::find(enabled, name) != enabled.end();
 }
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

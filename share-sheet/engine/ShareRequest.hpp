@@ -13,7 +13,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 
-namespace share_sheet {
+namespace share_sheet_plugin {
 
 // A share as the Lua API of the plugin sends it: a text, a url, a title, files with the bytes that the call carried, and the place of the window it comes from.
 struct ShareRequest {
@@ -55,4 +55,4 @@ struct ShareRequest {
     [[nodiscard]] static const HaylenBytes* findBuffer(const Json& reference, std::span<const HaylenBytes> buffers);
 };
 
-} // namespace share_sheet
+} // namespace share_sheet_plugin

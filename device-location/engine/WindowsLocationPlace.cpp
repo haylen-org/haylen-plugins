@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-namespace device_location {
+namespace device_location_plugin {
 
 using ABI::Windows::Devices::Geolocation::AltitudeReferenceSystem;
 using ABI::Windows::Devices::Geolocation::BasicGeoposition;
@@ -67,4 +67,4 @@ void WindowsLocationPlace::addKnown(DeviceLocationBridge::Json& place, const cha
     place[key] = value;
 }
 
-} // namespace device_location
+} // namespace device_location_plugin

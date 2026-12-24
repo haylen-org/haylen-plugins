@@ -8,7 +8,7 @@
 #include "haylen/contract/c/HaylenIo.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace audio_sofa {
+namespace audio_sofa_plugin {
 
 PackageFile::Held::~Held() {
     if (range != nullptr) {
@@ -58,4 +58,4 @@ void PackageFile::Failure::check(HaylenResult result) const {
     }
 }
 
-} // namespace audio_sofa
+} // namespace audio_sofa_plugin

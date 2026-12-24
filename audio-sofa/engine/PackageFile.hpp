@@ -7,7 +7,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 
-namespace audio_sofa {
+namespace audio_sofa_plugin {
 
 // Reads a whole file of the package of the app through the reader that the engine opens and a data view of the engine, a range at a time, on any thread.
 class PackageFile final {
@@ -47,4 +47,4 @@ class PackageFile final {
     };
 };
 
-} // namespace audio_sofa
+} // namespace audio_sofa_plugin

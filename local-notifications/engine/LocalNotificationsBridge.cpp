@@ -4,7 +4,7 @@
 
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace local_notifications {
+namespace local_notifications_plugin {
 
 LocalNotificationsBridge::LocalNotificationsBridge(std::shared_ptr<LocalNotificationsReplies> value) : replies(std::move(value)) {}
 
@@ -57,4 +57,4 @@ void LocalNotificationsBridge::send(std::string_view event, const Json& payload,
     replies->emit(sent);
 }
 
-} // namespace local_notifications
+} // namespace local_notifications_plugin

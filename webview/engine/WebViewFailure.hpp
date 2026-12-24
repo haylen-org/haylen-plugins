@@ -4,7 +4,7 @@
 #include <string>
 #include <utility>
 
-namespace webview {
+namespace webview_plugin {
 
 // A call that the engine part refuses, which answers the promise of the Lua API with its sentence and its code, such as `unsupported`.
 class WebViewFailure final : public std::runtime_error {
@@ -19,4 +19,4 @@ class WebViewFailure final : public std::runtime_error {
     std::string code;
 };
 
-} // namespace webview
+} // namespace webview_plugin

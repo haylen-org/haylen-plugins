@@ -10,7 +10,7 @@
 #include "SteamClient.hpp"
 #include "SteamReply.hpp"
 
-namespace steam {
+namespace steam_plugin {
 
 // The achievements, the stats and the leaderboards of the user, which Steam loads before the app starts and keeps until the app stores them.
 class SteamStats final {
@@ -42,4 +42,4 @@ class SteamStats final {
     std::uint64_t group = 0;
 };
 
-} // namespace steam
+} // namespace steam_plugin

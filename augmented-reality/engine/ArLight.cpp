@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <numbers>
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 ArPublisher::Light ArLight::fromExposure(float intensity, float kelvin) noexcept {
     const HaylenVec3 light = getGlow(kelvin);
@@ -71,4 +71,4 @@ float ArLight::encode(float value) noexcept {
     return level <= 0.0031308F ? level * 12.92F : 1.055F * std::pow(level, 1.0F / 2.4F) - 0.055F;
 }
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

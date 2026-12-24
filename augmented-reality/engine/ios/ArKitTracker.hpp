@@ -14,7 +14,7 @@
 #include "../ArTracker.hpp"
 #import "HaylenArSessionDelegate.h"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // Follows the device and the room, and the body or the face of a person, with ARKit on the main thread, which runs the frames of the app. The system itself takes the camera from the session in the background and gives it back.
 class ArKitTracker final : public ArTracker {
@@ -108,4 +108,4 @@ class ArKitTracker final : public ArTracker {
     std::vector<std::uint32_t> indices;
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

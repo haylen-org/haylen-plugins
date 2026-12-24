@@ -9,7 +9,7 @@
 #include "DeviceCameraBridge.hpp"
 #include "LinuxCameraDevices.hpp"
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 class LinuxCapture;
 
@@ -39,4 +39,4 @@ class LinuxCamera final {
     std::unique_ptr<LinuxCapture> capture;
 };
 
-} // namespace device_camera
+} // namespace device_camera_plugin

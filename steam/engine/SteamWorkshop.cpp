@@ -8,7 +8,7 @@
 #include "FolderPackage.hpp"
 #include "haylen/contract/c/HaylenIo.h"
 
-namespace steam {
+namespace steam_plugin {
 
 SteamWorkshop::SteamWorkshop(SteamClient& value, SteamBridge events, std::uint64_t owner, const Services& found) : client(value), bridge(events), group(owner), services(found) {
     listen();
@@ -249,4 +249,4 @@ ERemoteStoragePublishedFileVisibility SteamWorkshop::readVisibility(std::string_
     return k_ERemoteStoragePublishedFileVisibilityPublic;
 }
 
-} // namespace steam
+} // namespace steam_plugin

@@ -11,7 +11,7 @@
 
 #include "EosApi.hpp"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 // The data of a lobby of Epic Online Services, a map of texts, numbers and booleans that the lobby holds as typed attributes, which searches filter by.
 class EosAttributes final {
@@ -53,4 +53,4 @@ class EosAttributes final {
     std::vector<HaylenVariant> values;
 };
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

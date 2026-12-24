@@ -9,7 +9,7 @@
 #include <TargetConditionals.h>
 #endif
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 // Android loads the library by its name, since the Android part of the plugin loaded it from the libraries of the app before the engine started, and the other systems load it from the folders of the app.
 std::unique_ptr<EosModule> EosModule::load(std::string& failure) {
@@ -79,4 +79,4 @@ void* EosModule::open(const std::filesystem::path& path) {
     return dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

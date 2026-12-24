@@ -4,7 +4,7 @@
 #include <string_view>
 #include <vector>
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // The features that a session enables, by the names that an app asks for them with in `xr.requestSessionAsync`.
 class ArFeatures final {
@@ -42,4 +42,4 @@ class ArFeatures final {
     std::vector<std::string_view> needed;
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

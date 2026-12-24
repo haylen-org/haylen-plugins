@@ -7,7 +7,7 @@
 #include <wincodec.h>
 #include <wrl/client.h>
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 using Microsoft::WRL::ComPtr;
 
@@ -69,4 +69,4 @@ std::optional<std::vector<std::uint8_t>> WindowsPhoto::encode(const std::vector<
     return jpeg;
 }
 
-} // namespace device_camera
+} // namespace device_camera_plugin

@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 DeviceCameraPlugin::DeviceCameraPlugin(DeviceCameraBridge value) : bridge(std::move(value)), camera(bridge) {}
 
@@ -35,4 +35,4 @@ void DeviceCameraPlugin::start(const HaylenPlatformNativeCallsCall& call) {
 // Every call of the camera answers within moments, so a call that the app gave up has nothing to stop.
 void DeviceCameraPlugin::cancel(std::uint64_t) const {}
 
-} // namespace device_camera
+} // namespace device_camera_plugin

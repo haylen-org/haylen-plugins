@@ -7,7 +7,7 @@
 #include "ArFailure.hpp"
 #include "Contract.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // Runs a function of the engine and keeps the sentence that it writes, which an `ArFailure` carries on for a result that the caller does not accept.
 template <typename Call> HaylenResult ArPublisher::ask(std::initializer_list<HaylenResult> accepted, Call&& call) const {
@@ -183,4 +183,4 @@ HaylenXrSessionLocation ArPublisher::locate(const ArPose& pose, bool tracked) co
     return location;
 }
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

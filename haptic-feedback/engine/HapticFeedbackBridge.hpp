@@ -8,7 +8,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace haptic_feedback {
+namespace haptic_feedback_plugin {
 
 // The way back to the app through the replies of the engine that the part joined, from any thread, until that engine stops.
 class HapticFeedbackBridge final {
@@ -24,4 +24,4 @@ class HapticFeedbackBridge final {
     std::shared_ptr<HapticFeedbackReplies> replies;
 };
 
-} // namespace haptic_feedback
+} // namespace haptic_feedback_plugin

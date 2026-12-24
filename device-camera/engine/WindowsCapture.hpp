@@ -20,7 +20,7 @@
 #include "WindowsCameraDevices.hpp"
 #include "haylen/contract/HaylenContract.h"
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 // The capture of one camera through a source reader of Media Foundation, whose video processor turns the frames of the camera into RGB32, the BGRA bytes of Windows. A thread of its own reads the frames, copies them top down with an opaque alpha, pushes them into the video stream `camera` and keeps the newest one for a photo.
 class WindowsCapture final {
@@ -71,4 +71,4 @@ class WindowsCapture final {
     std::thread thread;
 };
 
-} // namespace device_camera
+} // namespace device_camera_plugin

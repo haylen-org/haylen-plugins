@@ -7,7 +7,7 @@
 #include <format>
 #include <fstream>
 
-namespace system_dialogs {
+namespace system_dialogs_plugin {
 
 LinuxDialogs::LinuxDialogs(SystemDialogsBridge value) : bridge(std::move(value)) {}
 
@@ -332,4 +332,4 @@ std::string LinuxDialogs::toPattern(std::string_view extension) {
     return pattern;
 }
 
-} // namespace system_dialogs
+} // namespace system_dialogs_plugin

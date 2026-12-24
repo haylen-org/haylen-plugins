@@ -4,10 +4,10 @@
 
 // The entry of the process part, which the generated project of the app lists next to the entry of the engine part and the players find in the same library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_audio_player_process(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    return audio_player::AudioPlayerProcess::define(definition);
+    return audio_player_plugin::AudioPlayerProcess::define(definition);
 }
 
-namespace audio_player {
+namespace audio_player_plugin {
 
 const AudioPlayerProcess::KeptPlayerTable AudioPlayerProcess::kKeptPlayerTable{&AudioPlayerProcess::keep, &AudioPlayerProcess::take};
 
@@ -50,4 +50,4 @@ SystemPlayer* AudioPlayerProcess::take(void* self) {
     return static_cast<AudioPlayerProcess*>(self)->player.release();
 }
 
-} // namespace audio_player
+} // namespace audio_player_plugin

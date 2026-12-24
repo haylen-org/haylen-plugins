@@ -10,7 +10,7 @@
 #include "SteamLobby.hpp"
 #include "haylen/core/ContractCallback.hpp"
 
-namespace steam {
+namespace steam_plugin {
 
 const HaylenNetMatchmakerTable SteamLobbies::kTable{&SteamLobbies::hostLobby, &SteamLobbies::joinLobby, &SteamLobbies::findLobbies};
 
@@ -112,4 +112,4 @@ HaylenResult SteamLobbies::findLobbies(void* self, HaylenVariant filter, HaylenC
     });
 }
 
-} // namespace steam
+} // namespace steam_plugin

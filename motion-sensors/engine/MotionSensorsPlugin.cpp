@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace motion_sensors {
+namespace motion_sensors_plugin {
 
 MotionSensorsPlugin::MotionSensorsPlugin(MotionSensorsBridge value) : bridge(std::move(value)), device(bridge) {}
 
@@ -83,4 +83,4 @@ std::vector<std::string> MotionSensorsPlugin::readNames(const Json& params, cons
     return names;
 }
 
-} // namespace motion_sensors
+} // namespace motion_sensors_plugin

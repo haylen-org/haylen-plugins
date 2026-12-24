@@ -14,7 +14,7 @@
 #include "LinuxMapping.hpp"
 #include "haylen/contract/HaylenContract.h"
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 // The capture of one camera, whose YUYV frames a thread of its own turns into RGBA pixels and pushes into the video stream `camera`. The frame thread opens and ends it, and the thread reads only what never changes while it runs, besides the flag that stops it.
 class LinuxCapture final {
@@ -65,4 +65,4 @@ class LinuxCapture final {
     std::thread thread;
 };
 
-} // namespace device_camera
+} // namespace device_camera_plugin

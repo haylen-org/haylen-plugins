@@ -11,7 +11,7 @@
 #include "haylen/contract/c/HaylenIo.h"
 #include "haylen/contract/c/HaylenNet.h"
 
-namespace steam {
+namespace steam_plugin {
 
 const HaylenPlatformBridgeHandlerTable SteamSession::kHandlerTable{&SteamSession::call, &SteamSession::cancel};
 const HaylenCoreStageHookTable SteamSession::kHookTable{&SteamSession::run};
@@ -190,4 +190,4 @@ HaylenResult SteamSession::run(void* self, const HaylenCoreStageHookContext*, Ha
     });
 }
 
-} // namespace steam
+} // namespace steam_plugin

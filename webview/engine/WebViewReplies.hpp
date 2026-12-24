@@ -5,7 +5,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace webview {
+namespace webview_plugin {
 
 // The way from the plugin to the engine that its part joined: the answers go to the native replies of that engine alone, from any thread, until the engine stops. Whoever still holds it later, such as a callback of the system, answers nobody.
 class WebViewReplies final {
@@ -24,4 +24,4 @@ class WebViewReplies final {
     HaylenObject replies;
 };
 
-} // namespace webview
+} // namespace webview_plugin

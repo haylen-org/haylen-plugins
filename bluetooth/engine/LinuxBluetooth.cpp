@@ -6,7 +6,7 @@
 #include <string_view>
 #include <utility>
 
-namespace bluetooth {
+namespace bluetooth_plugin {
 
 void LinuxBluetooth::ConnectionRelease::operator()(DBusConnection* connection) const {
     dbus_connection_close(connection);
@@ -1025,4 +1025,4 @@ void LinuxBluetooth::checkDeadlines() {
     }
 }
 
-} // namespace bluetooth
+} // namespace bluetooth_plugin

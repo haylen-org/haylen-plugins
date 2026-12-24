@@ -5,7 +5,7 @@
 
 #include <utility>
 
-namespace bluetooth {
+namespace bluetooth_plugin {
 
 WindowsBluetoothWorker::WindowsBluetoothWorker() : ending(winrt::check_pointer(CreateEventExW(nullptr, nullptr, CREATE_EVENT_MANUAL_RESET, EVENT_ALL_ACCESS))), thread(&WindowsBluetoothWorker::run, this) {}
 
@@ -69,4 +69,4 @@ void WindowsBluetoothWorker::run() {
     }
 }
 
-} // namespace bluetooth
+} // namespace bluetooth_plugin

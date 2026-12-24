@@ -10,7 +10,7 @@
 #include "EosReply.hpp"
 #include "EpicOnlineServicesBridge.hpp"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 // The overlay of Epic Online Services and what the person does in it: it opens the list of friends, tells the app when the overlay shows, and hands the app the lobbies that the person joins from an invitation or the list of friends, and the achievements that the service unlocked.
 class EosOverlay final {
@@ -49,4 +49,4 @@ class EosOverlay final {
     EOS_NotificationId unlocks = EOS_INVALID_NOTIFICATIONID;
 };
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

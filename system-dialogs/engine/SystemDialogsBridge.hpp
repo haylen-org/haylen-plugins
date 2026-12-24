@@ -13,7 +13,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace system_dialogs {
+namespace system_dialogs_plugin {
 
 // The way back to the app, whose every method may run on any thread. It answers the calls with the JSON that the Lua API reads: the button of a message counted from 1, the opened files, the saved file, the picked folder, `null` for a dialog that the person dismissed, or a failure. The engine drops an answer to a call that the app gave up.
 class SystemDialogsBridge final {
@@ -50,4 +50,4 @@ class SystemDialogsBridge final {
     Services services;
 };
 
-} // namespace system_dialogs
+} // namespace system_dialogs_plugin

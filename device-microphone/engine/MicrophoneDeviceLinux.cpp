@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-namespace device_microphone {
+namespace device_microphone_plugin {
 
 struct MicrophoneDevice::System {
     // The recording of the default capture device, whose blocks of a hundredth of a second its thread reads and pushes into the stream. The frame thread starts and stops it, and the thread reads only what never changes while it runs, besides the flag that stops it.
@@ -145,4 +145,4 @@ void MicrophoneDevice::requestPermission(std::uint64_t call) {
     system->bridge.succeed(call, "granted");
 }
 
-} // namespace device_microphone
+} // namespace device_microphone_plugin

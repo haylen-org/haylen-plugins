@@ -1,6 +1,6 @@
 #include "Contract.hpp"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 HaylenResult Contract::fail(HaylenError* error, HaylenResult result, std::string_view message) noexcept {
     if (error != nullptr && error->write != nullptr) {
@@ -10,4 +10,4 @@ HaylenResult Contract::fail(HaylenError* error, HaylenResult result, std::string
     return result;
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

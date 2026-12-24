@@ -10,7 +10,7 @@
 #include "SteamClient.hpp"
 #include "SteamReply.hpp"
 
-namespace steam {
+namespace steam_plugin {
 
 // The UI that Steam draws over the app: the overlay with its dialogs, pages and store, the rich presence that friends see in it, the invitations that the user accepts there and the floating keyboard, which reach the app as events of the plugin.
 class SteamOverlay final {
@@ -37,4 +37,4 @@ class SteamOverlay final {
     bool open = false;
 };
 
-} // namespace steam
+} // namespace steam_plugin

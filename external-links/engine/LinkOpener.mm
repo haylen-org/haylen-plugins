@@ -2,7 +2,7 @@
 
 #include "LinkOpener.hpp"
 
-namespace external_links {
+namespace external_links_plugin {
 
 // The system answers on the thread of the call, so nothing waits.
 struct LinkOpener::System {};
@@ -24,4 +24,4 @@ void LinkOpener::open(std::string url, std::function<void(Answer)> reply) {
     reply(opened ? Answer::Opened : Answer::NoApp);
 }
 
-} // namespace external_links
+} // namespace external_links_plugin

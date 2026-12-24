@@ -7,7 +7,7 @@
 #include "SystemPlayer.hpp"
 #include "haylen/contract/HaylenContract.h"
 
-namespace audio_player {
+namespace audio_player_plugin {
 
 // The process part of the Audio Player plugin, a plugin of the process scope from the library of the engine part, which starts before the first app and outlives every engine. It keeps the player of the system with its queue between two apps, so the queue plays on while an app restarts, and nothing else: each engine part holds the player while its app runs.
 class AudioPlayerProcess final {
@@ -35,4 +35,4 @@ class AudioPlayerProcess final {
     std::unique_ptr<SystemPlayer> player;
 };
 
-} // namespace audio_player
+} // namespace audio_player_plugin

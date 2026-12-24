@@ -7,7 +7,7 @@
 
 #include "Contract.hpp"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 const HaylenNetPeerTable EosPeer::kTable{
     &EosPeer::getLocalPlayer, &EosPeer::getRole, &EosPeer::getMaxMessageSize, &EosPeer::send, &EosPeer::receive, &EosPeer::getStats, &EosPeer::disconnect, &EosPeer::release,
@@ -402,4 +402,4 @@ void EosPeer::release(void* self) {
     delete peer;
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

@@ -10,7 +10,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace share_sheet {
+namespace share_sheet_plugin {
 
 // The engine part of the Share Sheet plugin, which joins every engine of the app through the plugin contract. It answers `share-sheet.share` with the share UI of the system over the window of the app, the sharing service picker of AppKit on macOS and the share UI of `IDataTransferManagerInterop` on Windows. It adds the handlers of the methods of the plugin wherever no native part of the plugin in the language of the platform answers them, such as in the desktop player. Each engine, that of an embedded app included, has a plugin of its own, which starts and ends with it and answers that engine alone.
 class ShareSheetEngine final {
@@ -44,4 +44,4 @@ class ShareSheetEngine final {
     std::unique_ptr<ShareSheetPlugin> plugin;
 };
 
-} // namespace share_sheet
+} // namespace share_sheet_plugin

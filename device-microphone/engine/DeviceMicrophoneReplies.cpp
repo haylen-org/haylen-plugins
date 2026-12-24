@@ -1,6 +1,6 @@
 #include "DeviceMicrophoneReplies.hpp"
 
-namespace device_microphone {
+namespace device_microphone_plugin {
 
 DeviceMicrophoneReplies::DeviceMicrophoneReplies(HaylenObject value) : replies(value) {}
 
@@ -23,4 +23,4 @@ void DeviceMicrophoneReplies::emit(const HaylenPlatformNativeRepliesEvent& event
     }
 }
 
-} // namespace device_microphone
+} // namespace device_microphone_plugin

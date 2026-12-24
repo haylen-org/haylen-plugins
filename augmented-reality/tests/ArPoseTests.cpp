@@ -8,7 +8,7 @@
 #include "../engine/ArLens.hpp"
 #include "../engine/ArPose.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 class ArPoseTest : public testing::Test {
   protected:
@@ -127,4 +127,4 @@ TEST_F(ArPoseTest, TurnsTheHarmonicsOfALight) {
     }
 }
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

@@ -6,7 +6,7 @@
 
 #include "Contract.hpp"
 
-namespace steam {
+namespace steam_plugin {
 
 const HaylenNetAuthenticatorTable SteamAccount::kTable{&SteamAccount::signIn, &SteamAccount::signOut};
 
@@ -90,4 +90,4 @@ HaylenResult SteamAccount::signOut(void* self, HaylenError*) {
     return HAYLEN_RESULT_OK;
 }
 
-} // namespace steam
+} // namespace steam_plugin

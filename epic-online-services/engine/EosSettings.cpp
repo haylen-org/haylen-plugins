@@ -6,7 +6,7 @@
 
 #include "Contract.hpp"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 // The tooling hands every parameter that applies to the platform, so a setting without a value is an empty text of `haylen.json` or a secret whose variable the build lacked.
 std::optional<EosSettings> EosSettings::read(const HaylenVariant& parameters, std::string& failure) {
@@ -68,4 +68,4 @@ std::optional<std::string> EosSettings::findMissing() const {
     return std::nullopt;
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

@@ -6,7 +6,7 @@
 #include <string_view>
 #include <utility>
 
-namespace system_dialogs {
+namespace system_dialogs_plugin {
 
 SystemDialogsPlugin::SystemDialogsPlugin(SystemDialogsBridge value) : bridge(std::move(value)), system(bridge) {}
 
@@ -24,4 +24,4 @@ void SystemDialogsPlugin::cancel(std::uint64_t call) {
     system.cancel(call);
 }
 
-} // namespace system_dialogs
+} // namespace system_dialogs_plugin

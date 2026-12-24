@@ -15,10 +15,10 @@
 
 // The entry of the plugin, which the generated project of the app lists by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_augmented_reality(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    return augmented_reality::AugmentedRealityEngine::define(definition);
+    return augmented_reality_plugin::AugmentedRealityEngine::define(definition);
 }
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // An app that removes the XR plugin of the engine has no runtimes, and the plugin then adds none. An app that runs inside another one has no window, and the runtime then answers that it opens no session.
 HaylenResult AugmentedRealityEngine::define(HaylenPluginDefinition* definition) {
@@ -147,4 +147,4 @@ HaylenResult AugmentedRealityEngine::listen(HaylenString event, Listener& listen
     return static_cast<const HaylenCoreEventsTable*>(events.table)->listen(events.self, type, {&AugmentedRealityEngine::follow, &listener, nullptr}, &options, error);
 }
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

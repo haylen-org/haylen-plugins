@@ -15,7 +15,7 @@
 #include "DialogsRequest.hpp"
 #include "SystemDialogsBridge.hpp"
 
-namespace system_dialogs {
+namespace system_dialogs_plugin {
 
 // The thread of the dialogs of Windows, which shows one after the other, owned by the window of the app, so the frame thread never waits for them. A message is a task dialog, and the pickers are the file dialogs of the shell. The thread lives in a single-threaded COM apartment with a message-only window, which receives the requests and closes a dialog that the app gave up, even while a dialog runs its modal loop. The thread holds the loop, so a dialog that closes only later, such as one that asks whether to replace a file, holds up nothing.
 class WindowsDialogLoop final : public std::enable_shared_from_this<WindowsDialogLoop> {
@@ -90,4 +90,4 @@ class WindowsDialogLoop final : public std::enable_shared_from_this<WindowsDialo
     bool showing = false;
 };
 
-} // namespace system_dialogs
+} // namespace system_dialogs_plugin

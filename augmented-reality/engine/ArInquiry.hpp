@@ -2,7 +2,7 @@
 
 #include <string>
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // A question to the system that may take several frames, such as a prompt that waits for the person, whose answer the runtime reads on the frame thread.
 class ArInquiry {
@@ -23,4 +23,4 @@ class ArInquiry {
     [[nodiscard]] virtual Answer poll() = 0;
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

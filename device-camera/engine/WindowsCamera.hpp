@@ -11,7 +11,7 @@
 #include "WindowsCameraPermission.hpp"
 #include "WindowsWorker.hpp"
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 class WindowsCapture;
 
@@ -51,4 +51,4 @@ class WindowsCamera final {
     WindowsWorker worker;
 };
 
-} // namespace device_camera
+} // namespace device_camera_plugin

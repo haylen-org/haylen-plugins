@@ -1,6 +1,6 @@
 #include "MotionSensorsReplies.hpp"
 
-namespace motion_sensors {
+namespace motion_sensors_plugin {
 
 MotionSensorsReplies::MotionSensorsReplies(HaylenObject value) : replies(value) {}
 
@@ -23,4 +23,4 @@ void MotionSensorsReplies::emit(const HaylenPlatformNativeRepliesEvent& event) {
     }
 }
 
-} // namespace motion_sensors
+} // namespace motion_sensors_plugin

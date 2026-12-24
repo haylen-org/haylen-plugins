@@ -6,7 +6,7 @@
 
 #import "HaylenEosPresentation.h"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 bool EosSystem::isReady(std::string&) {
     return true;
@@ -29,4 +29,4 @@ void EosSystem::prepare() {
     mobile = true;
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

@@ -1,6 +1,6 @@
 #include "ExternalLinksReplies.hpp"
 
-namespace external_links {
+namespace external_links_plugin {
 
 ExternalLinksReplies::ExternalLinksReplies(HaylenObject value) : replies(value) {}
 
@@ -16,4 +16,4 @@ void ExternalLinksReplies::resolve(const HaylenPlatformNativeRepliesReply& reply
     }
 }
 
-} // namespace external_links
+} // namespace external_links_plugin

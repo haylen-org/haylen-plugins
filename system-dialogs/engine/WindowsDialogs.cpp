@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace system_dialogs {
+namespace system_dialogs_plugin {
 
 WindowsDialogs::WindowsDialogs(SystemDialogsBridge value) : loop(std::make_shared<WindowsDialogLoop>(std::move(value))) {}
 
@@ -18,4 +18,4 @@ void WindowsDialogs::cancel(std::uint64_t call) {
     loop->cancel(call);
 }
 
-} // namespace system_dialogs
+} // namespace system_dialogs_plugin

@@ -18,7 +18,7 @@
 #include "ArPublisher.hpp"
 #include "ArTracker.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 class ArRuntime;
 
@@ -141,4 +141,4 @@ class ArSession final {
     std::vector<HaylenXrTrackingHit> hits;
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

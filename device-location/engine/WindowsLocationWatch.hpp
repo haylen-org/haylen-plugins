@@ -5,7 +5,7 @@
 #include <windows.devices.geolocation.h>
 #include <wrl/client.h>
 
-namespace device_location {
+namespace device_location_plugin {
 
 // A watch of the location: its `Geolocator` and the registrations of its events, which end with it.
 class WindowsLocationWatch final {
@@ -21,4 +21,4 @@ class WindowsLocationWatch final {
     EventRegistrationToken statuses;
 };
 
-} // namespace device_location
+} // namespace device_location_plugin

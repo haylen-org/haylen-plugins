@@ -2,7 +2,7 @@
 
 #include <cstddef>
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 // A buffer of a driver that the plugin maps into its memory and unmaps when it ends.
 class LinuxMapping final {
@@ -24,4 +24,4 @@ class LinuxMapping final {
     std::size_t length;
 };
 
-} // namespace device_camera
+} // namespace device_camera_plugin

@@ -10,7 +10,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 // The engine part of the Device Camera plugin, which joins every engine of the app through the plugin contract. It captures the cameras of the system into the video stream `camera`, takes photos and answers the permission `camera`. It adds the handlers of the methods of the plugin wherever no native part of the plugin in the language of the platform answers them, such as in the desktop player. Each engine, that of an embedded app included, has a plugin of its own, which starts and ends with it and answers that engine alone.
 class DeviceCameraEngine final {
@@ -44,4 +44,4 @@ class DeviceCameraEngine final {
     std::unique_ptr<DeviceCameraPlugin> plugin;
 };
 
-} // namespace device_camera
+} // namespace device_camera_plugin

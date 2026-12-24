@@ -4,7 +4,7 @@
 
 #include <limits>
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 DeviceCameraBridge::DeviceCameraBridge(std::shared_ptr<DeviceCameraReplies> engine, const Services& value) : replies(std::move(engine)), services(value) {}
 
@@ -99,4 +99,4 @@ HaylenString DeviceCameraBridge::text(std::string_view value) {
     return {value.data(), value.size()};
 }
 
-} // namespace device_camera
+} // namespace device_camera_plugin

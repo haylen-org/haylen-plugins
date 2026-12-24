@@ -6,7 +6,7 @@
 
 #include "Contract.hpp"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 const HaylenNetLobbyTable EosLobby::kTable{&EosLobby::setData, &EosLobby::release};
 
@@ -325,4 +325,4 @@ void EosLobby::release(void* self) {
     delete lobby;
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

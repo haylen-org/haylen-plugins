@@ -13,7 +13,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 
-namespace bluetooth {
+namespace bluetooth_plugin {
 
 // A call of the app with copies of its parameters, which the handler reads on the frame thread so the work can run later on a thread of the plugin.
 struct BluetoothRequest {
@@ -70,4 +70,4 @@ struct BluetoothRequest {
     [[nodiscard]] static std::vector<std::uint8_t> readBytes(const Json& params, const char* key, std::span<const HaylenBytes> buffers);
 };
 
-} // namespace bluetooth
+} // namespace bluetooth_plugin

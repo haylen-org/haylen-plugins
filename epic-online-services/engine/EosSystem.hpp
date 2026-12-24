@@ -3,7 +3,7 @@
 #include <memory>
 #include <string>
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 // What the platform hands the SDK besides the settings of the product: the options of the system that the start of the SDK and the sign-in through the account portal take, the folder of its cache and whether the app tells the SDK when it goes to the background and loses the network, which the SDK asks of the apps of phones and tablets.
 class EosSystem final {
@@ -39,4 +39,4 @@ class EosSystem final {
     bool mobile = false;
 };
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

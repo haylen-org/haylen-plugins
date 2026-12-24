@@ -3,7 +3,7 @@
 #include <string>
 #include <utility>
 
-namespace share_sheet {
+namespace share_sheet_plugin {
 
 ShareSheetBridge::ShareSheetBridge(std::shared_ptr<ShareSheetReplies> engine, const Services& value) : replies(std::move(engine)), services(value) {}
 
@@ -49,4 +49,4 @@ void ShareSheetBridge::resolve(std::uint64_t call, bool ok, const Json& value) c
     replies->resolve(reply);
 }
 
-} // namespace share_sheet
+} // namespace share_sheet_plugin

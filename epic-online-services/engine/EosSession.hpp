@@ -21,7 +21,7 @@
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 // What the plugin adds to one engine of the app: the handlers of the Lua API, the hook that ticks the SDK at the start of every frame, the network, the lobbies and the sign-in of Epic Online Services and the listeners that tell the SDK when the app goes to the background or loses the network, all under one owner that ends with the engine, so a restart of the app adds them again to the next engine.
 class EosSession final {
@@ -76,4 +76,4 @@ class EosSession final {
     std::unique_ptr<EosAccount> account;
 };
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

@@ -5,7 +5,7 @@
 
 #include <windows.h>
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 std::unique_ptr<EosModule> EosModule::load(std::string& failure) {
     for (const std::filesystem::path& folder : getFolders()) {
@@ -57,4 +57,4 @@ void* EosModule::open(const std::filesystem::path& path) {
     return LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

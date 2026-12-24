@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace share_sheet {
+namespace share_sheet_plugin {
 
 std::variant<ShareRequest, ShareRequest::Failure> ShareRequest::read(std::string_view paramsJson, std::span<const HaylenBytes> buffers) {
     const Json params = Json::parse(paramsJson, nullptr, false);
@@ -69,4 +69,4 @@ const HaylenBytes* ShareRequest::findBuffer(const Json& reference, std::span<con
     return &buffers[position];
 }
 
-} // namespace share_sheet
+} // namespace share_sheet_plugin

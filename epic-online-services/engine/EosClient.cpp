@@ -5,7 +5,7 @@
 #include <system_error>
 #include <utility>
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 bool EosClient::start(const EosSettings& value, std::string& failure, EOS_LogMessageFunc logger, Writer warning) {
     writer = std::move(warning);
@@ -160,4 +160,4 @@ void EosClient::warn(const std::string& message) const noexcept {
     }
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

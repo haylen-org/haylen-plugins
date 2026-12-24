@@ -10,7 +10,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace webview {
+namespace webview_plugin {
 
 // The content of one view, which the platform drives through the contract and releases with the node of the view. The platform may release a view after the engine part of its engine ended, so the content owns its page and shares the pages of its engine.
 class WebViewContent final {
@@ -49,4 +49,4 @@ class WebViewContent final {
     std::string accessible;
 };
 
-} // namespace webview
+} // namespace webview_plugin

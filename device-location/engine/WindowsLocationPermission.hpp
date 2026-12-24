@@ -7,7 +7,7 @@
 #include <windows.security.authorization.appcapabilityaccess.h>
 #include <wrl/client.h>
 
-namespace device_location {
+namespace device_location_plugin {
 
 // The permissions `location`, `preciseLocation` and `backgroundLocation`, which the capability `location` of the privacy settings of Windows answers for all three. Windows shows its prompt only while the settings ask the person, and a Windows without `AppCapability` tells nothing until the app reads the location.
 class WindowsLocationPermission final {
@@ -29,4 +29,4 @@ class WindowsLocationPermission final {
     [[nodiscard]] static Answer answer(Status status);
 };
 
-} // namespace device_location
+} // namespace device_location_plugin

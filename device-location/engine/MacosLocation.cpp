@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace device_location {
+namespace device_location_plugin {
 
 MacosLocation::MacosLocation(DeviceLocationBridge value) : bridge(std::move(value)) {}
 
@@ -18,4 +18,4 @@ void MacosLocation::handle(const HaylenPlatformNativeCallsCall& call) const {
 
 void MacosLocation::cancel(std::uint64_t) const {}
 
-} // namespace device_location
+} // namespace device_location_plugin

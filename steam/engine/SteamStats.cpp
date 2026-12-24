@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <vector>
 
-namespace steam {
+namespace steam_plugin {
 
 void SteamStats::run(std::string_view method, const Json& params, const SteamReply& reply) {
     ISteamUserStats* stats = client.getInterfaces().stats;
@@ -186,4 +186,4 @@ ELeaderboardDataRequest SteamStats::readRange(std::string_view name) {
     return k_ELeaderboardDataRequestGlobal;
 }
 
-} // namespace steam
+} // namespace steam_plugin

@@ -10,7 +10,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace haptic_feedback {
+namespace haptic_feedback_plugin {
 
 // The engine part of the Haptic Feedback plugin, which joins every engine of the app through the plugin contract. On a Mac it plays the feedback of the Force Touch trackpad, and no desktop has a vibration motor. It adds the handlers of the methods of the plugin wherever no native part of the plugin in the language of the platform answers them, such as in the desktop player. Each engine, that of an embedded app included, has a plugin of its own, which starts and ends with it and answers that engine alone.
 class HapticFeedbackEngine final {
@@ -43,4 +43,4 @@ class HapticFeedbackEngine final {
     std::unique_ptr<HapticFeedbackPlugin> plugin;
 };
 
-} // namespace haptic_feedback
+} // namespace haptic_feedback_plugin

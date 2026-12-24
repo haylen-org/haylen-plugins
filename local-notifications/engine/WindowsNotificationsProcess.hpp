@@ -9,7 +9,7 @@
 #include "NotificationsTaps.hpp"
 #include "haylen/contract/HaylenContract.h"
 
-namespace local_notifications {
+namespace local_notifications_plugin {
 
 // The process part of the Local Notifications plugin on Windows, a plugin of the process scope from the library of the engine part, which starts before the first app and outlives every engine. It holds the toast activator and sends the taps, so a tap that comes while an app restarts waits for the next one.
 class WindowsNotificationsProcess final {
@@ -40,4 +40,4 @@ class WindowsNotificationsProcess final {
     std::unique_ptr<NotificationsTaps> taps;
 };
 
-} // namespace local_notifications
+} // namespace local_notifications_plugin

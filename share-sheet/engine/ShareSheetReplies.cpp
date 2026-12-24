@@ -1,6 +1,6 @@
 #include "ShareSheetReplies.hpp"
 
-namespace share_sheet {
+namespace share_sheet_plugin {
 
 ShareSheetReplies::ShareSheetReplies(HaylenObject value) : replies(value) {}
 
@@ -16,4 +16,4 @@ void ShareSheetReplies::resolve(const HaylenPlatformNativeRepliesReply& reply) {
     }
 }
 
-} // namespace share_sheet
+} // namespace share_sheet_plugin

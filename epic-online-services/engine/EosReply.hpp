@@ -7,7 +7,7 @@
 
 #include "EpicOnlineServicesBridge.hpp"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 // The answer of one call of the Lua API, which a part of the plugin keeps until the call of the SDK that it waits for completes, and which answers exactly once.
 class EosReply final {
@@ -23,4 +23,4 @@ class EosReply final {
     std::uint64_t call = 0;
 };
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

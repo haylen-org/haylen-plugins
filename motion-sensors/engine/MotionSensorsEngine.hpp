@@ -10,7 +10,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace motion_sensors {
+namespace motion_sensors_plugin {
 
 // The engine part of the Motion Sensors plugin, which joins every engine of the app through the plugin contract. Windows reads the sensors of tablets and convertibles through `Windows.Devices.Sensors`, while macOS and Linux give apps no readings of motion sensors, which it answers. It adds the handlers of the methods of the plugin wherever no native part of the plugin in the language of the platform answers them, such as in the desktop player. Each engine, that of an embedded app included, has a plugin of its own, which starts and ends with it and answers that engine alone.
 class MotionSensorsEngine final {
@@ -44,4 +44,4 @@ class MotionSensorsEngine final {
     std::unique_ptr<MotionSensorsPlugin> plugin;
 };
 
-} // namespace motion_sensors
+} // namespace motion_sensors_plugin

@@ -26,7 +26,7 @@
 #include <utility>
 #include <vector>
 
-namespace device_microphone {
+namespace device_microphone_plugin {
 
 using ABI::Windows::Foundation::AsyncStatus;
 using ABI::Windows::Foundation::IAsyncInfo;
@@ -410,4 +410,4 @@ void MicrophoneDevice::requestPermission(std::uint64_t call) {
     recorder->worker.post([recorder, call] { recorder->answerPermission(call, System::Capability::request(recorder->worker.getEnding())); });
 }
 
-} // namespace device_microphone
+} // namespace device_microphone_plugin

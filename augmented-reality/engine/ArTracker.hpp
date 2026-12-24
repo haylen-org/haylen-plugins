@@ -11,7 +11,7 @@
 #include "ArPose.hpp"
 #include "ArPublisher.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // What follows the device and the room for one session, over ARKit or ARCore, in the world of that system, whose `y` axis points up and whose unit is the meter. Every function runs on the frame thread and throws an `ArFailure` with a sentence once the system stopped tracking for good, such as a camera that another app took.
 class ArTracker {
@@ -65,4 +65,4 @@ class ArTracker {
     }
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

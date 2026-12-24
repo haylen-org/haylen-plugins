@@ -13,7 +13,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace device_location {
+namespace device_location_plugin {
 
 // The engine as the desktop half of the Device Location plugin talks to it: the calls it answers and the events it sends with JSON payloads through the replies of the engine that the part joined, from any thread, the parameters of the calls it reads, and the methods and the sentences that every desktop shares.
 class DeviceLocationBridge final {
@@ -58,4 +58,4 @@ class DeviceLocationBridge final {
     std::shared_ptr<DeviceLocationReplies> replies;
 };
 
-} // namespace device_location
+} // namespace device_location_plugin

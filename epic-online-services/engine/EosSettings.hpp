@@ -5,7 +5,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 // The settings of the product that the SDK starts with, from the parameters of the plugin, which the engine part reads through the service `haylen.core.PluginParameters` as the process starts.
 struct EosSettings {
@@ -23,4 +23,4 @@ struct EosSettings {
     [[nodiscard]] std::optional<std::string> findMissing() const;
 };
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

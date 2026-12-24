@@ -11,7 +11,7 @@
 #include "EosClient.hpp"
 #include "EosReply.hpp"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 // The achievements, the stats and the leaderboards of the product user, which the service keeps and the Developer Portal of Epic defines.
 class EosStats final {
@@ -37,4 +37,4 @@ class EosStats final {
     std::uint64_t group = 0;
 };
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

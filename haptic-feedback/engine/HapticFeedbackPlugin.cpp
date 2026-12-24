@@ -9,7 +9,7 @@
 #include "MacTrackpad.hpp"
 #endif
 
-namespace haptic_feedback {
+namespace haptic_feedback_plugin {
 
 HapticFeedbackPlugin::HapticFeedbackPlugin(HapticFeedbackBridge value) : bridge(std::move(value)) {}
 
@@ -82,4 +82,4 @@ void HapticFeedbackPlugin::failUnsupported(std::uint64_t call, std::string_view 
     bridge.resolve(call, false, text);
 }
 
-} // namespace haptic_feedback
+} // namespace haptic_feedback_plugin

@@ -7,7 +7,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace steam {
+namespace steam_plugin {
 
 // The way back to the app through the services of the process, which outlive every engine, so every method may run on any thread.
 class SteamBridge final {
@@ -32,4 +32,4 @@ class SteamBridge final {
     Services services;
 };
 
-} // namespace steam
+} // namespace steam_plugin

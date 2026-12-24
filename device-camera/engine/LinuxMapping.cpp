@@ -4,7 +4,7 @@
 
 #include <sys/mman.h>
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 LinuxMapping::LinuxMapping(void* address, std::size_t size) : start(address), length(size) {}
 
@@ -33,4 +33,4 @@ void LinuxMapping::release() {
     }
 }
 
-} // namespace device_camera
+} // namespace device_camera_plugin

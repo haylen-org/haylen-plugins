@@ -13,7 +13,7 @@
 #include "DialogsRequest.hpp"
 #include "SystemDialogsBridge.hpp"
 
-namespace system_dialogs {
+namespace system_dialogs_plugin {
 
 // The dialogs of Linux through GTK 3, which the plugin loads with the first dialog, so apps run on systems without it, where every dialog fails with the code `unsupported`. A message is a GTK message dialog over the window of the app, and the pickers are GTK file choosers, which the desktop portal shows where it runs. GTK runs on the frame thread, where the engine dispatches the default main context of GLib once per frame, so the dialogs answer there, and a save writes its data on a thread of its own.
 class LinuxDialogs final {
@@ -123,4 +123,4 @@ class LinuxDialogs final {
     std::vector<std::future<void>> writes;
 };
 
-} // namespace system_dialogs
+} // namespace system_dialogs_plugin

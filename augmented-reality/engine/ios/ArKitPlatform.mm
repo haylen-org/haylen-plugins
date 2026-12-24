@@ -3,7 +3,7 @@
 #include "ArKitAccess.hpp"
 #include "ArKitTracker.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 std::unique_ptr<ArPlatform> ArPlatform::create(HaylenObject handles) {
     return std::make_unique<ArKitPlatform>(handles);
@@ -21,4 +21,4 @@ std::unique_ptr<ArTracker> ArKitPlatform::start(ArFeatures& features) {
     return std::make_unique<ArKitTracker>(handles, features);
 }
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

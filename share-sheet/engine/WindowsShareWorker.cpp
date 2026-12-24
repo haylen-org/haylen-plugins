@@ -5,7 +5,7 @@
 
 #include <utility>
 
-namespace share_sheet {
+namespace share_sheet_plugin {
 
 WindowsShareWorker::WindowsShareWorker() : ending(winrt::check_pointer(CreateEventExW(nullptr, nullptr, CREATE_EVENT_MANUAL_RESET, EVENT_ALL_ACCESS))), thread(&WindowsShareWorker::run, this) {}
 
@@ -44,4 +44,4 @@ void WindowsShareWorker::run() {
     }
 }
 
-} // namespace share_sheet
+} // namespace share_sheet_plugin

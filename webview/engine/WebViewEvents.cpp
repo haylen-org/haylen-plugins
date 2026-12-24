@@ -6,7 +6,7 @@
 
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace webview {
+namespace webview_plugin {
 
 WebViewEvents::WebViewEvents(WebViewBridge log, HaylenCallback events) : bridge(std::move(log)), callback(events) {}
 
@@ -49,4 +49,4 @@ void WebViewEvents::report(std::uint32_t kind, std::string_view name, std::strin
     }
 }
 
-} // namespace webview
+} // namespace webview_plugin

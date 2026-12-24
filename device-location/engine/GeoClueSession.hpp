@@ -12,7 +12,7 @@
 #include <dbus/dbus.h>
 #include <nlohmann/json.hpp>
 
-namespace device_location {
+namespace device_location_plugin {
 
 // A client of GeoClue, the location service of Linux, on a private connection to the system bus of D-Bus, which one thread uses alone: the client that the agent of the desktop lets the app start, the places of its updates, and what its signals tell, an agent that took the client away or GeoClue that left the bus.
 class GeoClueSession final {
@@ -127,4 +127,4 @@ class GeoClueSession final {
     bool vanished = false;
 };
 
-} // namespace device_location
+} // namespace device_location_plugin

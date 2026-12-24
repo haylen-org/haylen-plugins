@@ -10,7 +10,7 @@
 
 #include "../engine/ArTracker.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // A tracker that sees what a test puts into its scene, which the test keeps while the session owns the tracker.
 class FakeArTracker final : public ArTracker {
@@ -90,4 +90,4 @@ class FakeArTracker final : public ArTracker {
     Scene& scene;
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

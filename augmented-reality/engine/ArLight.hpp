@@ -6,7 +6,7 @@
 
 #include "ArPublisher.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // Turns what a system measures of the light of a room into the light of the engine, in lux with colors in sRGB.
 class ArLight final {
@@ -31,4 +31,4 @@ class ArLight final {
     [[nodiscard]] static float encode(float value) noexcept;
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

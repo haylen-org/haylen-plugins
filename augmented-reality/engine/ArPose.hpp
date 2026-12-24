@@ -5,7 +5,7 @@
 #include <haylen/contract/HaylenContract.h>
 #include <haylen/contract/c/HaylenXr.h>
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // A place and a turn in meters, which the runtime moves its spaces, its camera and what the system tracks with.
 class ArPose final {
@@ -58,4 +58,4 @@ class ArPose final {
     HaylenQuat orientation{0.0F, 0.0F, 0.0F, 1.0F};
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

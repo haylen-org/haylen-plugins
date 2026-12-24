@@ -7,7 +7,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenAssets.h"
 
-namespace audio_sofa {
+namespace audio_sofa_plugin {
 
 class AudioSofaEngine;
 
@@ -33,4 +33,4 @@ class SofaAsset final {
     HrtfSet set;
 };
 
-} // namespace audio_sofa
+} // namespace audio_sofa_plugin

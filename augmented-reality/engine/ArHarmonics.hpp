@@ -6,7 +6,7 @@
 
 #include "ArPose.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // The nine spherical harmonics of the light from every side, in the order of the engine, each with its red, green and blue.
 class ArHarmonics final {
@@ -22,4 +22,4 @@ class ArHarmonics final {
     static constexpr float kAxis = 0.315392F;
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

@@ -4,7 +4,7 @@
 
 #include "ArFailure.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // The factors of BT.601 are whole numbers of 1/65536, so a pixel takes no floating point.
 void ArYuvImage::toRgba(std::vector<std::uint8_t>& pixels) const {
@@ -44,4 +44,4 @@ std::uint8_t ArYuvImage::clamp(int value) noexcept {
     return static_cast<std::uint8_t>(std::clamp(value, 0, 255));
 }
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

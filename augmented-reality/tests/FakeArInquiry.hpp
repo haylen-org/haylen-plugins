@@ -2,7 +2,7 @@
 
 #include "../engine/ArInquiry.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // A question whose answer a test holds and changes.
 class FakeArInquiry final : public ArInquiry {
@@ -17,4 +17,4 @@ class FakeArInquiry final : public ArInquiry {
     const Answer& value;
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

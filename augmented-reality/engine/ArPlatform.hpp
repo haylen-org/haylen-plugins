@@ -9,7 +9,7 @@
 #include "ArInquiry.hpp"
 #include "ArTracker.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // The augmented reality of the system that the app runs on, ARKit on iOS and iPadOS and ARCore on Android.
 class ArPlatform {
@@ -35,4 +35,4 @@ class ArPlatform {
     [[nodiscard]] virtual std::unique_ptr<ArTracker> start(ArFeatures& features) = 0;
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

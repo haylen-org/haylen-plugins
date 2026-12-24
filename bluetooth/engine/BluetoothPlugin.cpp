@@ -5,7 +5,7 @@
 
 #include "BluetoothFailure.hpp"
 
-namespace bluetooth {
+namespace bluetooth_plugin {
 
 BluetoothPlugin::BluetoothPlugin(const BluetoothBridge& value) : bridge(value), central(bridge) {}
 
@@ -24,4 +24,4 @@ void BluetoothPlugin::cancel(std::uint64_t call) {
     central.cancel(call);
 }
 
-} // namespace bluetooth
+} // namespace bluetooth_plugin

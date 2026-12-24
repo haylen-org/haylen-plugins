@@ -15,7 +15,7 @@
 
 #include "WindowsDialogEvents.hpp"
 
-namespace system_dialogs {
+namespace system_dialogs_plugin {
 
 WindowsDialogLoop::WindowsDialogLoop(SystemDialogsBridge value) : bridge(std::move(value)) {}
 
@@ -474,4 +474,4 @@ LRESULT CALLBACK WindowsDialogLoop::windowProcedure(HWND handle, UINT message, W
     }
 }
 
-} // namespace system_dialogs
+} // namespace system_dialogs_plugin

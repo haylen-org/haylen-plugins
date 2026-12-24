@@ -20,7 +20,7 @@
 
 #include "../engine/SteamEngine.hpp"
 
-namespace steam {
+namespace steam_plugin {
 
 // Runs the engine part through its process entry with the fakes of the services of the kernel and of an engine, and with the parameters of the plugin that each test sets.
 class SteamEngineTest : public testing::Test {
@@ -90,4 +90,4 @@ TEST_F(SteamEngineTest, AnAppIdOfZeroRunsWithoutSteamAndSaysWhy) {
     EXPECT_TRUE(process.calls.empty());
 }
 
-} // namespace steam
+} // namespace steam_plugin

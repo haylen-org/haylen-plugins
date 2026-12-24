@@ -3,7 +3,7 @@
 #include <cstring>
 #include <utility>
 
-namespace local_notifications {
+namespace local_notifications_plugin {
 
 LinuxNotifications::LinuxNotifications(LocalNotificationsBridge value) : bridge(std::move(value)), thread(&LinuxNotifications::loop, this) {}
 
@@ -300,4 +300,4 @@ LinuxNotifications::Message LinuxNotifications::messageOf(const Job& job) {
     return notifyMessage(job);
 }
 
-} // namespace local_notifications
+} // namespace local_notifications_plugin

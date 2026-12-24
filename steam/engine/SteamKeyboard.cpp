@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-namespace steam {
+namespace steam_plugin {
 
 const HaylenPlatformTextInputTable SteamKeyboard::kTable{
     &SteamKeyboard::isNative, &SteamKeyboard::edit, &SteamKeyboard::finish, &SteamKeyboard::setVisibleFields, &SteamKeyboard::submitForm, &SteamKeyboard::showEditMenu, &SteamKeyboard::hideEditMenu,
@@ -83,4 +83,4 @@ void SteamKeyboard::hideEditMenu(void* self) {
     keyboard->getWrapped().hideEditMenu(keyboard->wrapped.self);
 }
 
-} // namespace steam
+} // namespace steam_plugin

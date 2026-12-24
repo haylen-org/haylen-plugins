@@ -10,7 +10,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace device_microphone {
+namespace device_microphone_plugin {
 
 // The desktop half of the Device Microphone plugin on macOS, Windows and Linux: it answers the methods of the plugin and pushes the mono samples of the microphone into an audio stream named after their rate. A recording ends with the engine that the plugin belongs to. Its handlers run on the frame thread and hand the work to `MicrophoneDevice`, which records through the API of each system and answers each call once, at once or later from any thread.
 class DeviceMicrophonePlugin final {
@@ -37,4 +37,4 @@ class DeviceMicrophonePlugin final {
     MicrophoneDevice device;
 };
 
-} // namespace device_microphone
+} // namespace device_microphone_plugin

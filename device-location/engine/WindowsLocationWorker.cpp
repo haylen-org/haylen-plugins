@@ -4,7 +4,7 @@
 
 #include <roapi.h>
 
-namespace device_location {
+namespace device_location_plugin {
 
 WindowsLocationWorker::WindowsLocationWorker() : ending(CreateEventExW(nullptr, nullptr, CREATE_EVENT_MANUAL_RESET, EVENT_ALL_ACCESS)), thread(&WindowsLocationWorker::run, this) {}
 
@@ -61,4 +61,4 @@ void WindowsLocationWorker::run() {
     }
 }
 
-} // namespace device_location
+} // namespace device_location_plugin

@@ -2,7 +2,7 @@
 
 #include <array>
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // The tangents of the angles of the edges of a view that looks along the negative `z` axis, negative to the left and below.
 struct ArLens {
@@ -21,4 +21,4 @@ struct ArLens {
     }
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

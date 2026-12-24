@@ -13,7 +13,7 @@
 #include "LinuxDialogs.hpp"
 #endif
 
-namespace system_dialogs {
+namespace system_dialogs_plugin {
 
 // The desktop half of the System Dialogs plugin on macOS, Windows and Linux, which reads each request and hands it to the dialogs of the system, the sheets of AppKit on macOS, the dialogs of the shell on Windows and GTK 3 on Linux. Its handlers and cancels run on the frame thread, where it starts and ends with its engine, and its end closes the dialogs that show.
 class SystemDialogsPlugin final {
@@ -41,4 +41,4 @@ class SystemDialogsPlugin final {
     DialogsSystem system;
 };
 
-} // namespace system_dialogs
+} // namespace system_dialogs_plugin

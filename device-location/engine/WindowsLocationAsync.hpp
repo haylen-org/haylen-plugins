@@ -11,7 +11,7 @@
 #include <wrl/event.h>
 #include <wrl/wrappers/corewrappers.h>
 
-namespace device_location {
+namespace device_location_plugin {
 
 // Waits on the thread of the plugin for an asynchronous operation of the Windows Runtime.
 class WindowsLocationAsync final {
@@ -53,4 +53,4 @@ class WindowsLocationAsync final {
     };
 };
 
-} // namespace device_location
+} // namespace device_location_plugin

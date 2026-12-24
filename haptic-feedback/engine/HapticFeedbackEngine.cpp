@@ -10,10 +10,10 @@
 
 // The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_haptic_feedback(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    return haptic_feedback::HapticFeedbackEngine::define(definition);
+    return haptic_feedback_plugin::HapticFeedbackEngine::define(definition);
 }
 
-namespace haptic_feedback {
+namespace haptic_feedback_plugin {
 
 const HaylenPlatformBridgeHandlerTable HapticFeedbackEngine::kHandlerTable{&HapticFeedbackEngine::call, &HapticFeedbackEngine::cancel};
 
@@ -148,4 +148,4 @@ HaylenResult HapticFeedbackEngine::addHandlers(HaylenError* error) {
     return HAYLEN_RESULT_OK;
 }
 
-} // namespace haptic_feedback
+} // namespace haptic_feedback_plugin

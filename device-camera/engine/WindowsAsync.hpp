@@ -11,7 +11,7 @@
 #include <wrl/event.h>
 #include <wrl/wrappers/corewrappers.h>
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 // Waits on the thread of the plugin for an asynchronous operation of the Windows Runtime.
 class WindowsAsync final {
@@ -53,4 +53,4 @@ class WindowsAsync final {
     };
 };
 
-} // namespace device_camera
+} // namespace device_camera_plugin

@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace share_sheet {
+namespace share_sheet_plugin {
 
 WindowsShareSession::WindowsShareSession(ShareSheetBridge value) : bridge(std::move(value)) {}
 
@@ -58,4 +58,4 @@ void WindowsShareSession::end() {
     ShareSheetBridge::release(std::exchange(cover, {}));
 }
 
-} // namespace share_sheet
+} // namespace share_sheet_plugin

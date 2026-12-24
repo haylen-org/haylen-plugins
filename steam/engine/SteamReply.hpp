@@ -8,7 +8,7 @@
 
 #include "SteamBridge.hpp"
 
-namespace steam {
+namespace steam_plugin {
 
 // The answer of one call of the Lua API, which a part of the plugin keeps until the call of the SDK that it waits for completes, and which answers exactly once.
 class SteamReply final {
@@ -27,4 +27,4 @@ class SteamReply final {
     std::uint64_t call = 0;
 };
 
-} // namespace steam
+} // namespace steam_plugin

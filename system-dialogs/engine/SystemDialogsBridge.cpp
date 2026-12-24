@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace system_dialogs {
+namespace system_dialogs_plugin {
 
 SystemDialogsBridge::SystemDialogsBridge(std::shared_ptr<SystemDialogsReplies> engine, const Services& value) : replies(std::move(engine)), services(value) {}
 
@@ -56,4 +56,4 @@ SystemDialogsBridge::Json SystemDialogsBridge::describe(const File& file) {
     return {{"name", file.name}, {"path", file.path}};
 }
 
-} // namespace system_dialogs
+} // namespace system_dialogs_plugin

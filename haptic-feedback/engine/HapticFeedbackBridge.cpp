@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace haptic_feedback {
+namespace haptic_feedback_plugin {
 
 HapticFeedbackBridge::HapticFeedbackBridge(std::shared_ptr<HapticFeedbackReplies> value) : replies(std::move(value)) {}
 
@@ -19,4 +19,4 @@ HaylenString HapticFeedbackBridge::text(std::string_view value) {
     return {value.data(), value.size()};
 }
 
-} // namespace haptic_feedback
+} // namespace haptic_feedback_plugin

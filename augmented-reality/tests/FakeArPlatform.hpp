@@ -8,7 +8,7 @@
 #include "FakeArInquiry.hpp"
 #include "FakeArTracker.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // The augmented reality of a system that a test makes up, which the engine part takes in place of the one of the platform.
 class FakeArPlatform final : public ArPlatform {
@@ -47,4 +47,4 @@ class FakeArPlatform final : public ArPlatform {
     }
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

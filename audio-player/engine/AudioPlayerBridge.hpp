@@ -12,7 +12,7 @@
 #include "AudioPlayerReplies.hpp"
 #include "haylen/contract/HaylenContract.h"
 
-namespace audio_player {
+namespace audio_player_plugin {
 
 // The answers and the events of the plugin for its engine, from any thread. Every copy speaks to the same engine, so the player of the system holds one of its own.
 class AudioPlayerBridge final {
@@ -36,4 +36,4 @@ class AudioPlayerBridge final {
     std::shared_ptr<AudioPlayerReplies> replies;
 };
 
-} // namespace audio_player
+} // namespace audio_player_plugin

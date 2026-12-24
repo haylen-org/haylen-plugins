@@ -5,7 +5,7 @@
 
 #include <windows.h>
 
-namespace steam {
+namespace steam_plugin {
 
 std::unique_ptr<SteamModule> SteamModule::load(std::string& failure) {
     for (const std::filesystem::path& folder : getFolders()) {
@@ -55,4 +55,4 @@ void* SteamModule::open(const std::filesystem::path& path) {
     return LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
 }
 
-} // namespace steam
+} // namespace steam_plugin

@@ -1,6 +1,6 @@
 #include "DeviceLocationReplies.hpp"
 
-namespace device_location {
+namespace device_location_plugin {
 
 DeviceLocationReplies::DeviceLocationReplies(HaylenObject value) : replies(value) {}
 
@@ -23,4 +23,4 @@ void DeviceLocationReplies::emit(const HaylenPlatformNativeRepliesEvent& event) 
     }
 }
 
-} // namespace device_location
+} // namespace device_location_plugin

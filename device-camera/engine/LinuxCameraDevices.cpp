@@ -12,7 +12,7 @@
 
 #include "LinuxDescriptor.hpp"
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 std::vector<LinuxCameraDevices::Device> LinuxCameraDevices::list() {
     std::vector<Device> devices;
@@ -59,4 +59,4 @@ std::vector<LinuxCameraDevices::Device> LinuxCameraDevices::list() {
     return devices;
 }
 
-} // namespace device_camera
+} // namespace device_camera_plugin

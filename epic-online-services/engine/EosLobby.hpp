@@ -9,7 +9,7 @@
 #include "haylen/contract/c/HaylenNet.h"
 #include "haylen/core/ContractCallback.hpp"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 // A lobby of Epic Online Services that the user hosts or joins, which tells its holder through its events when the user entered it, when members join and leave, when its data or its owner changes and when the service closes it. Each member writes its name into an attribute of its own, so the events name the members that the services show only by id. The engine holds the lobby until it lets it go, and then the user leaves it.
 class EosLobby final {
@@ -62,4 +62,4 @@ class EosLobby final {
     bool entered = false;
 };
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

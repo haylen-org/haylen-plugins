@@ -6,7 +6,7 @@
 #include "../engine/ArFailure.hpp"
 #include "../engine/ArFeatures.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 class ArFeaturesTest : public testing::Test {
   protected:
@@ -46,4 +46,4 @@ TEST_F(ArFeaturesTest, RefusesTwoThatTheAppRequiresAndLeavesOneAlone) {
     }
 }
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

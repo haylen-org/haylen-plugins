@@ -8,7 +8,7 @@
 
 #include "DeviceCameraBridge.hpp"
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 // The cameras of AVFoundation on macOS for the desktop player, which runs without a bundle of its own, so macOS asks for the camera in the name of the app that started it, such as the terminal. The handlers run on the frame thread, which is the main thread of AppKit, and the prompt of the system answers on another thread, which hands its answer back to the main thread.
 class MacosCamera final {
@@ -42,4 +42,4 @@ class MacosCamera final {
     std::shared_ptr<Session> session;
 };
 
-} // namespace device_camera
+} // namespace device_camera_plugin

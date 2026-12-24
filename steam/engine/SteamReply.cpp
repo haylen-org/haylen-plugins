@@ -3,7 +3,7 @@
 #include <array>
 #include <string>
 
-namespace steam {
+namespace steam_plugin {
 
 void SteamReply::resolve(const nlohmann::json& value) const {
     const std::string json = value.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
@@ -21,4 +21,4 @@ void SteamReply::reject(std::string_view code, std::string_view message) const {
     bridge.resolve(call, false, failure.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
 }
 
-} // namespace steam
+} // namespace steam_plugin

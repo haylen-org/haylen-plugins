@@ -14,7 +14,7 @@
 #include "LinuxBluetooth.hpp"
 #endif
 
-namespace bluetooth {
+namespace bluetooth_plugin {
 
 // The desktop half of the Bluetooth plugin on Windows and Linux. It is a central of Bluetooth Low Energy through the API of each system, the Windows Runtime on Windows and BlueZ on Linux, whose class does the work on a thread of its own. The handlers run on the frame thread, read the parameters of each call and hand the call to that thread.
 class BluetoothPlugin final {
@@ -40,4 +40,4 @@ class BluetoothPlugin final {
     Central central;
 };
 
-} // namespace bluetooth
+} // namespace bluetooth_plugin

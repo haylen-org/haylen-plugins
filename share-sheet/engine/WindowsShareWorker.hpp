@@ -12,7 +12,7 @@
 #include <mutex>
 #include <thread>
 
-namespace share_sheet {
+namespace share_sheet_plugin {
 
 // A thread of the plugin that runs its jobs in order, in the multithreaded apartment, where a job may wait for an asynchronous operation of the Windows Runtime. It lives as long as the plugin.
 class WindowsShareWorker final {
@@ -51,4 +51,4 @@ class WindowsShareWorker final {
     std::thread thread;
 };
 
-} // namespace share_sheet
+} // namespace share_sheet_plugin

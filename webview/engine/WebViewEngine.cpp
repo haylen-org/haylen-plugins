@@ -10,10 +10,10 @@
 
 // The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_webview(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    return webview::WebViewEngine::define(definition);
+    return webview_plugin::WebViewEngine::define(definition);
 }
 
-namespace webview {
+namespace webview_plugin {
 
 const HaylenPlatformBridgeHandlerTable WebViewEngine::kHandlerTable{&WebViewEngine::call, &WebViewEngine::cancel};
 
@@ -162,4 +162,4 @@ HaylenResult WebViewEngine::addHandlers(HaylenError* error) {
     return HAYLEN_RESULT_OK;
 }
 
-} // namespace webview
+} // namespace webview_plugin

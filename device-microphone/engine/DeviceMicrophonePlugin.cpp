@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace device_microphone {
+namespace device_microphone_plugin {
 
 DeviceMicrophonePlugin::DeviceMicrophonePlugin(DeviceMicrophoneBridge value) : bridge(std::move(value)), device(bridge) {}
 
@@ -54,4 +54,4 @@ std::optional<int> DeviceMicrophonePlugin::readSampleRate(const Json& params) {
     return static_cast<int>(rate);
 }
 
-} // namespace device_microphone
+} // namespace device_microphone_plugin

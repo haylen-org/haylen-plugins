@@ -2,7 +2,7 @@
 
 #include <string>
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 // A file descriptor that the plugin owns and closes, such as the node of a camera.
 class LinuxDescriptor final {
@@ -30,4 +30,4 @@ class LinuxDescriptor final {
     int descriptor = -1;
 };
 
-} // namespace device_camera
+} // namespace device_camera_plugin

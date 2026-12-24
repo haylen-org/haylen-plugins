@@ -10,7 +10,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace bluetooth {
+namespace bluetooth_plugin {
 
 // The engine part of the Bluetooth plugin, which joins every engine of the app through the plugin contract. It is a central of Bluetooth Low Energy through the API of each system, the Windows Runtime on Windows and BlueZ on Linux. It adds the handlers of the methods of the plugin wherever no native part of the plugin in the language of the platform answers them, such as in the desktop player. Each engine, that of an embedded app included, has a plugin of its own, which starts and ends with it and answers that engine alone.
 class BluetoothEngine final {
@@ -44,4 +44,4 @@ class BluetoothEngine final {
     std::unique_ptr<BluetoothPlugin> plugin;
 };
 
-} // namespace bluetooth
+} // namespace bluetooth_plugin

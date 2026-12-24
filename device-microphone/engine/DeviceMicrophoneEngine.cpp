@@ -10,10 +10,10 @@
 
 // The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_device_microphone(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    return device_microphone::DeviceMicrophoneEngine::define(definition);
+    return device_microphone_plugin::DeviceMicrophoneEngine::define(definition);
 }
 
-namespace device_microphone {
+namespace device_microphone_plugin {
 
 const HaylenPlatformBridgeHandlerTable DeviceMicrophoneEngine::kHandlerTable{&DeviceMicrophoneEngine::call, &DeviceMicrophoneEngine::cancel};
 
@@ -151,4 +151,4 @@ HaylenResult DeviceMicrophoneEngine::addHandlers(HaylenError* error) {
     return HAYLEN_RESULT_OK;
 }
 
-} // namespace device_microphone
+} // namespace device_microphone_plugin

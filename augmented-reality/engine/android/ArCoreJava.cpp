@@ -6,7 +6,7 @@
 
 #include "../ArFailure.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 ArCoreJava::~ArCoreJava() {
     if (!classes) {
@@ -144,4 +144,4 @@ void ArCoreJava::check(JNIEnv& env) {
     throw ArFailure(HAYLEN_RESULT_FAILED, "The Android part of the plugin \"augmented-reality\" failed. The log of the device, which \"adb logcat\" shows, holds its stack.");
 }
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

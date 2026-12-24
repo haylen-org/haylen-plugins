@@ -20,12 +20,12 @@
 }
 
 + (nlohmann::json)describe:(AVCaptureDevice*)device {
-    return device_camera::DeviceCameraBridge::describe(device.uniqueID.UTF8String, device.localizedName.UTF8String, [self facing:device]);
+    return device_camera_plugin::DeviceCameraBridge::describe(device.uniqueID.UTF8String, device.localizedName.UTF8String, [self facing:device]);
 }
 
 + (nullable AVCaptureDevice*)find:(const nlohmann::json&)params failure:(std::string*)failure {
-    const std::optional<std::string> identifier = device_camera::DeviceCameraBridge::readText(params, "camera");
-    const std::optional<std::string> facing = device_camera::DeviceCameraBridge::readText(params, "facing");
+    const std::optional<std::string> identifier = device_camera_plugin::DeviceCameraBridge::readText(params, "camera");
+    const std::optional<std::string> facing = device_camera_plugin::DeviceCameraBridge::readText(params, "facing");
     NSArray<AVCaptureDevice*>* devices = [self devices];
 
     if (identifier) {

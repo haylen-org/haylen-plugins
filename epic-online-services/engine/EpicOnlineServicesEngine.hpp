@@ -15,7 +15,7 @@
 // The entry of the plugin, a plugin of the process scope, which the generated project of the app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_epic_online_services_process(const HaylenKernel* kernel, HaylenPluginDefinition* definition);
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 // The engine part of the plugin of Epic Online Services, a plugin of the process on Windows, Linux, macOS, iOS and Android. It starts the SDK once with the settings of its parameters, on the desktops and iOS before the window of the app opens, so the overlay of the service hooks the graphics of the app, and on Android with the first engine, once the Android part handed the SDK the first activity, and it adds a session to every engine of the process, which serves the Lua API, the network, the lobbies and the sign-in of the service.
 class EpicOnlineServicesEngine final {
@@ -48,4 +48,4 @@ class EpicOnlineServicesEngine final {
     std::unique_ptr<EosSession> session;
 };
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

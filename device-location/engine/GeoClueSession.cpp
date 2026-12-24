@@ -6,7 +6,7 @@
 
 #include "DeviceLocationBridge.hpp"
 
-namespace device_location {
+namespace device_location_plugin {
 
 void GeoClueSession::ConnectionClose::operator()(DBusConnection* bus) const {
     dbus_connection_close(bus);
@@ -438,4 +438,4 @@ std::optional<GeoClueSession::Json> GeoClueSession::readPlace(const std::string&
     return result;
 }
 
-} // namespace device_location
+} // namespace device_location_plugin

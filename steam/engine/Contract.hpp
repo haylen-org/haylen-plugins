@@ -7,7 +7,7 @@
 
 #include <haylen/contract/HaylenContract.h>
 
-namespace steam {
+namespace steam_plugin {
 
 // The plain conversions and the answers of failures that every table of the engine part shares, so no exception of the plugin crosses into the engine.
 class Contract final {
@@ -34,4 +34,4 @@ class Contract final {
     }
 };
 
-} // namespace steam
+} // namespace steam_plugin

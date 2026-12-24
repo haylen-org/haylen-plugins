@@ -24,7 +24,7 @@
 #include "BluetoothRequest.hpp"
 #include "BluezObject.hpp"
 
-namespace bluetooth {
+namespace bluetooth_plugin {
 
 // The central of Bluetooth Low Energy on Linux, through BlueZ, the Bluetooth service of Linux, on the system bus: the adapter `org.bluez.Adapter1` scans with a discovery filter, `org.bluez.Device1` connects, and the objects `org.bluez.GattService1` and `org.bluez.GattCharacteristic1` that BlueZ publishes under a connected device read, write and notify. One thread of the plugin owns a connection of its own to the system bus and does all the work with it, so the frame thread never waits for BlueZ: the handlers queue their requests for it, and it answers the calls once BlueZ replied. The thread connects to the bus for the first request, reads every message of the bus itself and lives as long as the plugin.
 class LinuxBluetooth final {
@@ -235,4 +235,4 @@ class LinuxBluetooth final {
     std::thread thread;
 };
 
-} // namespace bluetooth
+} // namespace bluetooth_plugin

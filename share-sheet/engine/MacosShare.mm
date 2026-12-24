@@ -12,7 +12,7 @@
 
 @end
 
-struct share_sheet::MacosShare::Showing {
+struct share_sheet_plugin::MacosShare::Showing {
     std::uint64_t call = 0;
     HaylenObject cover{};
     MacosSharePicker* delegate = nil;
@@ -32,7 +32,7 @@ struct share_sheet::MacosShare::Showing {
 
 @end
 
-namespace share_sheet {
+namespace share_sheet_plugin {
 
 MacosShare::MacosShare(ShareSheetBridge value) : bridge(std::move(value)) {}
 
@@ -112,4 +112,4 @@ void MacosShare::end(bool shared, const std::string& target) {
     bridge.finish(ended->call, shared, target);
 }
 
-} // namespace share_sheet
+} // namespace share_sheet_plugin

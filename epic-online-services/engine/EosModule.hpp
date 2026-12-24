@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 // The library of the SDK of Epic Online Services, which the plugin loads at run time, so an app whose build lacks it, such as a build for a store that needs none of it, reports why the services are not there instead of failing to start. The library stays loaded until the process ends, since the SDK keeps threads in it.
 class EosModule final {
@@ -34,4 +34,4 @@ class EosModule final {
     void* handle = nullptr;
 };
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

@@ -3,7 +3,7 @@
 #import <ARKit/ARKit.h>
 #import <AVFoundation/AVFoundation.h>
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 ArKitAccess::ArKitAccess(bool asking) : asks(asking) {
     if (!asks || read().state != State::Prompt) {
@@ -43,4 +43,4 @@ ArInquiry::Answer ArKitAccess::read() {
     }
 }
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

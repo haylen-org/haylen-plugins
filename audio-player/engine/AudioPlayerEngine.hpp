@@ -10,7 +10,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace audio_player {
+namespace audio_player_plugin {
 
 // The engine part of the Audio Player plugin, which joins every engine of the app through the plugin contract. On Windows it plays the queue of the platform with the media player of the Windows Runtime, and on Linux it serves the MPRIS interface of what the mixer plays on the session bus. It adds the handlers of the methods of the plugin wherever no native part of the plugin in the language of the platform answers them, such as in the desktop player. Each engine, that of an embedded app included, has a plugin of its own, which starts and ends with it and answers that engine alone, and `AudioPlayerProcess` keeps the player whose queue plays on between two apps.
 class AudioPlayerEngine final {
@@ -45,4 +45,4 @@ class AudioPlayerEngine final {
     std::unique_ptr<AudioPlayerPlugin> plugin;
 };
 
-} // namespace audio_player
+} // namespace audio_player_plugin

@@ -10,10 +10,10 @@
 
 // The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_device_camera(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    return device_camera::DeviceCameraEngine::define(definition);
+    return device_camera_plugin::DeviceCameraEngine::define(definition);
 }
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 const HaylenPlatformBridgeHandlerTable DeviceCameraEngine::kHandlerTable{&DeviceCameraEngine::call, &DeviceCameraEngine::cancel};
 
@@ -151,4 +151,4 @@ HaylenResult DeviceCameraEngine::addHandlers(HaylenError* error) {
     return HAYLEN_RESULT_OK;
 }
 
-} // namespace device_camera
+} // namespace device_camera_plugin

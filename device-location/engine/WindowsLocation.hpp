@@ -16,7 +16,7 @@
 #include "WindowsLocationWatch.hpp"
 #include "WindowsLocationWorker.hpp"
 
-namespace device_location {
+namespace device_location_plugin {
 
 // The desktop half of the Device Location plugin on Windows, in the desktop player and the Windows app: one fix and the updates of the `Geolocator` of the Windows Runtime, and the handlers of the permissions `location`, `preciseLocation` and `backgroundLocation`, which the capability `location` of the privacy settings of Windows answers for all three, since a desktop app keeps running in the background as in use and Windows gives the precision its settings allow. The handlers run on the frame thread and hand their work to the thread of the plugin, which alone touches the watch and answers the calls, while the fixes and the updates arrive on threads of the Windows Runtime.
 class WindowsLocation final {
@@ -62,4 +62,4 @@ class WindowsLocation final {
     std::shared_ptr<WindowsLocationWorker> worker = std::make_shared<WindowsLocationWorker>();
 };
 
-} // namespace device_location
+} // namespace device_location_plugin

@@ -5,7 +5,7 @@
 
 #include "Contract.hpp"
 
-namespace steam {
+namespace steam_plugin {
 
 const HaylenNetLobbyTable SteamLobby::kTable{&SteamLobby::setData, &SteamLobby::release};
 
@@ -143,4 +143,4 @@ void SteamLobby::release(void* self) {
     delete lobby;
 }
 
-} // namespace steam
+} // namespace steam_plugin

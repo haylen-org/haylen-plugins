@@ -14,7 +14,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 // The way back to the app: the answers and the events go through the replies of the engine that the part joined, from any thread, until that engine stops, and the frames go into the video stream of the process. A copy that a callback of the system holds stays valid after the part stopped.
 class DeviceCameraBridge final {
@@ -57,4 +57,4 @@ class DeviceCameraBridge final {
     Services services;
 };
 
-} // namespace device_camera
+} // namespace device_camera_plugin

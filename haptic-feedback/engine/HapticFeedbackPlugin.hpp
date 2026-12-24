@@ -6,7 +6,7 @@
 
 #include "HapticFeedbackBridge.hpp"
 
-namespace haptic_feedback {
+namespace haptic_feedback_plugin {
 
 // The desktop half of the Haptic Feedback plugin on macOS, Windows and Linux, which answers its methods on the frame thread. A Mac plays the feedback of its Force Touch trackpad, and no desktop has a vibration motor.
 class HapticFeedbackPlugin final {
@@ -31,4 +31,4 @@ class HapticFeedbackPlugin final {
     HapticFeedbackBridge bridge;
 };
 
-} // namespace haptic_feedback
+} // namespace haptic_feedback_plugin

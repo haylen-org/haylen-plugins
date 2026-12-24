@@ -14,7 +14,7 @@
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace bluetooth {
+namespace bluetooth_plugin {
 
 // The way back to the app: the answers of calls, the events and the log lines of the plugin, written as JSON, so every method may run on any thread.
 class BluetoothBridge final {
@@ -52,4 +52,4 @@ class BluetoothBridge final {
     Services services;
 };
 
-} // namespace bluetooth
+} // namespace bluetooth_plugin

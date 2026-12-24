@@ -6,10 +6,10 @@
 
 // The entry of the process part, which the generated project of the app lists next to the entry of the engine part and the players find in the same library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_local_notifications_process(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    return local_notifications::LinuxNotificationsProcess::define(definition);
+    return local_notifications_plugin::LinuxNotificationsProcess::define(definition);
 }
 
-namespace local_notifications {
+namespace local_notifications_plugin {
 
 HaylenResult LinuxNotificationsProcess::define(HaylenPluginDefinition* definition) {
     auto text = [](std::string_view value) { return HaylenString{value.data(), value.size()}; };
@@ -23,4 +23,4 @@ HaylenResult LinuxNotificationsProcess::define(HaylenPluginDefinition* definitio
     return HAYLEN_RESULT_OK;
 }
 
-} // namespace local_notifications
+} // namespace local_notifications_plugin

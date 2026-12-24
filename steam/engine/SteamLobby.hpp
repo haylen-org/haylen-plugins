@@ -8,7 +8,7 @@
 #include "haylen/contract/c/HaylenNet.h"
 #include "haylen/core/ContractCallback.hpp"
 
-namespace steam {
+namespace steam_plugin {
 
 // A lobby of Steam that the user hosts or joins, which tells its holder through its events when the user entered it, when members join and leave, when its data or its owner changes and when Steam closes it. The engine holds it until it lets it go, and then the user leaves the lobby.
 class SteamLobby final {
@@ -43,4 +43,4 @@ class SteamLobby final {
     bool entered = false;
 };
 
-} // namespace steam
+} // namespace steam_plugin

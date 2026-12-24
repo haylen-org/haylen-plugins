@@ -23,7 +23,7 @@
 #include <thread>
 #include <utility>
 
-namespace motion_sensors {
+namespace motion_sensors_plugin {
 
 using winrt::Windows::Devices::Sensors::Accelerometer;
 using winrt::Windows::Devices::Sensors::AccelerometerReadingChangedEventArgs;
@@ -342,4 +342,4 @@ void MotionDevice::start(std::uint64_t call, std::int64_t session, double rate, 
     // clang-format on
 }
 
-} // namespace motion_sensors
+} // namespace motion_sensors_plugin

@@ -4,7 +4,7 @@
 
 #include "EosModule.hpp"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 // The Android part of the plugin names the cache of the SDK in the environment last, once it handed the SDK the first activity of the app.
 bool EosSystem::isReady(std::string& failure) {
@@ -30,4 +30,4 @@ void EosSystem::prepare() {
     mobile = true;
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

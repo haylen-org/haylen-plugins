@@ -14,10 +14,10 @@
 
 // The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_local_notifications(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    return local_notifications::LocalNotificationsEngine::define(definition);
+    return local_notifications_plugin::LocalNotificationsEngine::define(definition);
 }
 
-namespace local_notifications {
+namespace local_notifications_plugin {
 
 const HaylenPlatformBridgeHandlerTable LocalNotificationsEngine::kHandlerTable{&LocalNotificationsEngine::call, &LocalNotificationsEngine::cancel};
 
@@ -164,4 +164,4 @@ HaylenResult LocalNotificationsEngine::addHandlers(HaylenError* error) {
     return HAYLEN_RESULT_OK;
 }
 
-} // namespace local_notifications
+} // namespace local_notifications_plugin

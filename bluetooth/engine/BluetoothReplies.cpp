@@ -1,6 +1,6 @@
 #include "BluetoothReplies.hpp"
 
-namespace bluetooth {
+namespace bluetooth_plugin {
 
 BluetoothReplies::BluetoothReplies(HaylenObject value) : replies(value) {}
 
@@ -23,4 +23,4 @@ void BluetoothReplies::emit(const HaylenPlatformNativeRepliesEvent& event) {
     }
 }
 
-} // namespace bluetooth
+} // namespace bluetooth_plugin

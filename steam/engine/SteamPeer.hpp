@@ -8,7 +8,7 @@
 #include "SteamClient.hpp"
 #include "haylen/contract/c/HaylenNet.h"
 
-namespace steam {
+namespace steam_plugin {
 
 // A peer of a match over the network of Steam, whose players are the members of one Steam lobby, each named by the account number of its Steam id. Messages travel through the relays of Steam to the Steam id of each player, so no player opens a port or shows an address, and Steam joins the small messages of a channel into packets of its own. A member reaches every other member, a server every member and a client only the owner of the lobby, which hosts the match.
 class SteamPeer final {
@@ -64,4 +64,4 @@ class SteamPeer final {
     std::array<SteamNetworkingMessage_t*, kBatch> messages{};
 };
 
-} // namespace steam
+} // namespace steam_plugin

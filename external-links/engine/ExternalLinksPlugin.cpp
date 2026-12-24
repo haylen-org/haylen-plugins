@@ -4,7 +4,7 @@
 
 #include <nlohmann/json.hpp>
 
-namespace external_links {
+namespace external_links_plugin {
 
 ExternalLinksPlugin::ExternalLinksPlugin(ExternalLinksBridge value) : bridge(std::move(value)) {}
 
@@ -57,4 +57,4 @@ void ExternalLinksPlugin::fail(std::uint64_t call, const std::string& message, s
     bridge.resolve(call, false, text);
 }
 
-} // namespace external_links
+} // namespace external_links_plugin

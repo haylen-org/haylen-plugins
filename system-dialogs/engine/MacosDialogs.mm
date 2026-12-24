@@ -8,22 +8,22 @@
 #include <utility>
 #include <vector>
 
-// The sheets of the dialogs, which `system_dialogs::MacosDialogs` hands each request to on the main thread of AppKit.
+// The sheets of the dialogs, which `system_dialogs_plugin::MacosDialogs` hands each request to on the main thread of AppKit.
 @interface MacosDialogSheets : NSObject
 
-- (instancetype)initWithBridge:(const system_dialogs::SystemDialogsBridge&)value;
-- (void)showMessage:(const system_dialogs::DialogsRequest&)request call:(uint64_t)call over:(NSWindow*)owner;
-- (void)showOpenFiles:(const system_dialogs::DialogsRequest&)request call:(uint64_t)call over:(NSWindow*)owner;
-- (void)showSaveFile:(const system_dialogs::DialogsRequest&)request call:(uint64_t)call over:(NSWindow*)owner;
-- (void)showOpenFolder:(const system_dialogs::DialogsRequest&)request call:(uint64_t)call over:(NSWindow*)owner;
-- (void)showOpenPhotos:(const system_dialogs::DialogsRequest&)request call:(uint64_t)call over:(NSWindow*)owner;
+- (instancetype)initWithBridge:(const system_dialogs_plugin::SystemDialogsBridge&)value;
+- (void)showMessage:(const system_dialogs_plugin::DialogsRequest&)request call:(uint64_t)call over:(NSWindow*)owner;
+- (void)showOpenFiles:(const system_dialogs_plugin::DialogsRequest&)request call:(uint64_t)call over:(NSWindow*)owner;
+- (void)showSaveFile:(const system_dialogs_plugin::DialogsRequest&)request call:(uint64_t)call over:(NSWindow*)owner;
+- (void)showOpenFolder:(const system_dialogs_plugin::DialogsRequest&)request call:(uint64_t)call over:(NSWindow*)owner;
+- (void)showOpenPhotos:(const system_dialogs_plugin::DialogsRequest&)request call:(uint64_t)call over:(NSWindow*)owner;
 - (void)cancel:(uint64_t)call;
 - (void)close;
 
 @end
 
 @implementation MacosDialogSheets {
-    std::optional<system_dialogs::SystemDialogsBridge> bridge;
+    std::optional<system_dialogs_plugin::SystemDialogsBridge> bridge;
 
     // The alerts and panels that show or wait, by the call that asked for them, so a cancel closes them and a call answers once.
     NSMutableDictionary<NSNumber*, id>* sheets;
@@ -32,7 +32,7 @@
     dispatch_group_t writes;
 }
 
-- (instancetype)initWithBridge:(const system_dialogs::SystemDialogsBridge&)value {
+- (instancetype)initWithBridge:(const system_dialogs_plugin::SystemDialogsBridge&)value {
     self = [super init];
     bridge = value;
     sheets = [NSMutableDictionary dictionary];
@@ -121,7 +121,7 @@
 }
 
 // The first button answers Return, and a button named Cancel answers Escape, as in every alert of the Mac.
-- (void)showMessage:(const system_dialogs::DialogsRequest&)request call:(uint64_t)call over:(NSWindow*)owner {
+- (void)showMessage:(const system_dialogs_plugin::DialogsRequest&)request call:(uint64_t)call over:(NSWindow*)owner {
     NSString* title = [MacosDialogSheets text:request.title];
     NSString* text = [MacosDialogSheets text:request.text];
     NSAlert* alert = [[NSAlert alloc] init];
@@ -148,7 +148,7 @@
     // clang-format on
 }
 
-- (void)showOpenFiles:(const system_dialogs::DialogsRequest&)request call:(uint64_t)call over:(NSWindow*)owner {
+- (void)showOpenFiles:(const system_dialogs_plugin::DialogsRequest&)request call:(uint64_t)call over:(NSWindow*)owner {
     NSOpenPanel* panel = [NSOpenPanel openPanel];
     panel.canChooseFiles = YES;
     panel.canChooseDirectories = NO;
@@ -162,7 +162,7 @@
 }
 
 // The file is written on a queue of its own, so a large file never holds the frames back.
-- (void)showSaveFile:(const system_dialogs::DialogsRequest&)request call:(uint64_t)call over:(NSWindow*)owner {
+- (void)showSaveFile:(const system_dialogs_plugin::DialogsRequest&)request call:(uint64_t)call over:(NSWindow*)owner {
     NSSavePanel* panel = [NSSavePanel savePanel];
     panel.message = [MacosDialogSheets text:request.title];
     panel.nameFieldStringValue = [MacosDialogSheets text:request.name];
@@ -186,7 +186,7 @@
     // clang-format on
 }
 
-- (void)showOpenFolder:(const system_dialogs::DialogsRequest&)request call:(uint64_t)call over:(NSWindow*)owner {
+- (void)showOpenFolder:(const system_dialogs_plugin::DialogsRequest&)request call:(uint64_t)call over:(NSWindow*)owner {
     NSOpenPanel* panel = [NSOpenPanel openPanel];
     panel.canChooseFiles = NO;
     panel.canChooseDirectories = YES;
@@ -208,7 +208,7 @@
 }
 
 // The Mac keeps photos as image files, so the panel of images opens in the Pictures folder.
-- (void)showOpenPhotos:(const system_dialogs::DialogsRequest&)request call:(uint64_t)call over:(NSWindow*)owner {
+- (void)showOpenPhotos:(const system_dialogs_plugin::DialogsRequest&)request call:(uint64_t)call over:(NSWindow*)owner {
     NSOpenPanel* panel = [NSOpenPanel openPanel];
     panel.canChooseFiles = YES;
     panel.canChooseDirectories = NO;
@@ -229,7 +229,7 @@
             bridge->dismissed(call);
             return;
         }
-        std::vector<system_dialogs::SystemDialogsBridge::File> files;
+        std::vector<system_dialogs_plugin::SystemDialogsBridge::File> files;
         for (NSURL* url in panel.URLs) {
             files.push_back({.name = url.lastPathComponent.UTF8String, .path = url.path.UTF8String});
         }
@@ -277,13 +277,13 @@
     return YES;
 }
 
-+ (NSAlertStyle)styleOf:(system_dialogs::DialogsRequest::Kind)kind {
++ (NSAlertStyle)styleOf:(system_dialogs_plugin::DialogsRequest::Kind)kind {
     switch (kind) {
-    case system_dialogs::DialogsRequest::Kind::Info:
+    case system_dialogs_plugin::DialogsRequest::Kind::Info:
         return NSAlertStyleInformational;
-    case system_dialogs::DialogsRequest::Kind::Warning:
+    case system_dialogs_plugin::DialogsRequest::Kind::Warning:
         return NSAlertStyleWarning;
-    case system_dialogs::DialogsRequest::Kind::Error:
+    case system_dialogs_plugin::DialogsRequest::Kind::Error:
         return NSAlertStyleCritical;
     }
     return NSAlertStyleInformational;
@@ -294,9 +294,9 @@
 }
 
 // The content types of the extensions of the filters, none when there are no filters.
-+ (NSArray<UTType*>*)contentTypes:(const std::vector<system_dialogs::DialogsRequest::Filter>&)filters {
++ (NSArray<UTType*>*)contentTypes:(const std::vector<system_dialogs_plugin::DialogsRequest::Filter>&)filters {
     NSMutableArray<UTType*>* types = [NSMutableArray array];
-    for (const system_dialogs::DialogsRequest::Filter& filter : filters) {
+    for (const system_dialogs_plugin::DialogsRequest::Filter& filter : filters) {
         for (const std::string& extension : filter.extensions) {
             UTType* type = [UTType typeWithFilenameExtension:[MacosDialogSheets text:extension]];
             if (type != nil && ![types containsObject:type]) {
@@ -309,7 +309,7 @@
 
 @end
 
-namespace system_dialogs {
+namespace system_dialogs_plugin {
 
 struct MacosDialogs::State {
     MacosDialogSheets* sheets = nil;
@@ -354,4 +354,4 @@ void MacosDialogs::cancel(std::uint64_t call) {
     [state->sheets cancel:call];
 }
 
-} // namespace system_dialogs
+} // namespace system_dialogs_plugin

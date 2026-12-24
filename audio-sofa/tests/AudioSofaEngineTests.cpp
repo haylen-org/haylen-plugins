@@ -29,7 +29,7 @@
 
 #include "../engine/AudioSofaEngine.hpp"
 
-namespace audio_sofa {
+namespace audio_sofa_plugin {
 
 // Runs the engine part through its entry with the fakes of the services of an engine, and loads the SOFA files of `data` through the asset type that the part adds, as the asset manager of an engine loads them.
 class AudioSofaEngineTest : public testing::Test {
@@ -226,4 +226,4 @@ TEST_F(AudioSofaEngineTest, KeepsItsSetWhenAReloadFails) {
     asset.release();
 }
 
-} // namespace audio_sofa
+} // namespace audio_sofa_plugin

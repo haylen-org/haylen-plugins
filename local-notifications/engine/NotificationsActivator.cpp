@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace local_notifications {
+namespace local_notifications_plugin {
 
 NotificationsActivator::Factory::Factory(LocalNotificationsBridge value) : bridge(std::move(value)) {}
 
@@ -37,4 +37,4 @@ HRESULT __stdcall NotificationsActivator::Activate(LPCWSTR, LPCWSTR invokedArgs,
     return S_OK;
 }
 
-} // namespace local_notifications
+} // namespace local_notifications_plugin

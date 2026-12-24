@@ -9,10 +9,10 @@
 
 // The entry of the process part, which the generated project of the app lists next to the entry of the engine part and the players find in the same library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_local_notifications_process(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    return local_notifications::WindowsNotificationsProcess::define(definition);
+    return local_notifications_plugin::WindowsNotificationsProcess::define(definition);
 }
 
-namespace local_notifications {
+namespace local_notifications_plugin {
 
 const WindowsNotificationsProcess::TapsTable WindowsNotificationsProcess::kTapsTable{&WindowsNotificationsProcess::listen};
 
@@ -75,4 +75,4 @@ void WindowsNotificationsProcess::listen(void* self, const GUID& activator) {
     static_cast<WindowsNotificationsProcess*>(self)->taps->listen(activator);
 }
 
-} // namespace local_notifications
+} // namespace local_notifications_plugin

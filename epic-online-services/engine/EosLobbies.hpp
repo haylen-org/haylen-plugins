@@ -6,7 +6,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNet.h"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 // The matchmaker `epic-online-services.Lobbies`, which hosts, joins and finds the lobbies of Epic Online Services for the app once the user signed in, so the players of a match meet through the service and its overlay invites friends into them. A lobby has no code to share, so a player joins one by its id, from a search, an invitation or the event `lobbyJoinRequested` of the plugin.
 class EosLobbies final {
@@ -30,4 +30,4 @@ class EosLobbies final {
     std::uint64_t group = 0;
 };
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

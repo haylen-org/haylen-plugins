@@ -8,7 +8,7 @@
 #include "../ArInquiry.hpp"
 #include "ArCoreJava.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // A question to the Android module, which answers it on the main thread of the system.
 class ArCoreInquiry final : public ArInquiry {
@@ -23,4 +23,4 @@ class ArCoreInquiry final : public ArInquiry {
     jobject answer;
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

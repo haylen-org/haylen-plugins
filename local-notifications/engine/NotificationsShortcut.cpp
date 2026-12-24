@@ -11,7 +11,7 @@
 
 #include <winrt/Windows.Foundation.h>
 
-namespace local_notifications {
+namespace local_notifications_plugin {
 
 std::optional<GUID> NotificationsShortcut::find(const std::wstring& identifier) {
     for (const KNOWNFOLDERID& folder : {FOLDERID_Programs, FOLDERID_CommonPrograms}) {
@@ -71,4 +71,4 @@ std::optional<GUID> NotificationsShortcut::read(const std::filesystem::path& fil
     return activator;
 }
 
-} // namespace local_notifications
+} // namespace local_notifications_plugin

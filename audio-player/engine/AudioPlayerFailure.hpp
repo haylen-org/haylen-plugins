@@ -4,7 +4,7 @@
 #include <string>
 #include <utility>
 
-namespace audio_player {
+namespace audio_player_plugin {
 
 // A call that the engine part refuses, which answers the promise of the Lua API with its sentence and its code, such as `unsupported`.
 class AudioPlayerFailure final : public std::runtime_error {
@@ -19,4 +19,4 @@ class AudioPlayerFailure final : public std::runtime_error {
     std::string code;
 };
 
-} // namespace audio_player
+} // namespace audio_player_plugin

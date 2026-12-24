@@ -11,7 +11,7 @@
 // The recording of AVAudioEngine, whose input arrives as blocks of 32-bit floats on the thread of the audio system, which AVAudioConverter turns into mono samples at the rate of the stream before they enter it. A change of the input, such as a headset plugged in or out, stops the engine and sends the event `device-microphone.stopped`.
 @interface MicrophoneRecording : NSObject
 
-- (instancetype)initWithBridge:(const device_microphone::DeviceMicrophoneBridge&)bridge stream:(const std::string&)name sampleRate:(int)sampleRate failure:(std::string&)failure code:(std::string&)code;
+- (instancetype)initWithBridge:(const device_microphone_plugin::DeviceMicrophoneBridge&)bridge stream:(const std::string&)name sampleRate:(int)sampleRate failure:(std::string&)failure code:(std::string&)code;
 - (void)stop;
 
 @end
@@ -24,7 +24,7 @@
     id configurationChanges;
 }
 
-- (instancetype)initWithBridge:(const device_microphone::DeviceMicrophoneBridge&)bridge stream:(const std::string&)name sampleRate:(int)sampleRate failure:(std::string&)failure code:(std::string&)code {
+- (instancetype)initWithBridge:(const device_microphone_plugin::DeviceMicrophoneBridge&)bridge stream:(const std::string&)name sampleRate:(int)sampleRate failure:(std::string&)failure code:(std::string&)code {
     self = [super init];
     engine = [[AVAudioEngine alloc] init];
     AVAudioFormat* input = [engine.inputNode outputFormatForBus:0];
@@ -51,7 +51,7 @@
 
     // The notification center keeps its block, so the block holds a copy of the bridge instead of the recording.
     __weak MicrophoneRecording* recording = self;
-    const device_microphone::DeviceMicrophoneBridge events = bridge;
+    const device_microphone_plugin::DeviceMicrophoneBridge events = bridge;
     [engine.inputNode installTapOnBus:0 bufferSize:1024 format:input block:^(AVAudioPCMBuffer* buffer, AVAudioTime*) { [recording push:buffer]; }];
     // clang-format off
     configurationChanges = [NSNotificationCenter.defaultCenter addObserverForName:AVAudioEngineConfigurationChangeNotification object:engine queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification*) {
@@ -90,13 +90,13 @@
     }];
     // clang-format on
     if (status != AVAudioConverterOutputStatus_Error) {
-        device_microphone::DeviceMicrophoneBridge::push(stream, converted.floatChannelData[0], converted.frameLength);
+        device_microphone_plugin::DeviceMicrophoneBridge::push(stream, converted.floatChannelData[0], converted.frameLength);
     }
 }
 
 @end
 
-namespace device_microphone {
+namespace device_microphone_plugin {
 
 struct MicrophoneDevice::System : std::enable_shared_from_this<System> {
     explicit System(DeviceMicrophoneBridge value) : bridge(std::move(value)) {}
@@ -200,4 +200,4 @@ void MicrophoneDevice::requestPermission(std::uint64_t call) {
     [AVCaptureDevice requestAccessForMediaType:AVMediaTypeAudio completionHandler:^(BOOL allowed) { bridge.succeed(call, allowed ? "granted" : "denied"); }];
 }
 
-} // namespace device_microphone
+} // namespace device_microphone_plugin

@@ -5,7 +5,7 @@
 #include <span>
 #include <vector>
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // An image of the camera of 8 bits in three planes, its brightness and, at half its size, its two colors, as Android hands it to code that reads it with the processor.
 struct ArYuvImage final {
@@ -30,4 +30,4 @@ struct ArYuvImage final {
     [[nodiscard]] static std::uint8_t clamp(int value) noexcept;
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

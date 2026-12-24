@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // The turn of the three axes takes the largest of the four parts of the quaternion first, so the division never loses the others.
 ArPose ArPose::fromColumns(const std::array<float, 16>& columns) noexcept {
@@ -131,4 +131,4 @@ HaylenQuat ArPose::conjugate(HaylenQuat value) noexcept {
     return {-value.x, -value.y, -value.z, value.w};
 }
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

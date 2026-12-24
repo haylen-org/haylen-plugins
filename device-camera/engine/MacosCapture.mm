@@ -18,7 +18,7 @@
     id runtimeErrors;
 }
 
-- (nullable instancetype)initWithDevice:(AVCaptureDevice*)device width:(int)width height:(int)height bridge:(const device_camera::DeviceCameraBridge&)bridge error:(std::string*)error {
+- (nullable instancetype)initWithDevice:(AVCaptureDevice*)device width:(int)width height:(int)height bridge:(const device_camera_plugin::DeviceCameraBridge&)bridge error:(std::string*)error {
     self = [super init];
     if (self == nil) {
         return nil;
@@ -82,7 +82,7 @@
     [device unlockForConfiguration];
 
     // The notification center keeps its block, so the block holds a copy of the bridge instead of the capture.
-    const device_camera::DeviceCameraBridge stopped = bridge;
+    const device_camera_plugin::DeviceCameraBridge stopped = bridge;
     // clang-format off
     runtimeErrors = [NSNotificationCenter.defaultCenter addObserverForName:AVCaptureSessionRuntimeErrorNotification object:session queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification* notification) {
         NSError* reason = notification.userInfo[AVCaptureSessionErrorKey];
@@ -118,7 +118,7 @@
     const auto frameWidth = static_cast<int>(CVPixelBufferGetWidth(buffer));
     const auto frameHeight = static_cast<int>(CVPixelBufferGetHeight(buffer));
     const auto stride = static_cast<int>(CVPixelBufferGetBytesPerRow(buffer));
-    device_camera::DeviceCameraBridge::push(stream, CVPixelBufferGetBaseAddress(buffer), frameWidth, frameHeight, stride, timestamp);
+    device_camera_plugin::DeviceCameraBridge::push(stream, CVPixelBufferGetBaseAddress(buffer), frameWidth, frameHeight, stride, timestamp);
     CVPixelBufferUnlockBaseAddress(buffer, kCVPixelBufferLock_ReadOnly);
 
     @synchronized(self) {

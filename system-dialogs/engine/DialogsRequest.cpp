@@ -3,7 +3,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace system_dialogs {
+namespace system_dialogs_plugin {
 
 DialogsRequest DialogsRequest::read(std::string_view method, std::string_view paramsJson, std::span<const HaylenBytes> buffers) {
     DialogsRequest request;
@@ -99,4 +99,4 @@ std::vector<std::uint8_t> DialogsRequest::readBytes(const Json& reference, std::
     return std::vector<std::uint8_t>(first, first + buffer.size);
 }
 
-} // namespace system_dialogs
+} // namespace system_dialogs_plugin

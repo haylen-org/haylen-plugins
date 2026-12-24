@@ -7,7 +7,7 @@
 
 #include "MotionSensorsBridge.hpp"
 
-namespace motion_sensors {
+namespace motion_sensors_plugin {
 
 // The motion sensors of the system, which the file of each system implements: `MotionDeviceWindows.cpp` with `Windows.Devices.Sensors` of C++/WinRT, and `MotionDevice.cpp` on macOS and Linux, which give apps no readings of motion sensors. Its methods run on the frame thread and answer each call once through the bridge. The call of `watch` lasts while the sensors of its session run, until the app gives it up, and the end of the device stops the sensors and joins its thread.
 class MotionDevice final {
@@ -30,4 +30,4 @@ class MotionDevice final {
     std::unique_ptr<System> system;
 };
 
-} // namespace motion_sensors
+} // namespace motion_sensors_plugin

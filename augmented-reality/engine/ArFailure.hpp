@@ -5,7 +5,7 @@
 
 #include <haylen/contract/HaylenContract.h>
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // A call of the app or of the system that failed, with the code that tells the engine why and a sentence for the person who builds the app.
 class ArFailure final : public std::runtime_error {
@@ -20,4 +20,4 @@ class ArFailure final : public std::runtime_error {
     HaylenResult code;
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

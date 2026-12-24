@@ -12,7 +12,7 @@
 
 #include <haylen/contract/HaylenContract.h>
 
-namespace steam {
+namespace steam_plugin {
 
 // The data of a lobby of the demo matchmaker, a map of texts, numbers and booleans, which searches filter by.
 class LobbyData final {
@@ -48,4 +48,4 @@ class LobbyData final {
     std::vector<HaylenVariant> values;
 };
 
-} // namespace steam
+} // namespace steam_plugin

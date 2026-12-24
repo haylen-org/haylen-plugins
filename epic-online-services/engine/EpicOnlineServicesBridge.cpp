@@ -1,6 +1,6 @@
 #include "EpicOnlineServicesBridge.hpp"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 EpicOnlineServicesBridge::EpicOnlineServicesBridge(const Services& value) : services(value) {}
 
@@ -27,4 +27,4 @@ HaylenString EpicOnlineServicesBridge::text(std::string_view value) {
     return {value.data(), value.size()};
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

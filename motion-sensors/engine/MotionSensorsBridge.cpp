@@ -2,7 +2,7 @@
 
 #include <utility>
 
-namespace motion_sensors {
+namespace motion_sensors_plugin {
 
 MotionSensorsBridge::MotionSensorsBridge(std::shared_ptr<MotionSensorsReplies> engine, const Services& value) : replies(std::move(engine)), services(value) {}
 
@@ -49,4 +49,4 @@ HaylenString MotionSensorsBridge::text(std::string_view value) {
     return {value.data(), value.size()};
 }
 
-} // namespace motion_sensors
+} // namespace motion_sensors_plugin

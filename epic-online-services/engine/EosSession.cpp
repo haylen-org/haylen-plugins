@@ -7,7 +7,7 @@
 #include "Contract.hpp"
 #include "haylen/contract/c/HaylenNet.h"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 const HaylenPlatformBridgeHandlerTable EosSession::kHandlerTable{&EosSession::call, &EosSession::cancel};
 const HaylenCoreStageHookTable EosSession::kHookTable{&EosSession::tick};
@@ -258,4 +258,4 @@ HaylenResult EosSession::invoke(void* user, const HaylenStruct*, HaylenError* er
     });
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

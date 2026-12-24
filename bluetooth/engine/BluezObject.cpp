@@ -3,7 +3,7 @@
 #include <array>
 #include <utility>
 
-namespace bluetooth {
+namespace bluetooth_plugin {
 
 bool BluezObject::has(unsigned properties) const {
     return (present & properties) != 0;
@@ -176,4 +176,4 @@ void BluezObject::readMaker(DBusMessageIter* dictionary) {
     present |= kHasAdvertisement;
 }
 
-} // namespace bluetooth
+} // namespace bluetooth_plugin

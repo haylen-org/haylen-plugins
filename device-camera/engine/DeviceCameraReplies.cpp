@@ -1,6 +1,6 @@
 #include "DeviceCameraReplies.hpp"
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 DeviceCameraReplies::DeviceCameraReplies(HaylenObject value) : replies(value) {}
 
@@ -23,4 +23,4 @@ void DeviceCameraReplies::emit(const HaylenPlatformNativeRepliesEvent& event) {
     }
 }
 
-} // namespace device_camera
+} // namespace device_camera_plugin

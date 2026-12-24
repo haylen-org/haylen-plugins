@@ -8,7 +8,7 @@
 #include "ExternalLinksBridge.hpp"
 #include "LinkOpener.hpp"
 
-namespace external_links {
+namespace external_links_plugin {
 
 // The desktop half of the External Links plugin on macOS, Windows and Linux, which answers `external-links.open`. Its handler runs on the frame thread, and `LinkOpener` may answer from any thread.
 class ExternalLinksPlugin final {
@@ -30,4 +30,4 @@ class ExternalLinksPlugin final {
     LinkOpener opener;
 };
 
-} // namespace external_links
+} // namespace external_links_plugin

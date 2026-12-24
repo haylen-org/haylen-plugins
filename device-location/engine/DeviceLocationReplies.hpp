@@ -5,7 +5,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace device_location {
+namespace device_location_plugin {
 
 // The way from the plugin to the engine that its part joined: the answers and the events go to the native replies of that engine alone, from any thread, until the engine stops. Whoever still holds it later, such as a callback of the system, answers nobody.
 class DeviceLocationReplies final {
@@ -25,4 +25,4 @@ class DeviceLocationReplies final {
     HaylenObject replies;
 };
 
-} // namespace device_location
+} // namespace device_location_plugin

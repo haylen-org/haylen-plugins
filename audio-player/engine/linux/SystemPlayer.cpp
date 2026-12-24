@@ -13,7 +13,7 @@
 
 #include "../AudioPlayerFailure.hpp"
 
-namespace audio_player {
+namespace audio_player_plugin {
 
 // The MPRIS interface of the app on the session bus, which the media controls of GNOME, KDE Plasma and the other desktops, the media keys and the buttons of headsets reach. It shows what the mixer of the app plays, as the Lua API tells it with `showMixer`, and sends every call of a controller to the app as a command. Linux has no player that every desktop ships, so the mixer plays every item there, and the methods of the queue of the platform answer `unsupported`. Each player has a connection of its own to the bus, since a connection holds one player at the path that MPRIS gives, so an embedded app shows next to the app around it and the end of the player takes it out of the controls. GDBus runs its callbacks on the default main context of GLib, which the frame thread of the engine dispatches once per frame.
 struct SystemPlayer::State : std::enable_shared_from_this<State> {
@@ -377,4 +377,4 @@ nlohmann::json SystemPlayer::handle(std::string_view method, const nlohmann::jso
     throw AudioPlayerFailure("Linux has no player of the system for remote items, so the mixer of the app plays every item there.", "unsupported");
 }
 
-} // namespace audio_player
+} // namespace audio_player_plugin

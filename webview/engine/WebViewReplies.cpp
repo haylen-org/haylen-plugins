@@ -1,6 +1,6 @@
 #include "WebViewReplies.hpp"
 
-namespace webview {
+namespace webview_plugin {
 
 WebViewReplies::WebViewReplies(HaylenObject value) : replies(value) {}
 
@@ -16,4 +16,4 @@ void WebViewReplies::resolve(const HaylenPlatformNativeRepliesReply& reply) {
     }
 }
 
-} // namespace webview
+} // namespace webview_plugin

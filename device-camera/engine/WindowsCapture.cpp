@@ -11,7 +11,7 @@
 
 #include "WindowsText.hpp"
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 using Microsoft::WRL::ComPtr;
 
@@ -172,4 +172,4 @@ bool WindowsCapture::copy(IMFSample* sample, std::vector<std::uint8_t>& pixels) 
     return true;
 }
 
-} // namespace device_camera
+} // namespace device_camera_plugin

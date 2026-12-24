@@ -10,7 +10,7 @@
 
 #include "DeviceLocationBridge.hpp"
 
-namespace device_location {
+namespace device_location_plugin {
 
 // The places of the `Geolocator` as the places of the plugin: degrees, meters and seconds since 1970, without the fields that Windows does not know.
 class WindowsLocationPlace final {
@@ -27,4 +27,4 @@ class WindowsLocationPlace final {
     static void addKnown(DeviceLocationBridge::Json& place, const char* key, ABI::Windows::Foundation::IReference<double>* reference);
 };
 
-} // namespace device_location
+} // namespace device_location_plugin

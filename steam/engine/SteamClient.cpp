@@ -8,7 +8,7 @@
 
 #include "Contract.hpp"
 
-namespace steam {
+namespace steam_plugin {
 
 SteamClient::Start SteamClient::start(const HaylenVariant& parameters, std::string& failure, Writer warning) {
     writer = std::move(warning);
@@ -195,4 +195,4 @@ void SteamClient::deliver(int callback, const void* data) {
     }
 }
 
-} // namespace steam
+} // namespace steam_plugin

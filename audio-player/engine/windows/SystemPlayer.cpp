@@ -27,7 +27,7 @@
 
 #include "../AudioPlayerFailure.hpp"
 
-namespace audio_player {
+namespace audio_player_plugin {
 
 namespace foundation = winrt::Windows::Foundation;
 namespace media = winrt::Windows::Media;
@@ -668,4 +668,4 @@ nlohmann::json SystemPlayer::handle(std::string_view method, const nlohmann::jso
     }
 }
 
-} // namespace audio_player
+} // namespace audio_player_plugin

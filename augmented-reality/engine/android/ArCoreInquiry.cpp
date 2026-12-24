@@ -1,6 +1,6 @@
 #include "ArCoreInquiry.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 ArCoreInquiry::~ArCoreInquiry() {
     if (answer != nullptr) {
@@ -18,4 +18,4 @@ ArInquiry::Answer ArCoreInquiry::poll() {
     return state == State::Waiting ? Answer{} : Answer{.state = state, .message = java->getMessage(answer)};
 }
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

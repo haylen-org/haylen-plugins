@@ -3,7 +3,7 @@
 #include <charconv>
 #include <cstdint>
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 std::string WindowsText::toUtf8(std::wstring_view text) {
     if (text.empty()) {
@@ -21,4 +21,4 @@ std::string WindowsText::hresult(HRESULT result) {
     return "0x" + std::string(digits, written.ptr);
 }
 
-} // namespace device_camera
+} // namespace device_camera_plugin

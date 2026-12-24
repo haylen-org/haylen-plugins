@@ -9,7 +9,7 @@
 #include "Contract.hpp"
 #include "FolderReader.hpp"
 
-namespace steam {
+namespace steam_plugin {
 
 const HaylenIoPackageTable FolderPackage::kTable{&FolderPackage::list, &FolderPackage::exists, &FolderPackage::getSize, &FolderPackage::open, &FolderPackage::release};
 
@@ -93,4 +93,4 @@ void FolderPackage::release(void* self) {
     delete static_cast<FolderPackage*>(self);
 }
 
-} // namespace steam
+} // namespace steam_plugin

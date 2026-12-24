@@ -13,7 +13,7 @@
 #include "ArPlatform.hpp"
 #include "ArSession.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // The runtime of XR of one engine, which opens sessions of the mode `immersiveAr` over the augmented reality of the system and leaves every other mode to the other runtimes. The engine may release a session after the plugin stopped, so the runtime lives until the engine releases the plugin.
 class ArRuntime final {
@@ -79,4 +79,4 @@ class ArRuntime final {
     std::vector<std::unique_ptr<ArSession>> sessions;
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

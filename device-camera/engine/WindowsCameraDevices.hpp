@@ -10,7 +10,7 @@
 #include <mfidl.h>
 #include <wrl/client.h>
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 // The cameras of Media Foundation, whose symbolic links are their ids, and the way each one faces, which the enclosure of its device interface tells where the computer knows it.
 class WindowsCameraDevices final {
@@ -33,4 +33,4 @@ class WindowsCameraDevices final {
     [[nodiscard]] static std::string facing(const std::wstring& link, HANDLE ending);
 };
 
-} // namespace device_camera
+} // namespace device_camera_plugin

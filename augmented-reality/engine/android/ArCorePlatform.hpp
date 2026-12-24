@@ -6,7 +6,7 @@
 #include "../ArPlatform.hpp"
 #include "ArCoreJava.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // ARCore, the augmented reality of Android, which Google Play Services for AR brings to the devices that Google certified.
 class ArCorePlatform final : public ArPlatform {
@@ -25,4 +25,4 @@ class ArCorePlatform final : public ArPlatform {
     std::shared_ptr<ArCoreJava> java;
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

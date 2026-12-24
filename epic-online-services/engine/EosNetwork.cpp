@@ -7,7 +7,7 @@
 #include "Contract.hpp"
 #include "EosPeer.hpp"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 const HaylenNetTransportTable EosNetwork::kTable{&EosNetwork::open};
 
@@ -42,4 +42,4 @@ HaylenResult EosNetwork::open(void* self, uint32_t role, HaylenVariant options, 
     });
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

@@ -6,7 +6,7 @@
 
 #include "ArRuntime.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 // The engine part of the plugin, which adds the runtime of augmented reality to the runtimes of XR of the engine and moves its sessions in every frame before the engine reads them.
 class AugmentedRealityEngine final {
@@ -46,4 +46,4 @@ class AugmentedRealityEngine final {
     ArRuntime runtime;
 };
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

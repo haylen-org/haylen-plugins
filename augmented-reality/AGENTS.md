@@ -1,6 +1,6 @@
 # 🧭 Augmented Reality — plugin guide
 
-This folder is the Augmented Reality plugin of Haylen, the runtime of `haylen.xr` for sessions of the mode `immersiveAr` over ARKit on iOS and iPadOS and over ARCore on Android. The engine part in `engine/`, in the namespace `augmented_reality`, holds what both share, `engine/ios/` what calls ARKit and `engine/android/` what calls ARCore through its C interface, while the Kotlin library module in `android/` holds what ARCore offers to Java alone: whether the device runs it and its install. The module in `source/` holds the few values of the Lua API, and `README.md` documents the sessions with what each platform answers. This file is binding for every change of the plugin.
+This folder is the Augmented Reality plugin of Haylen, the runtime of `haylen.xr` for sessions of the mode `immersiveAr` over ARKit on iOS and iPadOS and over ARCore on Android. The engine part in `engine/`, in the namespace `augmented_reality_plugin`, holds what both share, `engine/ios/` what calls ARKit and `engine/android/` what calls ARCore through its C interface, while the Kotlin library module in `android/` holds what ARCore offers to Java alone: whether the device runs it and its install. The module in `source/` holds the few values of the Lua API, and `README.md` documents the sessions with what each platform answers. This file is binding for every change of the plugin.
 
 ## Rules
 

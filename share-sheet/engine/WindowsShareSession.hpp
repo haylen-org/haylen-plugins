@@ -14,7 +14,7 @@
 #include "ShareRequest.hpp"
 #include "ShareSheetBridge.hpp"
 
-namespace share_sheet {
+namespace share_sheet_plugin {
 
 // The share that shows, which ends once, from the thread that hears of it first: the person shared or closed the share UI, the share failed, or the plugin ended. The events of Windows hold it weakly, since one may still come after the plugin ended.
 class WindowsShareSession final {
@@ -60,4 +60,4 @@ class WindowsShareSession final {
     HaylenObject cover{};
 };
 
-} // namespace share_sheet
+} // namespace share_sheet_plugin

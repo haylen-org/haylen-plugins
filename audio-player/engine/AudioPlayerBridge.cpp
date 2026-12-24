@@ -5,7 +5,7 @@
 
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace audio_player {
+namespace audio_player_plugin {
 
 AudioPlayerBridge::AudioPlayerBridge(std::shared_ptr<AudioPlayerReplies> engine) : replies(std::move(engine)) {}
 
@@ -52,4 +52,4 @@ std::string AudioPlayerBridge::write(const nlohmann::json& value) {
     return value.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 
-} // namespace audio_player
+} // namespace audio_player_plugin

@@ -10,7 +10,7 @@
 #include "WebViewReplies.hpp"
 #include "haylen/contract/HaylenContract.h"
 
-namespace webview {
+namespace webview_plugin {
 
 // The answers of the plugin to its engine and its failures in the log of the process. Every copy speaks to the same engine, so a callback of a page holds one of its own.
 class WebViewBridge final {
@@ -31,4 +31,4 @@ class WebViewBridge final {
     HaylenObject log;
 };
 
-} // namespace webview
+} // namespace webview_plugin

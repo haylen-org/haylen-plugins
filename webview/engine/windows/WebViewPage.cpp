@@ -13,7 +13,7 @@
 
 #include "../WebViewFailure.hpp"
 
-namespace webview {
+namespace webview_plugin {
 
 using Microsoft::WRL::Callback;
 using Microsoft::WRL::ComPtr;
@@ -576,4 +576,4 @@ void WebViewPage::clearData(const Kinds& kinds, const std::string& dataFolder, s
     }
 }
 
-} // namespace webview
+} // namespace webview_plugin

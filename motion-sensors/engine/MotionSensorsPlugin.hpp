@@ -10,7 +10,7 @@
 #include "MotionDevice.hpp"
 #include "MotionSensorsBridge.hpp"
 
-namespace motion_sensors {
+namespace motion_sensors_plugin {
 
 // The desktop half of the Motion Sensors plugin on macOS, Windows and Linux, which answers the methods of the plugin and sends the readings of the sensors as the batched event `motion-sensors.reading`. Its handlers run on the frame thread, read the parameters that the Lua API of the plugin writes and hand the work to `MotionDevice`, which answers each call once, at once or later from any thread.
 class MotionSensorsPlugin final {
@@ -38,4 +38,4 @@ class MotionSensorsPlugin final {
     MotionDevice device;
 };
 
-} // namespace motion_sensors
+} // namespace motion_sensors_plugin

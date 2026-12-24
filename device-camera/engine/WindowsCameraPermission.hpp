@@ -7,7 +7,7 @@
 #include <windows.security.authorization.appcapabilityaccess.h>
 #include <wrl/client.h>
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 // The permission `camera`, which the capability `webcam` of the privacy settings of Windows answers. Windows shows its prompt only while the settings ask the person, and a Windows without `AppCapability` tells nothing until the app opens the camera.
 class WindowsCameraPermission final {
@@ -31,4 +31,4 @@ class WindowsCameraPermission final {
     [[nodiscard]] static Answer answer(Status status);
 };
 
-} // namespace device_camera
+} // namespace device_camera_plugin

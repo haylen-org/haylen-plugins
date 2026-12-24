@@ -6,7 +6,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 // The way back to the app through the services of the process, which outlive every engine, so every method may run on any thread.
 class EpicOnlineServicesBridge final {
@@ -31,4 +31,4 @@ class EpicOnlineServicesBridge final {
     Services services;
 };
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

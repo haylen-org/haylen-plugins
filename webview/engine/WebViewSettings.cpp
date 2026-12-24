@@ -4,7 +4,7 @@
 #include <cctype>
 #include <charconv>
 
-namespace webview {
+namespace webview_plugin {
 
 WebViewSettings::WebViewSettings(const nlohmann::json& params) {
     page = params.value("page", nlohmann::json{{"url", "about:blank"}});
@@ -80,4 +80,4 @@ std::string WebViewSettings::literal(std::string_view text) {
     return nlohmann::json(std::string(text)).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 }
 
-} // namespace webview
+} // namespace webview_plugin

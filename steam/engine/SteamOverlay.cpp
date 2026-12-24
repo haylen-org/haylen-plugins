@@ -2,7 +2,7 @@
 
 #include <string>
 
-namespace steam {
+namespace steam_plugin {
 
 SteamOverlay::SteamOverlay(SteamClient& value, SteamBridge events, std::uint64_t group) : client(value), bridge(events) {
     listen(group);
@@ -68,4 +68,4 @@ EOverlayToStoreFlag SteamOverlay::readStoreFlag(std::string_view name) {
     return k_EOverlayToStoreFlag_None;
 }
 
-} // namespace steam
+} // namespace steam_plugin

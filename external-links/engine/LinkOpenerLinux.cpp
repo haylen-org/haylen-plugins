@@ -17,7 +17,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-namespace external_links {
+namespace external_links_plugin {
 
 struct LinkOpener::System {
     // A file descriptor that closes with its owner.
@@ -137,4 +137,4 @@ void LinkOpener::open(std::string url, std::function<void(Answer)> reply) {
     }
 }
 
-} // namespace external_links
+} // namespace external_links_plugin

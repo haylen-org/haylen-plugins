@@ -18,7 +18,7 @@
 
 #include "../engine/EpicOnlineServicesEngine.hpp"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 // Runs the engine part through its process entry with the fakes of the services of the kernel and of an engine, and with the parameters of the plugin that each test sets, every one with a value but the one that the test leaves out.
 class EpicOnlineServicesEngineTest : public testing::Test {
@@ -87,4 +87,4 @@ TEST_F(EpicOnlineServicesEngineTest, AClientSecretThatTheBuildLackedNamesItsVari
     EXPECT_EQ(warnings, (std::vector<std::string>{"The secret parameter \"clientSecret\" of the plugin \"epic-online-services\" has no value. Set the environment variable \"EOS_CLIENT_SECRET\" to the secret of the client that the Developer Portal of Epic shows, then build the app again."}));
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

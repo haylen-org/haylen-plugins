@@ -8,7 +8,7 @@
 #include <system_error>
 #include <utility>
 
-namespace share_sheet {
+namespace share_sheet_plugin {
 
 WindowsShare::WindowsShare(ShareSheetBridge value) : bridge(std::move(value)), session(std::make_shared<WindowsShareSession>(bridge)) {}
 
@@ -181,4 +181,4 @@ WindowsShare::StorageItems WindowsShare::stage(const std::vector<ShareRequest::F
     return items;
 }
 
-} // namespace share_sheet
+} // namespace share_sheet_plugin

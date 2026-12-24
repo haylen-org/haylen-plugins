@@ -7,7 +7,7 @@
 
 #include <nlohmann/json.hpp>
 
-namespace webview {
+namespace webview_plugin {
 
 // The settings of one web view, which the Lua module checked and hands the view in the parameters of its node: the page to open, the origins that the view opens, what happens to the others, the transparent background, the folder of the data of the pages and the script that gives every page `window.haylen`.
 class WebViewSettings final {
@@ -46,4 +46,4 @@ class WebViewSettings final {
     std::string script;
 };
 
-} // namespace webview
+} // namespace webview_plugin

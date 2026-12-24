@@ -7,7 +7,7 @@
 #include "Contract.hpp"
 #include "SteamPeer.hpp"
 
-namespace steam {
+namespace steam_plugin {
 
 const HaylenNetTransportTable SteamNetwork::kTable{&SteamNetwork::open};
 
@@ -39,4 +39,4 @@ HaylenResult SteamNetwork::open(void* self, uint32_t role, HaylenVariant options
     });
 }
 
-} // namespace steam
+} // namespace steam_plugin

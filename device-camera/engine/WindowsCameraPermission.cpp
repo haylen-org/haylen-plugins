@@ -5,7 +5,7 @@
 
 #include "WindowsAsync.hpp"
 
-namespace device_camera {
+namespace device_camera_plugin {
 
 using ABI::Windows::Foundation::AsyncStatus;
 using ABI::Windows::Foundation::IAsyncOperation;
@@ -71,4 +71,4 @@ WindowsCameraPermission::Answer WindowsCameraPermission::answer(Status status) {
     return {.state = "unknown", .message = ""};
 }
 
-} // namespace device_camera
+} // namespace device_camera_plugin

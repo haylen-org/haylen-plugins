@@ -6,7 +6,7 @@
 
 #include "ShareRequest.hpp"
 
-namespace share_sheet {
+namespace share_sheet_plugin {
 
 ShareSheetPlugin::ShareSheetPlugin(ShareSheetBridge value) : bridge(std::move(value)), system(bridge) {}
 
@@ -33,4 +33,4 @@ void ShareSheetPlugin::handle(const HaylenPlatformNativeCallsCall& call) {
 
 void ShareSheetPlugin::cancel(std::uint64_t) const {}
 
-} // namespace share_sheet
+} // namespace share_sheet_plugin

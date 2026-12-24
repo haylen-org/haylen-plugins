@@ -8,7 +8,7 @@
 #include "LocalNotificationsReplies.hpp"
 #include "haylen/contract/HaylenContract.h"
 
-namespace local_notifications {
+namespace local_notifications_plugin {
 
 // The taps of the person on the toasts of the app, for as long as the process runs. It registers the toast activator of each app that asks for it with COM, which calls it on threads of its own, and each tap goes to the app as the retained event `local-notifications.opened`.
 class NotificationsTaps final {
@@ -34,4 +34,4 @@ class NotificationsTaps final {
     std::vector<Registration> registrations;
 };
 
-} // namespace local_notifications
+} // namespace local_notifications_plugin

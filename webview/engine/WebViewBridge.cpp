@@ -5,7 +5,7 @@
 #include "haylen/contract/c/HaylenCore.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace webview {
+namespace webview_plugin {
 
 WebViewBridge::WebViewBridge(std::shared_ptr<WebViewReplies> engine, HaylenObject processLog) : replies(std::move(engine)), log(processLog) {}
 
@@ -39,4 +39,4 @@ HaylenString WebViewBridge::text(std::string_view value) {
     return {value.data(), value.size()};
 }
 
-} // namespace webview
+} // namespace webview_plugin

@@ -17,7 +17,7 @@
 #include "SteamModule.hpp"
 #include "haylen/contract/HaylenContract.h"
 
-namespace steam {
+namespace steam_plugin {
 
 // The client of Steam for the whole process: it loads the Steam API library, starts the API before the first engine, finds the interfaces of the SDK and dispatches the callbacks of Steam by hand on the frame thread, so every part of the plugin hears them without the global objects of the SDK. Each part listens and waits for calls in a group of its own, which it forgets as it ends, so no callback reaches a part that is gone.
 class SteamClient final {
@@ -143,4 +143,4 @@ class SteamClient final {
     CallResultFunction* callResult = nullptr;
 };
 
-} // namespace steam
+} // namespace steam_plugin

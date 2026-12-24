@@ -6,7 +6,7 @@
 #include <optional>
 #include <string>
 
-namespace local_notifications {
+namespace local_notifications_plugin {
 
 // The shortcut of the Start menu that gives the app its AppUserModelID, which the installer of the app creates, with the toast activator that it names.
 class NotificationsShortcut final {
@@ -22,4 +22,4 @@ class NotificationsShortcut final {
     [[nodiscard]] static std::optional<GUID> read(const std::filesystem::path& file, const std::wstring& identifier);
 };
 
-} // namespace local_notifications
+} // namespace local_notifications_plugin

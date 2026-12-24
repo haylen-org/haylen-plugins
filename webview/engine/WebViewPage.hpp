@@ -13,7 +13,7 @@
 #include "WebViewEvents.hpp"
 #include "WebViewSettings.hpp"
 
-namespace webview {
+namespace webview_plugin {
 
 // One web view of a desktop in a child window of the window of the app, which `windows/WebViewPage.cpp` makes with WebView2 and `linux/WebViewPage.cpp` with WebKitGTK in a plug of GTK 3 on X11. It serves the files of the package through the Lua of the app, decides every navigation by the list of allowed origins, runs the script of `window.haylen` before the scripts of every page and reports the loading, the address, the title and the history of the page to its node. Its callbacks run on the frame thread, where the message loop of Windows and the main context of GLib deliver them.
 class WebViewPage final {
@@ -61,4 +61,4 @@ class WebViewPage final {
     std::shared_ptr<State> state;
 };
 
-} // namespace webview
+} // namespace webview_plugin

@@ -2,7 +2,7 @@
 
 #include <string>
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 void EosReply::resolve(const nlohmann::json& value) const {
     const std::string json = value.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
@@ -14,4 +14,4 @@ void EosReply::reject(std::string_view code, std::string_view message) const {
     bridge.resolve(call, false, failure.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace));
 }
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

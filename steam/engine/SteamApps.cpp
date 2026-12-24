@@ -3,7 +3,7 @@
 #include <array>
 #include <string>
 
-namespace steam {
+namespace steam_plugin {
 
 void SteamApps::run(std::string_view method, const Json& params, const SteamReply& reply) {
     if (method == "status") {
@@ -87,4 +87,4 @@ ENotificationPosition SteamApps::readPosition(std::string_view name) {
     return k_EPositionBottomRight;
 }
 
-} // namespace steam
+} // namespace steam_plugin

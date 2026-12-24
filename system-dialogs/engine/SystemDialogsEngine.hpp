@@ -10,7 +10,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace system_dialogs {
+namespace system_dialogs_plugin {
 
 // The engine part of the System Dialogs plugin, which joins every engine of the app through the plugin contract. It reads each request and hands it to the dialogs of the system, the sheets of AppKit on macOS, the dialogs of the shell on Windows and GTK 3 on Linux. It adds the handlers of the methods of the plugin wherever no native part of the plugin in the language of the platform answers them, such as in the desktop player. Each engine, that of an embedded app included, has a plugin of its own, which starts and ends with it and answers that engine alone.
 class SystemDialogsEngine final {
@@ -44,4 +44,4 @@ class SystemDialogsEngine final {
     std::unique_ptr<SystemDialogsPlugin> plugin;
 };
 
-} // namespace system_dialogs
+} // namespace system_dialogs_plugin

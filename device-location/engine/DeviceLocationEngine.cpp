@@ -10,10 +10,10 @@
 
 // The entry of the plugin, which the generated project of the app lists and the players find in the library by its C name.
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_device_location(const HaylenKernel*, HaylenPluginDefinition* definition) {
-    return device_location::DeviceLocationEngine::define(definition);
+    return device_location_plugin::DeviceLocationEngine::define(definition);
 }
 
-namespace device_location {
+namespace device_location_plugin {
 
 const HaylenPlatformBridgeHandlerTable DeviceLocationEngine::kHandlerTable{&DeviceLocationEngine::call, &DeviceLocationEngine::cancel};
 
@@ -147,4 +147,4 @@ HaylenResult DeviceLocationEngine::addHandlers(HaylenError* error) {
     return HAYLEN_RESULT_OK;
 }
 
-} // namespace device_location
+} // namespace device_location_plugin

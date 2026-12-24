@@ -5,7 +5,7 @@
 
 #include "../engine/ArLight.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 class ArLightTest : public testing::Test {
   protected:
@@ -71,4 +71,4 @@ TEST_F(ArLightTest, TurnsTheLightOfARCoreIntoTheOneOfTheEngine) {
     EXPECT_NEAR((*light.harmonics)[4].x, 3.0F * white, 0.01F);
 }
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

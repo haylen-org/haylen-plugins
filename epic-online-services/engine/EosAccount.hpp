@@ -11,7 +11,7 @@
 #include "haylen/contract/c/HaylenNet.h"
 #include "haylen/core/ContractCallback.hpp"
 
-namespace epic_online_services {
+namespace epic_online_services_plugin {
 
 // The authenticator `epic-online-services.Account`, which signs the user in to the services of the game: with an Epic account through the account portal, a login that the SDK kept, an exchange code of the Epic Games launcher or the Developer Authentication Tool, with an account of the device that needs no login, or with the token of another platform, such as a Steam session ticket or an Apple ID token. It hands the server of the app the ID token of the product user, a signed JSON Web Token that the server checks with the public keys of Epic to know the account.
 class EosAccount final {
@@ -63,4 +63,4 @@ class EosAccount final {
     EOS_NotificationId statuses = EOS_INVALID_NOTIFICATIONID;
 };
 
-} // namespace epic_online_services
+} // namespace epic_online_services_plugin

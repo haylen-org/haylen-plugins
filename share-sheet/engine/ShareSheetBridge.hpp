@@ -10,7 +10,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
-namespace share_sheet {
+namespace share_sheet_plugin {
 
 // The way back to the app, whose every method may run on any thread.
 class ShareSheetBridge final {
@@ -45,4 +45,4 @@ class ShareSheetBridge final {
     Services services;
 };
 
-} // namespace share_sheet
+} // namespace share_sheet_plugin

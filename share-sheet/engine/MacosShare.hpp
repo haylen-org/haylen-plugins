@@ -7,7 +7,7 @@
 #include "ShareRequest.hpp"
 #include "ShareSheetBridge.hpp"
 
-namespace share_sheet {
+namespace share_sheet_plugin {
 
 // The share of macOS: the sharing service picker of AppKit over the window of the app, as the Apple part shows it in the macOS app. The frame thread of the app is the main thread of AppKit, so the picker shows there. The files of a share are written into a folder of their own in the temporary folder, emptied before every share.
 class MacosShare final {
@@ -33,4 +33,4 @@ class MacosShare final {
     std::unique_ptr<Showing> showing;
 };
 
-} // namespace share_sheet
+} // namespace share_sheet_plugin

@@ -11,7 +11,7 @@
 
 #include "haylen/contract/HaylenContract.h"
 
-namespace system_dialogs {
+namespace system_dialogs_plugin {
 
 // A request of the app as the Lua API of the plugin sends it, after it checked every option, so a value that is missing takes its default.
 struct DialogsRequest {
@@ -68,4 +68,4 @@ struct DialogsRequest {
     [[nodiscard]] static std::vector<std::uint8_t> readBytes(const Json& reference, std::span<const HaylenBytes> buffers);
 };
 
-} // namespace system_dialogs
+} // namespace system_dialogs_plugin

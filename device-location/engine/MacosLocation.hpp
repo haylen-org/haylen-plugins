@@ -5,7 +5,7 @@
 
 #include "DeviceLocationBridge.hpp"
 
-namespace device_location {
+namespace device_location_plugin {
 
 // The desktop half of the Device Location plugin on macOS, which runs in the desktop player. Core Location gives the location only to an app whose bundle holds an `Info.plist` with "NSLocationUsageDescription", and the player runs without a bundle of its own, so every method and permission answers `unsupported` with the way to the macOS app, whose Swift part reads the location.
 class MacosLocation final {
@@ -23,4 +23,4 @@ class MacosLocation final {
     DeviceLocationBridge bridge;
 };
 
-} // namespace device_location
+} // namespace device_location_plugin

@@ -12,7 +12,7 @@
 #include "ArFailure.hpp"
 #include "Contract.hpp"
 
-namespace augmented_reality {
+namespace augmented_reality_plugin {
 
 const HaylenXrRuntimeTable ArRuntime::kTable{&ArRuntime::getName, &ArRuntime::getSupport, &ArRuntime::open};
 
@@ -156,4 +156,4 @@ void ArRuntime::openSession(const HaylenXrRuntimeRequest& request, HaylenCallbac
     result = sessions.back()->getObject();
 }
 
-} // namespace augmented_reality
+} // namespace augmented_reality_plugin

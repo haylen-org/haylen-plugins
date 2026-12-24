@@ -13,7 +13,7 @@
 
 #include "BluetoothFailure.hpp"
 
-namespace bluetooth {
+namespace bluetooth_plugin {
 
 using winrt::Windows::Devices::Bluetooth::BluetoothAdapter;
 using winrt::Windows::Devices::Bluetooth::BluetoothCacheMode;
@@ -650,4 +650,4 @@ std::vector<std::uint8_t> WindowsBluetooth::copyBytes(const Buffer& buffer) {
     return std::vector<std::uint8_t>(buffer.data(), buffer.data() + buffer.Length());
 }
 
-} // namespace bluetooth
+} // namespace bluetooth_plugin

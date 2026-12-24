@@ -12,7 +12,7 @@
 
 #include "../WebViewFailure.hpp"
 
-namespace webview {
+namespace webview_plugin {
 
 // A page of WebKitGTK in a plug of GTK 3, a child window of the X11 window of the app. GTK runs its signals on the default main context of GLib, which the frame thread of the engine dispatches once per frame, so every callback runs on the frame thread. The files of the package come from the scheme `haylen-webview`, which the default web context serves for every page of the process and which finds the page of a request on its view, and an asynchronous call holds a cancellable that the page cancels as it goes, so no callback reaches a page that is gone.
 struct WebViewPage::State {
@@ -427,4 +427,4 @@ void WebViewPage::clearData(const Kinds& kinds, const std::string&, std::uint64_
     webkit_website_data_manager_clear(manager, static_cast<WebKitWebsiteDataTypes>(types), 0, nullptr, &State::cleared, new Done(std::move(done)));
 }
 
-} // namespace webview
+} // namespace webview_plugin

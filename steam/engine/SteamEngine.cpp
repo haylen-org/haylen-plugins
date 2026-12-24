@@ -9,10 +9,10 @@
 
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_steam_process(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
     static_cast<void>(kernel);
-    return steam::SteamEngine::define(definition);
+    return steam_plugin::SteamEngine::define(definition);
 }
 
-namespace steam {
+namespace steam_plugin {
 
 HaylenResult SteamEngine::define(HaylenPluginDefinition* definition) {
     auto part = std::make_unique<SteamEngine>();
@@ -97,4 +97,4 @@ void SteamEngine::log(std::uint32_t level, std::string_view message) const {
     static_cast<const HaylenCoreLogTable*>(logs.table)->write(logs.self, &record, nullptr);
 }
 
-} // namespace steam
+} // namespace steam_plugin
