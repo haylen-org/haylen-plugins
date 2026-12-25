@@ -53,7 +53,7 @@
     },
     "contributions": [
         {"type": "systemRole", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows"], "role": "pushNotifications"},
-        {"type": "apple.framework", "platforms": ["ios", "catalyst", "visionos", "macos"], "name": "UserNotifications.framework"},
+        {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "UserNotifications.framework"},
         {"type": "apple.infoPlist", "platforms": ["ios", "catalyst", "tvos", "visionos"], "values": {"UIBackgroundModes": ["remote-notification"]}},
         {"type": "apple.entitlements", "platforms": ["ios", "tvos", "visionos"], "values": {"aps-environment": "${apsEnvironment}"}},
         {"type": "apple.entitlements", "platforms": ["macos", "catalyst"], "values": {"com.apple.developer.aps-environment": "${macApsEnvironment}"}},

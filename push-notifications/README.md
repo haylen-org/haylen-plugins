@@ -107,7 +107,7 @@ Each message reaches the app as a table:
 | Platform | `onReceived` hears | `onOpened` hears |
 | --- | --- | --- |
 | iOS, iPadOS, Mac Catalyst, visionOS, macOS | Notifications while the app is in front, and silent messages. | Every tap. |
-| tvOS | Silent messages. | Nothing, since Apple TV shows no notifications. |
+| tvOS | Silent messages. | Nothing, since Apple TV shows a notification only as the number on the icon of the app. |
 | Android | Notifications while the app is in front, and messages with `data` alone, which are silent. | Every tap. |
 | Web | Messages while a page of the app is in front. | Every tap, also the one that opens the page. |
 | Windows | Notifications while the app is in front, and raw notifications while it runs, which are silent. | The taps on notifications whose `launch` holds a [link of the plugin](#windows). |
@@ -146,7 +146,7 @@ Every app that sets `backgroundTask` finishes the task, or the system counts the
 
 The plugin adds the background mode `remote-notification` on every Apple platform but the Mac. It hears the notification center through the plugin `local-notifications` and answers only for the notifications of the server.
 
-Apple TV shows no banners, lists or sounds, only a badge on the icon of the app, and the badge needs a permission that the plugin `local-notifications` does not offer on Apple TV. So an app gets silent messages alone there.
+Apple TV shows no banners, lists or sounds, only a badge on the icon of the app. A message whose `aps` holds a `badge` changes that number once the person allowed it with `localNotifications.requestPermission()`, and the app itself hears the silent messages alone.
 
 ### Android
 

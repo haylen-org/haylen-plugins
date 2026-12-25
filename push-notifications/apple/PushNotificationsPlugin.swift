@@ -4,11 +4,9 @@ import AppKit
 #else
 import UIKit
 #endif
-#if !os(tvOS)
 import UserNotifications
-#endif
 
-// Native part of the Push Notifications plugin on Apple platforms, built on the Apple Push Notification service. The runtime hands this class the device token and the silent messages through the application delegate, and the plugin `local-notifications`, which owns the delegate of the notification center, hands it the notifications and the taps, which the extension of this file answers. Apple TV shows no notifications and offers no taps, so it only hears silent messages there.
+// Native part of the Push Notifications plugin on Apple platforms, built on the Apple Push Notification service. The runtime hands this class the device token and the silent messages through the application delegate, and the plugin `local-notifications`, which owns the delegate of the notification center, hands it the notifications and the taps, which the extension of this file answers. Apple TV shows a notification only as the number on the icon of the app and hands over neither its texts nor a tap, so the app only hears silent messages there.
 @objc(PushNotificationsPlugin)
 final class PushNotificationsPlugin: NSObject, HaylenPlugin {
     #if os(macOS)
@@ -38,9 +36,7 @@ final class PushNotificationsPlugin: NSObject, HaylenPlugin {
 
     func start(with context: HaylenPluginContext) {
         self.context = context
-        #if !os(tvOS)
         Notifications.addDelegate(self)
-        #endif
 
         context.addHandler("subscribe") { [unowned self] _, reply in
             self.subscribe(reply)
@@ -171,12 +167,17 @@ final class PushNotificationsPlugin: NSObject, HaylenPlugin {
     #endif
 }
 
-#if !os(tvOS)
 extension PushNotificationsPlugin: NotificationsDelegate {
     private static func isPush(_ notification: UNNotification) -> Bool {
         notification.request.trigger is UNPushNotificationTrigger
     }
 
+    #if os(tvOS)
+    // The number of a message of the server reaches the icon while the app is in front as the parameter says.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler(Self.isPush(notification) && context.parameters["showInForeground"] as? Bool == true ? [.badge] : [])
+    }
+    #else
     private static func describe(_ notification: UNNotification) -> [String: Any] {
         let content = notification.request.content
         return ["title": content.title, "body": content.body, "data": data(of: content.userInfo), "silent": false]
@@ -199,5 +200,5 @@ extension PushNotificationsPlugin: NotificationsDelegate {
         }
         completionHandler()
     }
+    #endif
 }
-#endif

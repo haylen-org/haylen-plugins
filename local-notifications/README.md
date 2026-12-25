@@ -4,7 +4,7 @@ The Local Notifications plugin gives [Haylen](https://github.com/haylen-org/hayl
 
 | Platform | Native part | What it uses |
 | --- | --- | --- |
-| iOS, iPadOS, Mac Catalyst, visionOS and the macOS app | `apple/LocalNotificationsPlugin.swift` | UserNotifications, with the delegate of the notification center in `apple/Notifications.swift`, which the plugin owns and shares with the plugins that depend on it. |
+| iOS, iPadOS, Mac Catalyst, tvOS, visionOS and the macOS app | `apple/LocalNotificationsPlugin.swift` | UserNotifications, with the delegate of the notification center in `apple/Notifications.swift`, which the plugin owns and shares with the plugins that depend on it. |
 | Android | The library module in `android/` | `AlarmManager` for the notifications that wait, `NotificationManager` with two channels, and `HaylenLinkActivity` of the `haylen-links` library for the taps. |
 | Web | `web/local-notifications.js` | The Notification API. |
 | Windows | The engine part of `engine/`, C++ | The toasts of `Windows.UI.Notifications` under the AppUserModelID of the Start menu shortcut of the app, with a toast activator of COM for the taps, through C++/WinRT. |
@@ -55,6 +55,20 @@ Without `--reference`, each command copies its plugin into `plugins/<id>/` of th
 
 The plugin declares `UserNotifications.framework`, which the app then links. As its plugin class loads, while the app launches and before launching ends, the plugin makes its object `Notifications` the delegate of the notification center, so the system hands it the tap that launched the app. Nothing else is needed. The notifications of the plugin show while the app is in front too. Another plugin that posts or receives notifications, such as `firebase-messaging`, never replaces that delegate: it depends on this plugin and receives the events of the center through the [delegate of the notification center](#the-delegate-of-the-notification-center).
 
+### Apple TV
+
+Apple TV shows no banners, lists or sounds of notifications, only a number on the icon of the app. So the plugin asks the person there for the permission of that number alone, and a notification is its `badge`: `schedule` sets the number at the moment that it names, and fails with the code `unsupported` for a notification without a `badge`. The system gives the texts and the data of a notification back to no app there, so `pending` lists each one as `{id, date}`, `delivered` fails with `unsupported` and `onOpened` hears nothing.
+
+```lua
+local async = require('async')
+local localNotifications = require('local-notifications')
+
+async.spawn(function()
+    local scheduled, message = localNotifications.schedule({id = 'episode', title = 'A new episode', seconds = 3600, badge = 1}):await()
+    print(scheduled and 'The icon shows a 1 in an hour.' or message)
+end)
+```
+
 ### Android
 
 The plugin declares the permission `POST_NOTIFICATIONS`, which Android 13 and later ask the person for, and `RECEIVE_BOOT_COMPLETED`, after which it sets the alarms of the notifications that wait again, since a restart of the device drops every alarm. Each notification waits for an alarm that goes off while the device idles too, at about its time: Android may move it by some minutes while the device sleeps, since the plugin uses no exact alarms, which Android keeps for alarm clocks and calendars. A force stop of the app drops its alarms until the app starts again, and every start of the app sets them again.
@@ -101,6 +115,7 @@ The engine part links libdbus, whose headers come with the package `libdbus-1-de
 | Platform | `localNotifications.permission()` | `delivered` | The tap that launched the app |
 | --- | --- | --- | --- |
 | iOS, iPadOS, Mac Catalyst, visionOS, macOS | `prompt` until the person answers, then `granted` or `denied`. A provisional or an ephemeral authorization counts as `granted`. | The notifications in the Notification Center. | Reaches `onOpened`. |
+| tvOS | `prompt` until the person answers, then `granted` or `denied`, for the number on the icon alone. | Fails with `unsupported`. | Apple TV has no notification to tap. |
 | Android 13 and later | `prompt` until the person answers, then `granted` or `denied`, and `denied` once Android no longer asks. | The notifications that the notification shade shows. | Reaches `onOpened`. |
 | Android 12 and earlier | `granted`, or `denied` when the person turned the notifications of the app off in the settings, which no prompt turns on again. | The notifications that the notification shade shows. | Reaches `onOpened`. |
 | Web | `prompt` until the person answers, then `granted` or `denied`. | Fails with `unsupported`. | The page shows notifications only while it is open, so a tap reaches the page that runs. |
@@ -111,10 +126,9 @@ The engine part links libdbus, whose headers come with the package `libdbus-1-de
 
 | Platform | Reason |
 | --- | --- |
-| tvOS | Apple TV shows no notification banners, lists or sounds, only a badge on the icon of the app. |
 | macOS in the desktop player | The player of `haylen app run` runs without an app bundle, and the system keeps notifications only for an app with one. The macOS app, `haylen app run --target macos`, runs the Apple part. |
 
-On these platforms the plugin has no native part, so `localNotifications.available` is `false` and every call fails with the code `noHandler`, `localNotifications.permission()` and `localNotifications.requestPermission()` among them.
+There the plugin has no native part, so `localNotifications.available` is `false` and every call fails with the code `noHandler`, `localNotifications.permission()` and `localNotifications.requestPermission()` among them.
 
 ## Lua API
 
@@ -216,7 +230,7 @@ end)
 
 ### localNotifications.delivered()
 
-Returns a promise whose `await` gives the list of the notifications of the plugin that the system shows, in the order they showed, each `{id, title, body, date, data}` with the Unix time in seconds when it showed. It fails with the code `unsupported` on the web.
+Returns a promise whose `await` gives the list of the notifications of the plugin that the system shows, in the order they showed, each `{id, title, body, date, data}` with the Unix time in seconds when it showed. It fails with the code `unsupported` on the web and on Apple TV.
 
 ### localNotifications.onOpened(listener, options)
 

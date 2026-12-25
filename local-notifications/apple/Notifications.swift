@@ -61,11 +61,13 @@ final class Notifications: NSObject, @MainActor UNUserNotificationCenterDelegate
         }
     }
 
+    #if !os(tvOS)
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         await withCheckedContinuation { continuation in
             receive(response, center: center, handled: continuation)
         }
     }
+    #endif
 
     // A delegate without the method answers with no options at once, and the plugin class of Notifications is always a delegate, so every notification gets its answer.
     private func present(_ notification: UNNotification, center: UNUserNotificationCenter, answered: CheckedContinuation<UNNotificationPresentationOptions, Never>) {
@@ -78,6 +80,7 @@ final class Notifications: NSObject, @MainActor UNUserNotificationCenterDelegate
         }
     }
 
+    #if !os(tvOS)
     private func receive(_ response: UNNotificationResponse, center: UNUserNotificationCenter, handled: CheckedContinuation<Void, Never>) {
         let join = Join(count: delegates.count) { _ in handled.resume() }
         for delegate in delegates {
@@ -87,4 +90,5 @@ final class Notifications: NSObject, @MainActor UNUserNotificationCenterDelegate
             }
         }
     }
+    #endif
 }

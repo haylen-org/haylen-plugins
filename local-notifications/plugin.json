@@ -8,7 +8,7 @@
     "parts": {
         "lua": {},
         "engine": {"platforms": ["windows", "linux"], "cmake": "engine", "entry": "haylen_plugin_local_notifications", "processEntry": "haylen_plugin_local_notifications_process"},
-        "apple": {"platforms": ["ios", "catalyst", "visionos", "macos"], "class": "LocalNotificationsPlugin", "sources": "apple"},
+        "apple": {"platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "class": "LocalNotificationsPlugin", "sources": "apple"},
         "android": {"module": "android", "class": "com.haylen.plugins.localnotifications.LocalNotificationsPlugin"},
         "web": {"module": "web/local-notifications.js"}
     },
@@ -24,7 +24,7 @@
         }
     },
     "contributions": [
-        {"type": "systemRole", "platforms": ["ios", "catalyst", "visionos", "macos"], "role": "notificationCenter"},
-        {"type": "apple.framework", "platforms": ["ios", "catalyst", "visionos", "macos"], "name": "UserNotifications.framework"}
+        {"type": "systemRole", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "role": "notificationCenter"},
+        {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "UserNotifications.framework"}
     ]
 }

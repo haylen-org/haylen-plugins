@@ -72,7 +72,7 @@ end
 
 local function checkId(id, name)
     if type(id) ~= 'string' or id == '' then
-        error(string.format('The function "notifications.%s" takes the id of a notification, a string with at least one character.', name), 3)
+        error(string.format('The function "localNotifications.%s" takes the id of a notification, a string with at least one character.', name), 3)
     end
 end
 
