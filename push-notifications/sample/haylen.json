@@ -1,0 +1,40 @@
+{
+    "name": "Haylen Push Notifications",
+    "identifier": "com.haylen.app.pushnotifications",
+    "version": "1.0.0",
+    "category": "utility",
+    "description": "The sample of the Push Notifications plugin, with a button for every call.",
+    "orientation": "any",
+    "window": {
+        "title": "Haylen Push Notifications",
+        "width": 1280,
+        "height": 720,
+        "resizable": true
+    },
+    "design": {
+        "width": 1920,
+        "height": 1080,
+        "scaling": "expand"
+    },
+    "clearColor": "#FF101418",
+    "splash": {
+        "logo": "logo.png",
+        "background": "#FF101418"
+    },
+    "plugins": {
+        "system-permissions": {
+            "path": "../../system-permissions"
+        },
+        "local-notifications": {
+            "path": "../../local-notifications"
+        },
+        "push-notifications": {
+            "path": "..",
+            "parameters": {
+                "servicesJson": "platform/android/google-services.json",
+                "vapidKey": "BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU",
+                "windowsScheme": "haylen-push-notifications"
+            }
+        }
+    }
+}

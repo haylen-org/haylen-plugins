@@ -24,6 +24,7 @@
         }
     },
     "contributions": [
+        {"type": "systemRole", "platforms": ["ios", "catalyst", "visionos", "macos"], "role": "notificationCenter"},
         {"type": "apple.framework", "platforms": ["ios", "catalyst", "visionos", "macos"], "name": "UserNotifications.framework"}
     ]
 }

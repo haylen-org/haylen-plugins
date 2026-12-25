@@ -8,6 +8,8 @@ The Firebase Cloud Messaging plugin gives [Haylen](https://github.com/haylen-org
 | Android | The library module in `android/` | `firebase-messaging` of the Firebase Android SDK, at the version of the Firebase BoM that `android/build.gradle.kts` pins, and `HaylenLinkActivity` of the `haylen-links` library for the taps. |
 | Web | `web/firebase-messaging.js` and `web/firebase-messaging-sw.js` | The Messaging module of the Firebase JavaScript SDK, an ES module from the Firebase CDN at the version in its address, with a service worker of the plugin. |
 
+An app takes one plugin for its push messages. This plugin suits an app whose server sends every message through Firebase, with its topics. The plugin [`push-notifications`](../push-notifications) speaks to the push service of each system without the other Firebase plugins, also on the Mac, Apple TV, Apple Vision Pro and Windows. An app that lists both stops at its preparation with both named.
+
 ## Installation
 
 The plugin needs the plugins `firebase` and `local-notifications`, and `local-notifications` needs the plugin `system-permissions`:

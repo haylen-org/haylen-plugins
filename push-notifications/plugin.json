@@ -1,0 +1,70 @@
+{
+    "contract": 308,
+    "id": "push-notifications",
+    "name": "Push Notifications",
+    "version": "1.0.0",
+    "description": "Push notifications and silent messages through the push service of each system, with the token that the server of the app sends to and the tap that opens the app.",
+    "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows", "linux"],
+    "parts": {
+        "lua": {},
+        "engine": {"platforms": ["windows"], "cmake": "engine", "entry": "haylen_plugin_push_notifications"},
+        "apple": {"class": "PushNotificationsPlugin", "sources": "apple"},
+        "android": {"module": "android", "class": "com.haylen.plugins.pushnotifications.PushNotificationsPlugin"},
+        "web": {"module": "web/push-notifications.js"}
+    },
+    "dependencies": {"local-notifications": "1.0", "system-permissions": "1.0"},
+    "parameters": {
+        "apsEnvironment": {
+            "type": "string",
+            "platforms": ["ios", "tvos", "visionos"],
+            "default": "development",
+            "description": "The environment of the Apple Push Notification service, development for builds of Xcode and production for the App Store and TestFlight."
+        },
+        "macApsEnvironment": {
+            "type": "string",
+            "platforms": ["macos", "catalyst"],
+            "description": "The environment of the Apple Push Notification service on the Mac, development or production. A Mac starts an app with this entitlement only when a provisioning profile grants it, so the app gives it once it signs with one."
+        },
+        "servicesJson": {
+            "type": "file",
+            "platforms": ["android"],
+            "required": true,
+            "description": "The google-services.json of the Android app in the Firebase project that sends its messages, relative to the app folder, such as platform/android/google-services.json."
+        },
+        "channelName": {"type": "string", "platforms": ["android"], "default": "Messages", "description": "Name of the notification channel of the messages, which the person sees in the settings of the app."},
+        "vapidKey": {
+            "type": "string",
+            "platforms": ["web"],
+            "required": true,
+            "description": "The public key of the VAPID key pair of the server, in the URL-safe Base64 that the Push API takes."
+        },
+        "windowsScheme": {
+            "type": "string",
+            "platforms": ["windows"],
+            "description": "The URL scheme that the tap on a notification of Windows opens the app with, such as my-app. Without it a tap only opens the app."
+        },
+        "showInForeground": {"type": "boolean", "default": true, "description": "Whether the notification of a message shows while the app is in front, besides reaching the app as a received message."},
+        "backgroundTask": {
+            "type": "boolean",
+            "platforms": ["ios", "catalyst", "tvos", "visionos", "android"],
+            "default": false,
+            "description": "Whether a silent message that arrives in the background starts the background task push-notifications.received, which runs the app until it finishes the task."
+        }
+    },
+    "contributions": [
+        {"type": "systemRole", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos", "android", "web", "windows"], "role": "pushNotifications"},
+        {"type": "apple.framework", "platforms": ["ios", "catalyst", "visionos", "macos"], "name": "UserNotifications.framework"},
+        {"type": "apple.infoPlist", "platforms": ["ios", "catalyst", "tvos", "visionos"], "values": {"UIBackgroundModes": ["remote-notification"]}},
+        {"type": "apple.entitlements", "platforms": ["ios", "tvos", "visionos"], "values": {"aps-environment": "${apsEnvironment}"}},
+        {"type": "apple.entitlements", "platforms": ["macos", "catalyst"], "values": {"com.apple.developer.aps-environment": "${macApsEnvironment}"}},
+        {
+            "type": "apple.privacy",
+            "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"],
+            "values": {"NSPrivacyAccessedAPITypes": [{"NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults", "NSPrivacyAccessedAPITypeReasons": ["CA92.1"]}]}
+        },
+        {"type": "android.gradlePlugin", "platforms": ["android"], "id": "com.google.gms.google-services", "version": "4.5.0"},
+        {"type": "android.projectFile", "platforms": ["android"], "from": "${servicesJson}", "to": "app/google-services.json"},
+        {"type": "web.serviceWorker", "platforms": ["web"], "file": "web/push-notifications-worker.js"},
+        {"type": "urlScheme", "platforms": ["windows"], "scheme": "${windowsScheme}", "when": {"parameter": "windowsScheme"}}
+    ]
+}

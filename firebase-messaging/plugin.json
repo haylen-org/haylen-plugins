@@ -34,6 +34,7 @@
         "notificationChannel": {"type": "string", "platforms": ["android"], "default": "default", "description": "The notification channel of Android that the notifications of the app use when the message names none."}
     },
     "contributions": [
+        {"type": "systemRole", "platforms": ["ios", "android", "web"], "role": "pushNotifications"},
         {
             "type": "apple.swiftPackage",
             "platforms": ["ios"],
