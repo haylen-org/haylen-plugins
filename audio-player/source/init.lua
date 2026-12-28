@@ -19,6 +19,7 @@ local Player = {
     items = {},
     status = {state = 'idle', buffering = false, position = 0, duration = 0, buffered = 0, rate = 1, ['repeat'] = 'off', shuffle = false},
     yield = 'duck',
+    waiting = false,
     signals = {},
 }
 
@@ -92,9 +93,9 @@ function Player.checkPosition(position, name, level)
     end
 end
 
--- Holds the audio session while the queue plays, so the app keeps playing in the background, and makes the mixer yield to the player of the platform as `audioPlayer.setYield` asks. The new request joins the session before the one it replaces leaves, so the app never gives the audio up in between.
+-- Holds the audio session while the queue plays or waits for the end of an interruption, so the app keeps playing in the background and never ends the interruption by itself, and makes the mixer yield to the player of the platform as `audioPlayer.setYield` asks. The new request joins the session before the one it replaces leaves, so the app never gives the audio up in between.
 function Player.updateSession()
-    local active = Player.status.state == 'playing'
+    local active = Player.status.state == 'playing' or Player.waiting
     local yield = Player.backend == 'platform' and Player.yield or 'none'
     if active == (Player.request ~= nil) and (not active or Player.requestYield == yield) then
         return
@@ -112,6 +113,7 @@ end
 function Player.apply(status)
     local previous = Player.status
     local item = status.index and Player.items[status.index]
+    local started = status.state == 'playing' and previous.state ~= 'playing'
     local itemChanged = status.index ~= previous.index or item ~= Player.currentItem
     Player.currentItem = item
     status.buffered = status.buffered or previous.buffered
@@ -129,6 +131,9 @@ function Player.apply(status)
     end
     if Player.backend == 'mixer' then
         Player.showMixer(itemChanged)
+    end
+    if started and audio.interrupted() then
+        Player.askForSound()
     end
 end
 
@@ -205,6 +210,9 @@ end
 
 -- Plays the commands of the controls of the system while the mixer plays the queue, since the player of the platform plays them itself, and tells the app every command.
 function Player.hearCommand(command)
+    if command.command == 'pause' or command.command == 'stop' then
+        Player.stopWaiting()
+    end
     if Player.backend == 'mixer' then
         Player.playCommand(command)
     elseif command.command == 'playFromLibrary' then
@@ -290,19 +298,45 @@ function Player.sendSettings()
     handle:send('setShuffle', {shuffle = status.shuffle})
 end
 
--- The system takes the audio from the player of the platform as it takes it from the mixer, so the module pauses the player and plays it again once the interruption ends.
+-- Pauses the queue while the system keeps the sound, so the controls offer a play, and plays it again once the interruption ends.
 function Player.hearInterruption()
-    if Player.backend == 'platform' and Player.status.state == 'playing' then
-        Player.resumeAfterInterruption = true
+    if Player.status.state ~= 'playing' then
+        return
+    end
+    Player.waiting = true
+    if Player.backend == 'platform' then
         handle:send('pause')
+    else
+        Player.mixer:pause()
     end
 end
 
 function Player.hearResumption()
-    if Player.resumeAfterInterruption then
-        Player.resumeAfterInterruption = false
-        handle:send('play')
+    if not Player.waiting then
+        return
     end
+    Player.waiting = false
+    if Player.backend == 'platform' then
+        handle:send('play')
+    elseif Player.backend == 'mixer' then
+        Player.mixer:play()
+    end
+end
+
+-- A person who pauses or stops the queue during an interruption keeps it paused after its end.
+function Player.stopWaiting()
+    Player.waiting = false
+    Player.updateSession()
+end
+
+-- Asks the system for the sound that an interruption took, since the person started the queue while it lasts. A queue that the system refuses pauses again and waits for the end of the interruption.
+function Player.askForSound()
+    haylen.spawn(function()
+        local _, refusal = audio.endInterruptionAsync({owner = Player}):await()
+        if refusal then
+            Player.hearInterruption()
+        end
+    end, {owner = Player})
 end
 
 -- Takes what the native part plays as the app starts, such as a queue that a car started before the app ran or the queue of an app that restarted, since the player belongs to the process.
@@ -359,6 +393,9 @@ function audioPlayer.setQueueAsync(items, options)
     local backend = #list > 0 and Items.backend(list, 'audioPlayer.setQueueAsync', 2) or Player.backend
     local play = options.play ~= false
     local moved = backend ~= Player.backend
+    if not play or #list == 0 then
+        Player.stopWaiting()
+    end
     Player.useBackend(backend)
     Player.items = list
     Player.emit('queueChanged', {count = #list})
@@ -426,12 +463,14 @@ end
 
 function audioPlayer.pauseAsync(options)
     options = Player.options(options, 'audioPlayer.pauseAsync')
+    Player.stopWaiting()
     return Player.command('pause', nil, options, function(mixer) mixer:pause() end)
 end
 
 -- Stops the queue at the start of the current item, which a play starts again, and lets the controls of the system show that nothing plays.
 function audioPlayer.stopAsync(options)
     options = Player.options(options, 'audioPlayer.stopAsync')
+    Player.stopWaiting()
     return Player.command('stop', nil, options, function(mixer) mixer:stop() end)
 end
 

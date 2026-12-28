@@ -94,7 +94,9 @@ One queue holds the items of one player, since the player of the platform moves 
 | Web | Nothing. | A hidden page keeps playing its `Audio` elements and the frames of the app from timers. |
 | Windows and Linux | Nothing. | A desktop app keeps running in the background and plays on. |
 
-The engine owns the audio focus. While the player of the platform plays, the module asks the session of the engine to yield the mixer of the app as `audioPlayer.setYield` says, and pauses the player of the platform when the system interrupts the app, such as a call, and plays it again when the interruption ends.
+The engine owns the audio focus. While the player of the platform plays, the module asks the session of the engine to yield the mixer of the app as `audioPlayer.setYield` says, and holds the session while the queue plays.
+
+When the system gives the sound to a call or to another app, the module pauses the queue, so the controls show it paused, and plays it again once the interruption ends. A person who pauses or stops the queue meanwhile keeps it paused. A play during the interruption, from the controls of the system or from the app, asks the system for the sound with `audio.endInterruptionAsync`, also in the background, so the music comes back after another app took it for good. When the system keeps the sound, such as during a call, the queue pauses again and waits for the end of the interruption.
 
 ## Lua API
 
