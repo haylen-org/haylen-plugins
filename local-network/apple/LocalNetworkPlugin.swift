@@ -54,7 +54,7 @@ final class LocalNetworkPlugin: NSObject, HaylenPlugin {
                 browser.resolve(service) { result in
                     switch result {
                     case .success(let picked):
-                        try? screen.finish(encoding: picked)
+                        screen.finish(encoding: picked)
                     case .failure(let failure):
                         screen.fail(failure.message, code: failure.code, data: nil)
                     }

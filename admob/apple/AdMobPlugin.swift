@@ -193,7 +193,7 @@ final class AdMobPlugin: NSObject, HaylenPlugin, BannerViewDelegate {
         do {
             try await ConsentInformation.shared.requestConsentInfoUpdate(with: parameters)
             try await ConsentForm.loadAndPresentIfRequired(from: screen.presenter)
-            try screen.finish(encoding: Self.consentState())
+            screen.finish(encoding: Self.consentState())
         } catch {
             screen.fail(error.localizedDescription, code: "consentFailed", data: nil)
         }
@@ -202,7 +202,7 @@ final class AdMobPlugin: NSObject, HaylenPlugin, BannerViewDelegate {
     private func presentPrivacyOptions(_ screen: HaylenScreen) async {
         do {
             try await ConsentForm.presentPrivacyOptionsForm(from: screen.presenter)
-            try screen.finish(encoding: Self.consentState())
+            screen.finish(encoding: Self.consentState())
         } catch {
             screen.fail(error.localizedDescription, code: "consentFailed", data: nil)
         }

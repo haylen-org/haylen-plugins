@@ -141,7 +141,7 @@ final class RevenueCatPlugin: NSObject, HaylenPlugin, @MainActor PurchasesDelega
             }
 
             let productIdentifier = result.transaction?.productIdentifier ?? package.storeProduct.productIdentifier
-            try screen.finish(encoding: Purchased(productIdentifier: productIdentifier, customerInfo: Customer(result.customerInfo)))
+            screen.finish(encoding: Purchased(productIdentifier: productIdentifier, customerInfo: Customer(result.customerInfo)))
         } catch let failure as HaylenFailure {
             screen.fail(failure.message, code: failure.code, data: nil)
         } catch {
