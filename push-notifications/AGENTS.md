@@ -20,5 +20,5 @@ This folder is the Push Notifications plugin of Haylen: the subscription of the 
 - Web: `node --check` of `web/*.js` and `sample/ui-tests/web/*.mjs`, and `haylen app test sample --target web`.
 - Apple: `swiftc -typecheck` of `apple/*.swift` with `../local-notifications/apple/*.swift` and `../system-permissions/apple/*.swift` for iOS, Mac Catalyst, visionOS and macOS, and without `local-notifications` for tvOS, and a payload that `xcrun simctl push` hands the sample on the iOS simulator.
 - Android: a compile of the module with warnings as errors, and `haylen app build sample --target android`.
-- Windows: a build of `engine/` against the desktop SDK with MSVC and `/W4 /WX`, and `subscribe` in the desktop player, which answers `unsupported` with `data.missing`.
+- Windows: a build of `engine/` against the desktop SDK with MSVC and `/W4 /WX`, and `subscribeAsync` in the desktop player, which answers `unsupported` with `data.missing`.
 - Real delivery needs the account of a developer on each service and stays an open check: a device signed with the Push Notifications capability, a Firebase project, a server with a VAPID key pair and an app of the Microsoft Store.

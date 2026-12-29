@@ -54,16 +54,16 @@ function Sample:enter()
         {'Permission', function() self:try('Permission', localNotifications.permissionAsync) end},
         {'Ask', function() self:try('Ask', localNotifications.requestPermissionAsync) end},
         {'Subscribe', function()
-            self:try('Subscribe', function() return pushNotifications.subscribe({timeout = kTimeout}) end)
+            self:try('Subscribe', function() return pushNotifications.subscribeAsync({timeout = kTimeout}) end)
         end},
-        {'Unsubscribe', function() self:try('Unsubscribe', pushNotifications.unsubscribe) end},
+        {'Unsubscribe', function() self:try('Unsubscribe', pushNotifications.unsubscribeAsync) end},
     }
     local buttons = {}
     for index, action in ipairs(actions) do
         buttons[index] = ui.button{id = 'action' .. index, text = action[1], onClick = action[2]}
     end
 
-    local available = pushNotifications.available and 'The native part runs here.' or ('The plugin has no native part on "' .. haylen.platform .. '", so its calls fail with "unsupported".')
+    local available = pushNotifications.supported() and 'The native part runs here.' or ('The plugin has no native part on "' .. haylen.platform .. '", so its calls fail with "unsupported".')
     self.gui = ui.mount(ui.safeArea{ui.column{
         gap = 24,
         padding = 32,
@@ -76,13 +76,13 @@ function Sample:enter()
     -- Gamepads and TV remotes move the focus, so the first button starts with it.
     self.gui:command('action1', 'focus')
 
-    pushNotifications.onSubscribed(function(subscription)
+    pushNotifications.on('subscribed', function(subscription)
         self:log('Subscribed: ' .. json.encode(subscription))
     end, {owner = self})
-    pushNotifications.onReceived(function(message)
+    pushNotifications.on('received', function(message)
         self:logMessage('Received', message)
     end, {owner = self})
-    pushNotifications.onOpened(function(message)
+    pushNotifications.on('opened', function(message)
         self:logMessage('Opened', message)
     end, {owner = self})
     self:log('Allow the notifications, subscribe, and send a message to the token from a server.')

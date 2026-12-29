@@ -7,8 +7,12 @@ local haylen = require('haylen')
 local handle = bridge.plugin('push-notifications')
 local pushNotifications = {}
 
+local kEvents = {opened = true, received = true, subscribed = true}
+
 -- Whether the native part runs on this platform.
-pushNotifications.available = handle.native
+function pushNotifications.supported()
+    return handle.native
+end
 
 -- Why a platform without the native part receives no push notifications.
 local kReasons = {
@@ -27,29 +31,14 @@ local function call(method, options)
     end)
 end
 
--- Subscribes the device to the push service of its system and returns a promise whose `await` gives the subscription, `{service, token}` with the fields of its service, which the app sends to its server. The device stays subscribed until `unsubscribe`, also over the next starts of the app. The table `options` takes the `owner`, the `cancel` and the `timeout` of a bridge call.
-function pushNotifications.subscribe(options)
+-- Subscribes the device to the push service of its system and returns a promise whose `await` gives the subscription, `{service, token}` with the fields of its service, which the app sends to its server. The device stays subscribed until `unsubscribeAsync`, also over the next starts of the app. The table `options` takes the `owner`, the `cancel` and the `timeout` of a bridge call.
+function pushNotifications.subscribeAsync(options)
     return call('subscribe', options)
 end
 
 -- Ends the subscription, so messages to its token no longer arrive. Returns a promise whose `await` gives `{}`.
-function pushNotifications.unsubscribe(options)
+function pushNotifications.unsubscribeAsync(options)
     return call('unsubscribe', options)
-end
-
--- Calls `listener(subscription)` with the subscription that `subscribe` gives, after each `subscribe`, at every start of the app while the device is subscribed, and when the service changes the token. The event is retained. Returns the connection that stops it.
-function pushNotifications.onSubscribed(listener, options)
-    return handle:on('subscribed', listener, options)
-end
-
--- Calls `listener({title, body, data, silent})` for a message that arrives while the app is in front and for a silent message, which shows nothing. The event is retained. Returns the connection that stops it.
-function pushNotifications.onReceived(listener, options)
-    return handle:on('received', listener, options)
-end
-
--- Calls `listener({title, body, data, silent})` when the person taps the notification of a message. The event is retained, so the tap that launched the app reaches the first listener. Returns the connection that stops it.
-function pushNotifications.onOpened(listener, options)
-    return handle:on('opened', listener, options)
 end
 
 -- The engine part of Windows takes the settings of the app as it loads. The tap on a notification there opens a link of the app, which holds the message, and the engine part turns it into the event `opened`.
@@ -58,6 +47,14 @@ if haylen.platform == 'windows' and handle.native then
     events.on('linkOpened', function(event)
         handle:send('open', {url = event.url})
     end)
+end
+
+-- Calls `listener` with every event named `event` until `options.owner` ends, and returns the connection that stops it. The README lists the events with what each one hands over.
+function pushNotifications.on(event, listener, options)
+    if not kEvents[event] then
+        error(string.format('The plugin "push-notifications" has no event "%s". Its events are "opened", "received" and "subscribed".', tostring(event)), 2)
+    end
+    return handle:on(event, listener, options)
 end
 
 return pushNotifications
