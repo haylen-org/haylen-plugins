@@ -69,7 +69,7 @@ function Sample:serve(listener)
 end
 
 function Sample:advertise()
-    self:run('advertise', function()
+    self:run('localNetwork.advertiseAsync', function()
         if not self.listener then
             local listener, failure = socket.tcp.listen('0.0.0.0', 0):await()
             if not listener then
@@ -80,7 +80,7 @@ function Sample:advertise()
             self:serve(listener)
         end
 
-        local advertised, _, failure = localNetwork.advertise({type = kType, name = kName, port = self.listener.port, owner = self}):await()
+        local advertised, _, failure = localNetwork.advertiseAsync({type = kType, name = kName, port = self.listener.port, owner = self}):await()
         if advertised then
             self:log(string.format('Advertised "%s" of the type "%s" on the port %d.', advertised.name, advertised.type, advertised.port))
         else
@@ -90,8 +90,8 @@ function Sample:advertise()
 end
 
 function Sample:pick()
-    self:run('pickService', function()
-        local service, _, failure = localNetwork.pickService(kType):await()
+    self:run('localNetwork.pickServiceAsync', function()
+        local service, _, failure = localNetwork.pickServiceAsync(kType):await()
         if not service then
             self:log(string.format('The picker failed with "%s": %s', tostring(failure.code), failure.message))
             return
@@ -122,8 +122,8 @@ function Sample:enter()
             ui.button{id = 'advertise', text = 'Advertise the sample', onClick = function() self:advertise() end},
             ui.button{id = 'pick', text = 'Pick a service', onClick = function() self:pick() end},
             ui.button{id = 'stop', text = 'Stop advertising', onClick = function()
-                self:run('stopAdvertising', function()
-                    localNetwork.stopAdvertising():await()
+                self:run('localNetwork.stopAdvertisingAsync', function()
+                    localNetwork.stopAdvertisingAsync():await()
                     self:log('The sample stopped advertising.')
                 end)
             end},

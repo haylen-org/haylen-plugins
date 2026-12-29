@@ -44,9 +44,9 @@ Without `--reference`, the command copies the plugin into `plugins/local-network
 
 ## What each platform asks for
 
-- **Apple platforms.** The system shows its local network prompt, with the text of `localNetworkUsage`, the first time the app reaches the local network: when the picker starts to look, when the app advertises, or when the app connects to an address of the local network. The system tells the app nothing of the prompt or the answer, so the permission is `unknown` and `requestPermission` shows nothing. A person who refused allows the app again in the settings of the system, under privacy and the local network. The development of Haylen reaches iPhones through the tunnel of CoreDevice, which is no local network, so apps without this plugin never see the prompt.
+- **Apple platforms.** The system shows its local network prompt, with the text of `localNetworkUsage`, the first time the app reaches the local network: when the picker starts to look, when the app advertises, or when the app connects to an address of the local network. The system tells the app nothing of the prompt or the answer, so the permission is `unknown` and `requestPermissionAsync` shows nothing. A person who refused allows the app again in the settings of the system, under privacy and the local network. The development of Haylen reaches iPhones through the tunnel of CoreDevice, which is no local network, so apps without this plugin never see the prompt.
 - **Android.** Android 17 blocks the local network of an app that targets it until the person allows `ACCESS_LOCAL_NETWORK`, which the manifest of the module declares and which belongs to the group of nearby devices, so a person who allowed Bluetooth already allowed it. Earlier versions of Android reach the local network with `INTERNET`, and the permission answers `granted` there. The picker of services needs no permission: the address of the service the person picks becomes reachable for the app, also after a restart.
-- **Web.** A browser with Local Network Access asks the person the first time the page reaches an address of the local network, and offers no call that shows the prompt, so `requestPermission` answers the state the browser holds. Pages find no services, since browsers give them no API of DNS-SD.
+- **Web.** A browser with Local Network Access asks the person the first time the page reaches an address of the local network, and offers no call that shows the prompt, so `requestPermissionAsync` answers the state the browser holds. Pages find no services, since browsers give them no API of DNS-SD.
 
 ## When to use the picker instead of the permission
 
@@ -60,7 +60,7 @@ local localNetwork = require('local-network')
 
 ### localNetwork.permissionAsync() and localNetwork.requestPermissionAsync()
 
-Return a promise whose `await` gives the state of the permission `localNetwork`: `'granted'`, `'prompt'`, `'denied'` or `'unknown'`, as the table at the top says for each platform. `requestPermission` shows the prompt of the system while the state is `prompt`. A project that lacks the text of the prompt fails with the code `unsupported` and `data.missing`. The functions `systemPermissions.stateAsync('localNetwork')` and `systemPermissions.requestAsync('localNetwork')` of the System Permissions plugin give the same.
+Return a promise whose `await` gives the state of the permission `localNetwork`: `'granted'`, `'prompt'`, `'denied'` or `'unknown'`, as the table at the top says for each platform. `requestPermissionAsync` shows the prompt of the system while the state is `prompt`. A project that lacks the text of the prompt fails with the code `unsupported` and `data.missing`. The functions `systemPermissions.stateAsync('localNetwork')` and `systemPermissions.requestAsync('localNetwork')` of the System Permissions plugin give the same.
 
 ```lua
 local state = localNetwork.requestPermissionAsync():await()
@@ -69,7 +69,7 @@ if state == 'denied' then
 end
 ```
 
-### localNetwork.pickService(type)
+### localNetwork.pickServiceAsync(type)
 
 Shows the picker of the services of the type `type` on the local network and returns a promise whose `await` gives the service that the person picks:
 
@@ -86,7 +86,7 @@ A type is `_`, a name of at most 15 letters, digits and dashes, and `._tcp` or `
 ```lua
 local socket = require('socket')
 
-local service, _, failure = localNetwork.pickService('_my-game._tcp'):await()
+local service, _, failure = localNetwork.pickServiceAsync('_my-game._tcp'):await()
 if service then
     local client = socket.tcp.connect(service.host, service.port, {timeoutMs = 5000}):await()
     client:send('hello'):await()
@@ -95,9 +95,9 @@ end
 
 On Android the picker of the system shows the services and the person picks one. On Apple platforms the plugin shows a list of the services it finds, which updates while it shows. A tap on a service connects to it to learn its address, and a service that does not answer shows its reason in the list, where the person picks another one or cancels.
 
-### localNetwork.advertise(options)
+### localNetwork.advertiseAsync(options)
 
-Advertises a service of the app on the local network until `localNetwork.stopAdvertising`, the end of `options.owner`, the end of the app, also when it restarts, or the next advertisement, which replaces it. The app listens on the port itself, such as with `socket.tcp.listen('0.0.0.0', 0)`.
+Advertises a service of the app on the local network until `localNetwork.stopAdvertisingAsync`, the end of `options.owner`, the end of the app, also when it restarts, or the next advertisement, which replaces it. The app listens on the port itself, such as with `socket.tcp.listen('0.0.0.0', 0)`.
 
 | Option | Meaning |
 | --- | --- |
@@ -110,10 +110,10 @@ It returns a promise whose `await` gives `{name, type, port}`, where `name` is t
 
 ```lua
 local listener = socket.tcp.listen('0.0.0.0', 0):await()
-local advertised = localNetwork.advertise({type = '_my-game._tcp', name = 'The game of Ana', port = listener.port, owner = scene}):await()
+local advertised = localNetwork.advertiseAsync({type = '_my-game._tcp', name = 'The game of Ana', port = listener.port, owner = scene}):await()
 ```
 
-### localNetwork.stopAdvertising()
+### localNetwork.stopAdvertisingAsync()
 
 Stops the advertisement of the app. Returns a promise. The advertisement belongs to the process, so the Lua module stops an advertisement that an earlier app left when it loads.
 
