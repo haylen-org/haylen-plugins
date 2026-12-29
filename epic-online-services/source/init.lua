@@ -57,7 +57,9 @@ epicOnlineServices.matchmaker = 'epic-online-services.Lobbies'
 epicOnlineServices.authenticator = 'epic-online-services.Account'
 
 -- Whether the platform runs the engine part of the plugin, which Windows, macOS, Linux, iOS and Android do.
-epicOnlineServices.supported = handle.native
+function epicOnlineServices.supported()
+    return handle.native
+end
 
 -- Answers whether the SDK started, why it did not and who signed in, so the app hides what needs the service.
 function epicOnlineServices.statusAsync(options)

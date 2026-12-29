@@ -85,13 +85,13 @@ epicOnlineServices.on('lobbyJoinRequested', function(event)
 end, {owner = scene})
 ```
 
-Every function that ends in `Async` returns a promise and takes a last table of options with `owner`, `cancel` and `timeout`, besides the options that it names. An unknown key raises `Unknown option "<key>".`. A promise rejects with the code `unsupported` and the reason while the SDK did not start, except the one of `epicOnlineServices.statusAsync`, which tells the reason, and with the code `denied` before a sign-in. On a platform without the engine part, the web, tvOS and visionOS, `epicOnlineServices.supported` is `false` and every call rejects with the code `noHandler`.
+Every function that ends in `Async` returns a promise and takes a last table of options with `owner`, `cancel` and `timeout`, besides the options that it names. An unknown key raises `Unknown option "<key>".`. A promise rejects with the code `unsupported` and the reason while the SDK did not start, except the one of `epicOnlineServices.statusAsync`, which tells the reason, and with the code `denied` before a sign-in. On a platform without the engine part, the web, tvOS and visionOS, `epicOnlineServices.supported()` is `false` and every call rejects with the code `noHandler`.
 
 ### State
 
 | Function | Answer |
 | --- | --- |
-| `epicOnlineServices.supported` | Whether the platform runs the engine part of the plugin. |
+| `epicOnlineServices.supported()` | Whether the platform runs the engine part of the plugin. |
 | `epicOnlineServices.statusAsync(options)` | `{running, reason, signedIn, account, name, epicAccount}`: whether the SDK started and why it did not, and the product user that signed in, with its id, its name and whether an Epic account signed it in. |
 | `epicOnlineServices.transport`, `epicOnlineServices.matchmaker`, `epicOnlineServices.authenticator` | The names of the services of the plugin that `haylen.net` takes, `epic-online-services.Network`, `epic-online-services.Lobbies` and `epic-online-services.Account`. |
 
@@ -193,7 +193,7 @@ return scene
 | Windows, Linux and macOS | Everything above. A Linux build for ARM computers takes the library of the SDK for them. |
 | iOS | Everything above. The account portal shows its page in a web session of the system over the app. |
 | Android | Everything above. The account portal shows its page in a custom tab of the browser over the app, whose link `eos.<client id>` opens the app again. The SDK starts with the first app of the process that an activity shows, since it takes that activity first, so an app that a car or a background task starts without an activity answers `unsupported` until an activity of it was created. |
-| Web, tvOS and visionOS | Nothing, since Epic ships no SDK for them. `epicOnlineServices.supported` is `false`. |
+| Web, tvOS and visionOS | Nothing, since Epic ships no SDK for them. `epicOnlineServices.supported()` is `false`. |
 
 ## Limits
 
