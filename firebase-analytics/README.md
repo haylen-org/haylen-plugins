@@ -57,7 +57,7 @@ Without `--reference`, the commands copy the plugins into `plugins/firebase/` an
 
 1. Turn on Google Analytics in the settings of the Firebase project, which links the project to an Analytics property.
 2. Download the configuration files again after that, since they then carry the identifiers of Analytics, and give the web app its `measurementId` in the `webConfig` of the plugin `firebase`.
-3. Where the law asks for consent, start with `collectionEnabled` set to `false`, and call `setConsent` and `setCollectionEnabled(true)` once the person agrees.
+3. Where the law asks for consent, start with `collectionEnabled` set to `false`, and call `setConsentAsync` and `setCollectionEnabledAsync(true)` once the person agrees.
 
 The DebugView of the Firebase console shows the events of a device that runs in debug mode. On iOS the argument `-FIRDebugEnabled` of the launch turns it on, on Android the command `adb shell setprop debug.firebase.analytics.app <identifier>`, and on the web the debugger extension of Google Analytics in the browser.
 
@@ -65,8 +65,8 @@ The DebugView of the Firebase console shows the events of a device that runs in 
 
 | Call | iOS | Android | Web |
 | --- | --- | --- | --- |
-| `appInstanceId` | The app instance ID of Analytics, or `nil` while the collection is off. | The app instance ID of Analytics, or `nil` while the collection is off. | The client ID of Google Analytics, which stands in for the app instance. The SDK answers once Google Analytics knows the measurement ID, so with a configuration that names no real property the call never answers, and the app gives it up with the `cancel` or the `timeout` of its options. |
-| `resetAnalyticsData` | Clears the data of Analytics on the device. | Clears the data of Analytics on the device. | Fails with the code `unsupported`, since the page keeps the data in the cookies of the site, which the page clears itself. |
+| `appInstanceIdAsync` | The app instance ID of Analytics, or `nil` while the collection is off. | The app instance ID of Analytics, or `nil` while the collection is off. | The client ID of Google Analytics, which stands in for the app instance. The SDK answers once Google Analytics knows the measurement ID, so with a configuration that names no real property the call never answers, and the app gives it up with the `cancel` or the `timeout` of its options. |
+| `resetAnalyticsDataAsync` | Clears the data of Analytics on the device. | Clears the data of Analytics on the device. | Fails with the code `unsupported`, since the page keeps the data in the cookies of the site, which the page clears itself. |
 
 Every call fails with the code `notConfigured` when no default Firebase app runs, as the README of the plugin `firebase` describes. Analytics sends its events later, in batches, so a call answers once the SDK took the event, and a project that names no real Firebase project still answers every call.
 
@@ -78,7 +78,7 @@ Every call fails with the code `notConfigured` when no default Firebase app runs
 | visionOS | `FirebaseAnalytics` leaves visionOS out of its package. |
 | Windows, Linux and macOS in the desktop player | Firebase offers no Analytics SDK for desktop apps. |
 
-On these platforms the plugin has no native part, so `analytics.available` is `false` and every call fails with the code `noHandler`.
+On these platforms the plugin has no native part, so `analytics.supported()` is `false` and every call fails with the code `noHandler`.
 
 ## Lua API
 
@@ -88,62 +88,62 @@ local analytics = require('firebase-analytics')
 
 Every function returns a promise of a call of `haylen.bridge`, which a coroutine awaits for the answer or the error. A call that only sends something needs no await.
 
-### analytics.available
+### analytics.supported()
 
 Whether the native part of the plugin runs on this platform: `true` on iOS, Android and the web.
 
-### analytics.logEvent(name, params)
+### analytics.logEventAsync(name, params)
 
-Logs the event `name` with an optional table of parameters, whose values are texts, numbers, flags or lists of item tables. Flags reach Analytics as `1` and `0` on Android. The [recommended events](https://support.google.com/analytics/answer/9267735) of Google Analytics, such as `level_up`, `post_score` or `purchase`, fill the reports of the console. A name that is no string with at least one character raises `The function "analytics.logEvent" takes the name of the event as a string with at least one character.`, and parameters that are no table raise `The parameters of the event "<name>" are a table.`.
+Logs the event `name` with an optional table of parameters, whose values are texts, numbers, flags or lists of item tables. Flags reach Analytics as `1` and `0` on Android. The [recommended events](https://support.google.com/analytics/answer/9267735) of Google Analytics, such as `level_up`, `post_score` or `purchase`, fill the reports of the console. A name that is no string with at least one character raises `The function "analytics.logEventAsync" takes the name of the event as a string with at least one character.`, and parameters that are no table raise `The parameters of the event "<name>" are a table.`.
 
 ```lua
 local analytics = require('firebase-analytics')
 
-analytics.logEvent('level_up', {level = 3, character = 'knight'})
-analytics.logEvent('purchase', {currency = 'USD', value = 4.99, items = {{item_id = 'gems_100', item_name = '100 gems'}}})
+analytics.logEventAsync('level_up', {level = 3, character = 'knight'})
+analytics.logEventAsync('purchase', {currency = 'USD', value = 4.99, items = {{item_id = 'gems_100', item_name = '100 gems'}}})
 ```
 
-### analytics.setUserId(id)
+### analytics.setUserIdAsync(id)
 
 Names the user of the events that follow, or clears the name with `nil`.
 
 ```lua
 local analytics = require('firebase-analytics')
 
-analytics.setUserId('player-42')
+analytics.setUserIdAsync('player-42')
 ```
 
-### analytics.setUserProperty(name, value)
+### analytics.setUserPropertyAsync(name, value)
 
 Sets the user property `name` to a string, or clears it with `nil`.
 
 ```lua
 local analytics = require('firebase-analytics')
 
-analytics.setUserProperty('favorite_mode', 'arena')
+analytics.setUserPropertyAsync('favorite_mode', 'arena')
 ```
 
-### analytics.setConsent(consent)
+### analytics.setConsentAsync(consent)
 
 Sets the consent of the person: a table whose keys `analyticsStorage`, `adStorage`, `adUserData` and `adPersonalization` take `'granted'` or `'denied'`. Another key raises `Unknown option "<key>".`, and another value raises `The consent "<key>" takes "granted" or "denied".`.
 
 ```lua
 local analytics = require('firebase-analytics')
 
-analytics.setConsent({analyticsStorage = 'granted', adStorage = 'denied', adUserData = 'denied', adPersonalization = 'denied'})
+analytics.setConsentAsync({analyticsStorage = 'granted', adStorage = 'denied', adUserData = 'denied', adPersonalization = 'denied'})
 ```
 
-### analytics.setCollectionEnabled(enabled)
+### analytics.setCollectionEnabledAsync(enabled)
 
 Turns the collection of this device on or off. The `await` gives `{enabled}`.
 
 ```lua
 local analytics = require('firebase-analytics')
 
-analytics.setCollectionEnabled(true)
+analytics.setCollectionEnabledAsync(true)
 ```
 
-### analytics.appInstanceId(options)
+### analytics.appInstanceIdAsync(options)
 
 The `await` gives `{id}`, the app instance ID of Analytics, as [what each platform answers](#what-each-platform-answers) lists. The table `options` is optional and takes the `owner`, `cancel` and `timeout` of a bridge call: the end of the owner, a cancellation of `haylen.newCancellation()` that the app cancels and the seconds of the timeout each give the call up, which then fails with the code `cancelled` or `timeout`. An unknown option raises `Unknown option "<key>".`.
 
@@ -152,19 +152,19 @@ local async = require('async')
 local analytics = require('firebase-analytics')
 
 async.spawn(function()
-    local instance, message = analytics.appInstanceId({timeout = 10}):await()
+    local instance, message = analytics.appInstanceIdAsync({timeout = 10}):await()
     print(instance and instance.id or message)
 end)
 ```
 
-### analytics.resetAnalyticsData()
+### analytics.resetAnalyticsDataAsync()
 
 Clears the data that Analytics keeps on the device and starts a new app instance. The `await` gives `{reset}`, and the web fails it with the code `unsupported`.
 
 ```lua
 local analytics = require('firebase-analytics')
 
-analytics.resetAnalyticsData()
+analytics.resetAnalyticsDataAsync()
 ```
 
 ## Native API

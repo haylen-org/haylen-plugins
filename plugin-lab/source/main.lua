@@ -76,11 +76,11 @@ function Lab:enter()
             {'App', firebase.appAsync},
             {'Collect data', function() return firebase.setDataCollectionAsync(true) end},
         }),
-        self:section('Analytics', analytics.available, {
-            {'Log event', function() return analytics.logEvent('lab_opened', {screen = 'lab', count = 1}) end},
-            {'User', function() return analytics.setUserId('lab-user') end},
-            {'Consent', function() return analytics.setConsent({analyticsStorage = 'granted', adStorage = 'denied'}) end},
-            {'Instance ID', analytics.appInstanceId},
+        self:section('Analytics', analytics.supported(), {
+            {'Log event', function() return analytics.logEventAsync('lab_opened', {screen = 'lab', count = 1}) end},
+            {'User', function() return analytics.setUserIdAsync('lab-user') end},
+            {'Consent', function() return analytics.setConsentAsync({analyticsStorage = 'granted', adStorage = 'denied'}) end},
+            {'Instance ID', analytics.appInstanceIdAsync},
         }),
         self:section('Crashlytics', crashlytics.available, {
             {'Log', function() return crashlytics.log('The lab pressed a button.') end},
@@ -159,8 +159,8 @@ end
 function Lab:runChecks(units)
     local checks = {
         {'Firebase app', firebase.appAsync},
-        {'Analytics event', function() return analytics.logEvent('lab_checked', {count = 1, ready = true}) end},
-        {'Analytics instance', analytics.appInstanceId},
+        {'Analytics event', function() return analytics.logEventAsync('lab_checked', {count = 1, ready = true}) end},
+        {'Analytics instance', analytics.appInstanceIdAsync},
         {'Crashlytics keys', function() return crashlytics.setCustomKeys({lab = true}) end},
         {'Crashlytics error', function() return crashlytics.recordError('The lab records an error.') end},
         {'Crashed before', crashlytics.didCrashOnPreviousExecution},
