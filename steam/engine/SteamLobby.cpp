@@ -7,7 +7,7 @@
 
 namespace steam_plugin {
 
-const HaylenNetLobbyTable SteamLobby::kTable{&SteamLobby::setData, &SteamLobby::setMemberData, &SteamLobby::removeMember, &SteamLobby::transferOwnership, &SteamLobby::setLocked, &SteamLobby::release};
+const HaylenNetLobbyTable SteamLobby::kTable{&SteamLobby::replaceData, &SteamLobby::replaceMemberData, &SteamLobby::removeMember, &SteamLobby::transferOwnership, &SteamLobby::setLocked, &SteamLobby::release};
 
 SteamLobby::SteamLobby(SteamClient& value, haylen::core::ContractCallback callback) : client(value), events(std::move(callback)), group(value.createGroup()) {}
 
@@ -294,7 +294,7 @@ std::optional<CSteamID> SteamLobby::findMember(std::string_view member) const {
     return std::nullopt;
 }
 
-HaylenResult SteamLobby::setData(void* self, HaylenVariant values, HaylenError* error) {
+HaylenResult SteamLobby::replaceData(void* self, HaylenVariant values, HaylenError* error) {
     auto* lobby = static_cast<SteamLobby*>(self);
     return Contract::guard(error, [&]() -> HaylenResult {
         std::optional<LobbyData> read = LobbyData::read(values);
@@ -311,7 +311,7 @@ HaylenResult SteamLobby::setData(void* self, HaylenVariant values, HaylenError* 
     });
 }
 
-HaylenResult SteamLobby::setMemberData(void* self, HaylenVariant values, HaylenError* error) {
+HaylenResult SteamLobby::replaceMemberData(void* self, HaylenVariant values, HaylenError* error) {
     auto* lobby = static_cast<SteamLobby*>(self);
     return Contract::guard(error, [&]() -> HaylenResult {
         std::optional<LobbyData> read = LobbyData::read(values);

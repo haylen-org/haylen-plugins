@@ -31,7 +31,7 @@ void SteamAccount::listen() {
         const bool signedIn = response.m_eResult == k_EResultOK;
         HaylenNetAuthenticatorSignIn result{};
         result.header.type = HAYLEN_NET_AUTHENTICATOR_SIGN_IN_TYPE;
-        result.account = Contract::text(signedIn ? std::string_view(account) : std::string_view());
+        result.id = Contract::text(signedIn ? std::string_view(account) : std::string_view());
         result.name = Contract::text(signedIn ? std::string_view(name) : std::string_view());
         result.ticket = signedIn ? HaylenBytes{response.m_rgubTicket, static_cast<std::size_t>(response.m_cubTicket)} : HaylenBytes{};
         result.code = Contract::text(signedIn ? "" : getCode(response.m_eResult));
