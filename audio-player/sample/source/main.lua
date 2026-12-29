@@ -129,7 +129,7 @@ end
 
 -- Returns the level of the mix over the next moment, the root of the mean of its squared samples.
 function Sample:measure()
-    local tap = audio.tapMaster({seconds = Sample.kMeasure * 2, owner = self})
+    local tap = audio.openTap({seconds = Sample.kMeasure * 2, owner = self})
     timer.waitAsync(Sample.kMeasure, {owner = self}):await()
     local buffer = collections.newFloatBuffer(math.max(tap.available * tap.channels, 1))
     local count = tap:read(buffer)

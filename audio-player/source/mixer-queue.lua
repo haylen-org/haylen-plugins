@@ -1,4 +1,4 @@
--- The queue of the Audio Player plugin that plays through the mixer of the app, which `require('audio-player')` uses for the items that name a `sound`, and for every item where the platform has no player of its own, such as on Linux. Each item streams: a sound of the package through `assets.loadAsync`, a remote item through `audio.openStreamAsync` and a file of the storage of the app through `assets.loadAsync` by its address. The queue loads the next item while the current one ends, and starts it in the frame after the current voice ended.
+-- The queue of the Audio Player plugin that plays through the mixer of the app, which `require('audio-player')` uses for the items that name a `sound`, and for every item where the platform has no player of its own, such as on Linux. Each item streams: a sound of the package through `assets.loadAsync`, a remote item through `audio.openSoundAsync` and a file of the storage of the app through `assets.loadAsync` by its address. The queue loads the next item while the current one ends, and starts it in the frame after the current voice ended.
 local assets = require('haylen.assets')
 local audio = require('haylen.audio')
 local events = require('haylen.events')
@@ -47,7 +47,7 @@ function MixerQueue.load(item)
         return assets.loadAsync(item.sound, 'sound', {stream = true})
     end
     if item.url then
-        return audio.openStreamAsync(item.url)
+        return audio.openSoundAsync(item.url)
     end
 
     return assets.loadAsync('storage://' .. item.file, 'sound', {stream = true})
@@ -82,7 +82,7 @@ end
 
 function MixerQueue:position()
     if self.voice and self.voice.active and self.sound and self.sound.seekable then
-        return self.voice.cursor
+        return self.voice.time
     end
     return self.startPosition or 0
 end
@@ -300,7 +300,7 @@ function MixerQueue:play()
     end
     self.state = 'playing'
     if self.voice then
-        self.voice:resume()
+        self.voice:play()
     end
     self:tell()
 end
@@ -332,7 +332,7 @@ end
 
 function MixerQueue:seek(position)
     if self.voice and self.voice.active and self.sound.seekable then
-        self.voice.cursor = position
+        self.voice.time = position
     elseif self.voice == nil then
         self.startPosition = position
     end
@@ -452,7 +452,7 @@ function MixerQueue:tick()
     end
 
     local duration = self:duration()
-    if self.sound.seekable and duration > 0 and duration - self.voice.cursor < MixerQueue.kPreload then
+    if self.sound.seekable and duration > 0 and duration - self.voice.time < MixerQueue.kPreload then
         self:preload()
     end
 
@@ -464,7 +464,7 @@ function MixerQueue:tick()
 end
 
 function MixerQueue:hearBuffering(event)
-    if not self.voice or event.voice ~= self.voice.id or self.buffering == event.buffering then
+    if not self.voice or event.voice ~= self.voice or self.buffering == event.buffering then
         return
     end
     self.buffering = event.buffering
