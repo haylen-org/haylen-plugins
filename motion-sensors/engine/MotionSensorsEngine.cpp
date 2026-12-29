@@ -18,7 +18,7 @@ namespace motion_sensors_plugin {
 
 const HaylenPlatformBridgeHandlerTable MotionSensorsEngine::kHandlerTable{&MotionSensorsEngine::call, &MotionSensorsEngine::cancel};
 
-// The native calls of the platform are optional, since only a platform with native parts in a language of its own has them.
+// The handles of the window are optional, since an app without a window has none, and so are the native calls of the platform, which only a platform with native parts in a language of its own has.
 HaylenResult MotionSensorsEngine::define(HaylenPluginDefinition* definition) {
     auto part = std::make_unique<MotionSensorsEngine>();
     const std::array<std::pair<const char*, HaylenObject*>, 5> services{{
@@ -31,7 +31,9 @@ HaylenResult MotionSensorsEngine::define(HaylenPluginDefinition* definition) {
     for (std::size_t index = 0; index < services.size(); ++index) {
         part->requirements[index] = {.service = text(services[index].first), .flags = 0, .resolved = services[index].second};
     }
-    part->requirements.back().flags = HAYLEN_REQUIREMENT_OPTIONAL;
+    for (HaylenServiceRequirement& requirement : std::span(part->requirements).last(2)) {
+        requirement.flags = HAYLEN_REQUIREMENT_OPTIONAL;
+    }
 
     *definition = {};
     definition->contractVersion = HAYLEN_CONTRACT_VERSION;

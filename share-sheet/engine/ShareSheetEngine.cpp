@@ -18,7 +18,7 @@ namespace share_sheet_plugin {
 
 const HaylenPlatformBridgeHandlerTable ShareSheetEngine::kHandlerTable{&ShareSheetEngine::call, &ShareSheetEngine::cancel};
 
-// The covers are optional, since an embedded app has none, and the native calls too, since only a platform with native parts in a language of its own has them.
+// The handles of the window are optional, since an app without a window has none, the covers, which an embedded app lacks, and the native calls too, since only a platform with native parts in a language of its own has them.
 HaylenResult ShareSheetEngine::define(HaylenPluginDefinition* definition) {
     auto part = std::make_unique<ShareSheetEngine>();
     const std::array<std::pair<const char*, HaylenObject*>, 6> services{{
@@ -32,7 +32,7 @@ HaylenResult ShareSheetEngine::define(HaylenPluginDefinition* definition) {
     for (std::size_t index = 0; index < services.size(); ++index) {
         part->requirements[index] = {.service = text(services[index].first), .flags = 0, .resolved = services[index].second};
     }
-    for (HaylenServiceRequirement& requirement : std::span(part->requirements).last(2)) {
+    for (HaylenServiceRequirement& requirement : std::span(part->requirements).last(3)) {
         requirement.flags = HAYLEN_REQUIREMENT_OPTIONAL;
     }
 

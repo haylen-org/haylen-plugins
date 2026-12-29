@@ -37,7 +37,10 @@ void MotionSensorsBridge::emit(std::string_view event, const Json& payload) cons
 HaylenPlatformNativeHandlesHandles MotionSensorsBridge::getHandles() const {
     HaylenPlatformNativeHandlesHandles handles{};
     handles.header.type = HAYLEN_PLATFORM_NATIVE_HANDLES_HANDLES_TYPE;
-    static_cast<const HaylenPlatformNativeHandlesTable*>(services.nativeHandles.table)->get(services.nativeHandles.self, &handles);
+    if (services.nativeHandles.table != nullptr) {
+        static_cast<const HaylenPlatformNativeHandlesTable*>(services.nativeHandles.table)->get(services.nativeHandles.self, &handles);
+    }
+
     return handles;
 }
 

@@ -97,7 +97,10 @@ WebViewPage& WebViewPlugin::getPage(const Json& params) const {
 std::uint64_t WebViewPlugin::getAppWindow() const {
     HaylenPlatformNativeHandlesHandles handles{};
     handles.header.type = HAYLEN_PLATFORM_NATIVE_HANDLES_HANDLES_TYPE;
-    static_cast<const HaylenPlatformNativeHandlesTable*>(nativeHandles.table)->get(nativeHandles.self, &handles);
+    if (nativeHandles.table != nullptr) {
+        static_cast<const HaylenPlatformNativeHandlesTable*>(nativeHandles.table)->get(nativeHandles.self, &handles);
+    }
+
     return handles.window;
 }
 

@@ -23,7 +23,10 @@ void ShareSheetBridge::fail(std::uint64_t call, std::string_view code, std::stri
 HaylenPlatformNativeHandlesHandles ShareSheetBridge::getHandles() const {
     HaylenPlatformNativeHandlesHandles handles{};
     handles.header.type = HAYLEN_PLATFORM_NATIVE_HANDLES_HANDLES_TYPE;
-    static_cast<const HaylenPlatformNativeHandlesTable*>(services.nativeHandles.table)->get(services.nativeHandles.self, &handles);
+    if (services.nativeHandles.table != nullptr) {
+        static_cast<const HaylenPlatformNativeHandlesTable*>(services.nativeHandles.table)->get(services.nativeHandles.self, &handles);
+    }
+
     return handles;
 }
 

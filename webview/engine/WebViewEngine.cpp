@@ -18,7 +18,7 @@ namespace webview_plugin {
 
 const HaylenPlatformBridgeHandlerTable WebViewEngine::kHandlerTable{&WebViewEngine::call, &WebViewEngine::cancel};
 
-// The makers of native views are optional, since an embedded app has none, and so are the native calls of the platform, which only a platform with native parts in a language of its own has.
+// The handles of the window are optional, since an app without a window has none, the makers of native views, which an embedded app lacks, and so are the native calls of the platform, which only a platform with native parts in a language of its own has.
 HaylenResult WebViewEngine::define(HaylenPluginDefinition* definition) {
     auto part = std::make_unique<WebViewEngine>();
     const std::array<std::pair<const char*, HaylenObject*>, 7> services{{
@@ -33,7 +33,7 @@ HaylenResult WebViewEngine::define(HaylenPluginDefinition* definition) {
     for (std::size_t index = 0; index < services.size(); ++index) {
         part->requirements[index] = {.service = text(services[index].first), .flags = 0, .resolved = services[index].second};
     }
-    for (HaylenServiceRequirement& requirement : std::span(part->requirements).last(2)) {
+    for (HaylenServiceRequirement& requirement : std::span(part->requirements).last(3)) {
         requirement.flags = HAYLEN_REQUIREMENT_OPTIONAL;
     }
 
