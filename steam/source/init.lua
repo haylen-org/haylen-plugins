@@ -323,7 +323,7 @@ end
 -- Listens to an event of Steam with its table, and the connection ends with the owner.
 function steam.on(event, listener, options)
     if not Module.kEvents[event] then
-        error(string.format('The plugin "steam" has no event "%s".', tostring(event)), 2)
+        error(string.format('The plugin "steam" has no event "%s". Its events are "overlayChanged", "lobbyJoinRequested", "richPresenceJoinRequested", "workshopItemInstalled", "keyboardDismissed" and "shutdown".', tostring(event)), 2)
     end
     for key in pairs(options or {}) do
         if not Module.kListenOptions[key] then
