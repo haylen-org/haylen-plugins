@@ -128,6 +128,11 @@ local function pick(method, params, options)
     return picker
 end
 
+-- Whether the native part runs on this platform. Without it every call fails with the code `noHandler`.
+function systemDialogs.supported()
+    return handle.native
+end
+
 -- Shows a message with one to three buttons, whose promise gives the button that the person pressed, counted from 1, or `nil` when the person dismissed the message.
 function systemDialogs.messageAsync(options)
     checkOptions(options, kMessageOptions, 'messageAsync')

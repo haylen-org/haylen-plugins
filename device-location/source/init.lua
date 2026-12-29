@@ -64,6 +64,11 @@ local function checkOptions(options, allowed, name)
     end
 end
 
+-- Whether the native part runs on this platform. Without it every call fails with the code `noHandler`.
+function deviceLocation.supported()
+    return handle.native
+end
+
 -- Asks for one fix of the location, precise when `options.precise` is true, which fails with the code `timeout` once `options.timeout` seconds pass without one, 30 by default. Returns a promise whose `await` gives a place, `{latitude, longitude, accuracy, altitude, speed, heading, timestamp}`.
 function deviceLocation.currentAsync(options)
     options = options or {}

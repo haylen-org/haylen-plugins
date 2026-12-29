@@ -55,6 +55,11 @@ local function checkType(serviceType, name)
     end
 end
 
+-- Whether the native part runs on this platform. Without it every call fails with the code `noHandler`.
+function localNetwork.supported()
+    return handle.native
+end
+
 -- Returns a promise whose `await` gives the state of the permission `localNetwork`, without asking the person, or `nil`, the message and a failure with the code `unsupported` and `data.missing`.
 localNetwork.permissionAsync = permission.stateAsync
 

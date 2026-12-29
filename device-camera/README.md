@@ -68,6 +68,10 @@ Every function that talks to the native part returns a promise of a call of `hay
 
 The events of the plugin reach `deviceCamera.on(event, listener, options)`, which raises `The plugin "device-camera" has no event "<event>". Its only event is "stopped".` for any other name.
 
+### deviceCamera.supported()
+
+Whether the native part of the plugin runs on this platform. Without it every call fails with the code `noHandler`.
+
 ### deviceCamera.camerasAsync()
 
 Gives the list of the cameras, each `{id, name, facing}`, where `facing` is `'front'`, `'back'` or `'external'` for a camera that faces neither way or whose way the system does not tell. It asks for the permission `camera` first on every platform, since browsers name the cameras only to a page that holds it.

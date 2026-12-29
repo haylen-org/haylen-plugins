@@ -58,6 +58,10 @@ The picker suits an app that needs one device or one other app on the network at
 local localNetwork = require('local-network')
 ```
 
+### localNetwork.supported()
+
+Whether the native part of the plugin runs on this platform. Without it every call fails with the code `noHandler`.
+
 ### localNetwork.permissionAsync() and localNetwork.requestPermissionAsync()
 
 Return a promise whose `await` gives the state of the permission `localNetwork`: `'granted'`, `'prompt'`, `'denied'` or `'unknown'`, as the table at the top says for each platform. `requestPermissionAsync` shows the prompt of the system while the state is `prompt`. A project that lacks the text of the prompt fails with the code `unsupported` and `data.missing`. The functions `systemPermissions.stateAsync('localNetwork')` and `systemPermissions.requestAsync('localNetwork')` of the System Permissions plugin give the same.

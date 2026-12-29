@@ -47,6 +47,10 @@ The plugin needs nothing on any platform. On macOS, Windows and Linux the toolin
 local externalLinks = require('external-links')
 ```
 
+### externalLinks.supported()
+
+Whether the native part of the plugin runs on this platform. Without it every call fails with the code `noHandler`.
+
 ### externalLinks.openAsync(url)
 
 Opens `url` with the app that the system picks for it. It returns a promise of a call of `haylen.bridge`, whose `await` gives `true` once an app took the url, or `nil`, the message and a failure. A url that is not a string raises `A url is a string, not a <type>.`, and an empty url raises `Opening a url needs a url.`.

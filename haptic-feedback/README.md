@@ -51,6 +51,10 @@ local hapticFeedback = require('haptic-feedback')
 
 Every function returns a promise of a call of `haylen.bridge`, whose `await` gives `true` once the device played the call, or `nil`, the message that says why and the failure, whose code is `unsupported` or `denied`. Feedback often plays on its own, such as on every hit, so the plugin logs each reason of a refusal once as a warning, and a refusal that nothing awaits never stops the app.
 
+### hapticFeedback.supported()
+
+Whether the native part of the plugin runs on this platform. Without it every call fails with the code `noHandler`.
+
 ### hapticFeedback.vibrateAsync(seconds)
 
 Vibrates the device for `seconds`. A value that is not a positive finite number raises `A vibration lasts a positive number of seconds.`. A platform may cut a long vibration short, as browsers do, and a vibration that still runs ends with the app, also when the app restarts.

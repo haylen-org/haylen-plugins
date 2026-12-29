@@ -55,6 +55,11 @@ local function tie(owner)
     end, {owner = owner})
 end
 
+-- Whether the native part runs on this platform. Without it every call fails with the code `noHandler`.
+function deviceMicrophone.supported()
+    return handle.native
+end
+
 -- Starts the microphone, whose mono samples at `options.sampleRate`, 48000 by default, reach the audio stream of `deviceMicrophone.stream()`, and `options.owner` ends the recording together with itself. Returns a promise whose `await` gives `{sampleRate, channels, stream}`.
 function deviceMicrophone.startAsync(options)
     options = options or {}

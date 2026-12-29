@@ -27,6 +27,11 @@ local function play(method, params)
     return promise
 end
 
+-- Whether the native part runs on this platform. Without it every call fails with the code `noHandler`.
+function hapticFeedback.supported()
+    return handle.native
+end
+
 -- Vibrates the device for `seconds`. Returns a promise, whose `await` gives `true` once the device vibrated, or `nil`, the reason and the failure, whose code is `unsupported` or `denied`.
 function hapticFeedback.vibrateAsync(seconds)
     if type(seconds) ~= 'number' or seconds ~= seconds or seconds <= 0 or seconds == math.huge then

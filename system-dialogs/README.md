@@ -57,6 +57,10 @@ A dialog never blocks the app. Every function shows its dialog at once and retur
 
 Options are tables whose unknown keys raise `Unknown option "<key>".`. Options of another type than a table raise the error of a bad argument of Lua, such as `bad argument #1 to 'messageAsync' (table expected, got nil)`. A string option of another type raises `The option "<key>" of a dialog is a string, not a <type>.`, and a boolean option of another type raises `The option "<key>" of a dialog is a boolean, not a <type>.`. Every function takes the `owner`, `cancel` and `timeout` of a dialog, as [promises](#promises) describes.
 
+### systemDialogs.supported()
+
+Whether the native part of the plugin runs on this platform. Without it every call fails with the code `noHandler`.
+
 ### systemDialogs.messageAsync(options)
 
 Shows a message with one to three buttons. It returns a promise whose `await` gives the button that the person pressed, counted from 1 in the order of `buttons`. It gives `nil` when the person dismissed the message without a button, such as with Escape or the back button.

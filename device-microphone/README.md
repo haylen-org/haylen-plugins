@@ -66,6 +66,10 @@ Every function that talks to the native part returns a promise of a call of `hay
 
 The events of the plugin reach `deviceMicrophone.on(event, listener, options)`, which raises `The plugin "device-microphone" has no event "<event>". Its only event is "stopped".` for any other name.
 
+### deviceMicrophone.supported()
+
+Whether the native part of the plugin runs on this platform. Without it every call fails with the code `noHandler`.
+
 ### deviceMicrophone.startAsync(options)
 
 Starts the microphone and gives `{sampleRate, channels, stream}`, with one channel and the name of the audio stream. A recording that runs stops first, and the recording stops with the app that started it, also when the app restarts. The table `options` is optional:

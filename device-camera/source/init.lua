@@ -62,6 +62,11 @@ local function readSize(options, key, default)
     return value
 end
 
+-- Whether the native part runs on this platform. Without it every call fails with the code `noHandler`.
+function deviceCamera.supported()
+    return handle.native
+end
+
 -- Returns a promise whose `await` gives the list of the cameras, each `{id, name, facing}`, after it asked for the permission `camera` where the app does not hold it yet.
 function deviceCamera.camerasAsync()
     return handle:callAsync('cameras', {})

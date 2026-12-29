@@ -97,6 +97,10 @@ A place is a table with these fields, where a field that the device does not kno
 
 The events of the plugin reach `deviceLocation.on(event, listener, options)`, which raises `The plugin "device-location" has no event "<event>". Its events are "changed" and "stopped".` for any other name.
 
+### deviceLocation.supported()
+
+Whether the native part of the plugin runs on this platform. Without it every call fails with the code `noHandler`.
+
 ### deviceLocation.currentAsync(options)
 
 Asks for one fix and gives a place. The table `options` is optional:
