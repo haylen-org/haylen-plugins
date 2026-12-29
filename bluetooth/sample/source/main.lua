@@ -64,11 +64,11 @@ end
 function Sample:scan()
     self.devices = {}
     self:showDevices()
-    self:try('Scan', function() return bluetooth.scan({seconds = 8, owner = self}) end, function() self:log('The scan ended.') end)
+    self:try('Scan', function() return bluetooth.scanAsync({seconds = 8, owner = self}) end, function() self:log('The scan ended.') end)
 end
 
 function Sample:connect(device)
-    self:try('Connect', function() return bluetooth.connect(device.id, {timeout = 15}) end, function(result)
+    self:try('Connect', function() return bluetooth.connectAsync(device.id, {timeout = 15}) end, function(result)
         self.device = result.id
         self:log('Connected to ' .. (result.name or result.id) .. '.')
     end)
@@ -82,14 +82,14 @@ function Sample:discover()
     end
     local id = self.device
     haylen.spawn(function()
-        local services, message, failure = bluetooth.services(id):await()
+        local services, message, failure = bluetooth.servicesAsync(id):await()
         if failure then
             self:log('Services failed with the code "' .. tostring(failure.code) .. '": ' .. message)
             return
         end
         self.characteristics = {}
         for _, service in ipairs(services) do
-            local characteristics, _, failure = bluetooth.characteristics(id, service):await()
+            local characteristics, _, failure = bluetooth.characteristicsAsync(id, service):await()
             if failure then
                 self:log('Characteristics of ' .. service .. ' failed with the code "' .. tostring(failure.code) .. '": ' .. failure.message)
             end
@@ -124,7 +124,7 @@ end
 function Sample:readAll()
     local device = self.device
     for _, characteristic in ipairs(self:having('read')) do
-        self:try('Read', function() return bluetooth.read(device, characteristic.service, characteristic.uuid) end, function(result)
+        self:try('Read', function() return bluetooth.readAsync(device, characteristic.service, characteristic.uuid) end, function(result)
             self:log(characteristic.uuid .. ' reads ' .. hex(result.value))
         end)
     end
@@ -133,14 +133,14 @@ end
 function Sample:writeAll()
     local device = self.device
     for _, characteristic in ipairs(self:having('write')) do
-        self:try('Write', function() return bluetooth.write(device, characteristic.service, characteristic.uuid, '\1') end)
+        self:try('Write', function() return bluetooth.writeAsync(device, characteristic.service, characteristic.uuid, '\1') end)
     end
 end
 
 function Sample:subscribeAll(subscribed)
     local device = self.device
     local name = subscribed and 'Subscribe' or 'Unsubscribe'
-    local change = subscribed and bluetooth.subscribe or bluetooth.unsubscribe
+    local change = subscribed and bluetooth.subscribeAsync or bluetooth.unsubscribeAsync
     for _, characteristic in ipairs(self:having('notify')) do
         self:try(name, function() return change(device, characteristic.service, characteristic.uuid) end)
     end
@@ -149,7 +149,7 @@ end
 function Sample:disconnect()
     if self.device then
         local device = self.device
-        self:try('Disconnect', function() return bluetooth.disconnect(device) end)
+        self:try('Disconnect', function() return bluetooth.disconnectAsync(device) end)
     end
 end
 
@@ -171,7 +171,7 @@ function Sample:enter()
         {'Permission', function() self:try('Permission', bluetooth.permissionAsync, function(state) self:log('Permission: ' .. state) end) end},
         {'Ask', function() self:try('Ask', bluetooth.requestPermissionAsync, function(state) self:log('Ask: ' .. state) end) end},
         {'Scan', function() self:scan() end},
-        {'Stop the scan', function() self:try('Stop the scan', bluetooth.stopScan) end},
+        {'Stop the scan', function() self:try('Stop the scan', bluetooth.stopScanAsync) end},
         {'Services', function() self:discover() end},
         {'Read', function() self:readAll() end},
         {'Write', function() self:writeAll() end},
@@ -184,7 +184,7 @@ function Sample:enter()
         buttons[index] = ui.button{id = 'action' .. index, text = action[1], onClick = action[2]}
     end
 
-    local available = bluetooth.available and 'The native part runs here.' or ('The plugin has no native part on "' .. haylen.platform .. '", so its calls fail with "noHandler".')
+    local available = bluetooth.supported() and 'The native part runs here.' or ('The plugin has no native part on "' .. haylen.platform .. '", so its calls fail with "noHandler".')
     self.gui = ui.mount(ui.safeArea{ui.column{
         gap = 24,
         padding = 32,
@@ -198,13 +198,13 @@ function Sample:enter()
     -- Gamepads and TV remotes move the focus, so the first button starts with it.
     self.gui:command('action1', 'focus')
 
-    bluetooth.onFound(function(devices) self:found(devices) end, {owner = self})
-    bluetooth.onChanged(function(changes)
+    bluetooth.on('found', function(devices) self:found(devices) end, {owner = self})
+    bluetooth.on('changed', function(changes)
         for _, change in ipairs(changes) do
             self:log(change.characteristic .. ' notified ' .. hex(change.value))
         end
     end, {owner = self})
-    bluetooth.onDisconnected(function(event)
+    bluetooth.on('disconnected', function(event)
         if event.id == self.device then
             self.device = nil
         end

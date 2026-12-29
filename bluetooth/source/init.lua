@@ -5,8 +5,12 @@ local systemPermissions = require('system-permissions')
 local handle = bridge.plugin('bluetooth')
 local bluetooth = {}
 
+local kEvents = {changed = true, disconnected = true, found = true}
+
 -- Whether the native part runs on this platform. Without it every call fails with the code `noHandler`.
-bluetooth.available = handle.native
+function bluetooth.supported()
+    return handle.native
+end
 
 local permission = systemPermissions.declare('bluetooth', {'bluetooth'})
 
@@ -41,7 +45,7 @@ end
 
 local function deviceId(id, name, level)
     if type(id) ~= 'string' or id == '' then
-        error(string.format('The function "bluetooth.%s" takes the id of a device, a string that "onFound" gives.', name), level)
+        error(string.format('The function "bluetooth.%s" takes the id of a device, a string that the event "found" gives.', name), level)
     end
 
     return id
@@ -71,9 +75,9 @@ end
 
 local kScanKeys = {services = true, seconds = true, owner = true, cancel = true}
 
--- Scans for devices that advertise, and returns a promise whose `await` gives `{}` once the scan ends: after `seconds`, 10 by default, after `bluetooth.stopScan()`, or when its `owner` ends or its `cancel` is cancelled, which fail it with the code `cancelled`. The devices reach the listeners of `onFound`. On the web the browser shows its chooser instead, as the README describes.
-function bluetooth.scan(options)
-    options = checkKeys(options, kScanKeys, 'scan')
+-- Scans for devices that advertise, and returns a promise whose `await` gives `{}` once the scan ends: after `seconds`, 10 by default, after `bluetooth.stopScanAsync()`, or when its `owner` ends or its `cancel` is cancelled, which fail it with the code `cancelled`. The devices reach the listeners of the event `found`. On the web the browser shows its chooser instead, as the README describes.
+function bluetooth.scanAsync(options)
+    options = checkKeys(options, kScanKeys, 'scanAsync')
 
     if options.services ~= nil and type(options.services) ~= 'table' then
         error('The "services" of a scan are a list of UUIDs.', 2)
@@ -93,81 +97,74 @@ function bluetooth.scan(options)
 end
 
 -- Stops the scan that runs, whose call then gives `{}`. Returns a promise whose `await` gives `{}`.
-function bluetooth.stopScan()
+function bluetooth.stopScanAsync()
     return handle:callAsync('stopScan', {})
 end
 
 local kConnectKeys = {timeout = true}
 
 -- Connects to the device `id` and returns a promise whose `await` gives `{id, name}`. The option `timeout` gives up after its seconds, which also stops the attempt.
-function bluetooth.connect(id, options)
-    options = checkKeys(options, kConnectKeys, 'connect')
-    return handle:callAsync('connect', {id = deviceId(id, 'connect', 3)}, {timeout = options.timeout})
+function bluetooth.connectAsync(id, options)
+    options = checkKeys(options, kConnectKeys, 'connectAsync')
+    return handle:callAsync('connect', {id = deviceId(id, 'connectAsync', 3)}, {timeout = options.timeout})
 end
 
 -- Disconnects from the device `id`. Returns a promise whose `await` gives `{}`.
-function bluetooth.disconnect(id)
-    return handle:callAsync('disconnect', {id = deviceId(id, 'disconnect', 3)})
+function bluetooth.disconnectAsync(id)
+    return handle:callAsync('disconnect', {id = deviceId(id, 'disconnectAsync', 3)})
 end
 
 -- Returns a promise whose `await` gives the list of the UUIDs of the services of the connected device `id`.
-function bluetooth.services(id)
-    return handle:callAsync('services', {id = deviceId(id, 'services', 3)})
+function bluetooth.servicesAsync(id)
+    return handle:callAsync('services', {id = deviceId(id, 'servicesAsync', 3)})
 end
 
 -- Returns a promise whose `await` gives the list of the characteristics of a service of the connected device `id`, each `{uuid, properties}`, where `properties` lists `'read'`, `'write'`, `'writeWithoutResponse'`, `'notify'` and `'indicate'`.
-function bluetooth.characteristics(id, service)
-    return handle:callAsync('characteristics', {id = deviceId(id, 'characteristics', 3), service = uuid(service, 'service', 3)})
+function bluetooth.characteristicsAsync(id, service)
+    return handle:callAsync('characteristics', {id = deviceId(id, 'characteristicsAsync', 3), service = uuid(service, 'service', 3)})
 end
 
 -- Reads a characteristic and returns a promise whose `await` gives `{value}`, with the value as a string of bytes.
-function bluetooth.read(id, service, characteristic)
-    return handle:callAsync('read', target(id, service, characteristic, 'read'))
+function bluetooth.readAsync(id, service, characteristic)
+    return handle:callAsync('read', target(id, service, characteristic, 'readAsync'))
 end
 
 local kWriteKeys = {response = true}
 
 -- Writes the string of bytes `bytes` into a characteristic. The option `response`, `true` by default, waits for the device to confirm the write, and `false` writes without a response. Returns a promise whose `await` gives `{}`.
-function bluetooth.write(id, service, characteristic, bytes, options)
-    options = checkKeys(options, kWriteKeys, 'write')
+function bluetooth.writeAsync(id, service, characteristic, bytes, options)
+    options = checkKeys(options, kWriteKeys, 'writeAsync')
 
     if type(bytes) ~= 'string' then
-        error('The function "bluetooth.write" takes the value as a string of bytes.', 2)
+        error('The function "bluetooth.writeAsync" takes the value as a string of bytes.', 2)
     end
     if options.response ~= nil and type(options.response) ~= 'boolean' then
-        error('The option "response" of "bluetooth.write" is a boolean.', 2)
+        error('The option "response" of "bluetooth.writeAsync" is a boolean.', 2)
     end
 
-    local params = target(id, service, characteristic, 'write')
+    local params = target(id, service, characteristic, 'writeAsync')
     params.value = bridge.bytes(bytes)
     params.response = options.response ~= false
 
     return handle:callAsync('write', params)
 end
 
--- Turns on the notifications or indications of a characteristic, whose values reach the listeners of `onChanged`. Returns a promise whose `await` gives `{}`.
-function bluetooth.subscribe(id, service, characteristic)
-    return handle:callAsync('subscribe', target(id, service, characteristic, 'subscribe'))
+-- Turns on the notifications or indications of a characteristic, whose values reach the listeners of the event `changed`. Returns a promise whose `await` gives `{}`.
+function bluetooth.subscribeAsync(id, service, characteristic)
+    return handle:callAsync('subscribe', target(id, service, characteristic, 'subscribeAsync'))
 end
 
 -- Turns the notifications of a characteristic off. Returns a promise whose `await` gives `{}`.
-function bluetooth.unsubscribe(id, service, characteristic)
-    return handle:callAsync('unsubscribe', target(id, service, characteristic, 'unsubscribe'))
+function bluetooth.unsubscribeAsync(id, service, characteristic)
+    return handle:callAsync('unsubscribe', target(id, service, characteristic, 'unsubscribeAsync'))
 end
 
--- Calls `listener(devices)` once per frame with the list of the devices that the scan found since the frame before, each `{id, name, rssi, services, manufacturerData}`, and returns the connection that stops it.
-function bluetooth.onFound(listener, options)
-    return handle:on('found', listener, options)
-end
-
--- Calls `listener(changes)` once per frame with the list of the values that subscribed characteristics notified since the frame before, each `{id, service, characteristic, value}`, and returns the connection that stops it.
-function bluetooth.onChanged(listener, options)
-    return handle:on('changed', listener, options)
-end
-
--- Calls `listener({id, reason})` when a connected device disconnects, whether the app, the device or the radio ended the connection, and returns the connection that stops it.
-function bluetooth.onDisconnected(listener, options)
-    return handle:on('disconnected', listener, options)
+-- Calls `listener` with every event named `event` until `options.owner` ends, and returns the connection that stops it. The README lists the events with what each one hands over.
+function bluetooth.on(event, listener, options)
+    if not kEvents[event] then
+        error(string.format('The plugin "bluetooth" has no event "%s". Its events are "changed", "disconnected" and "found".', tostring(event)), 2)
+    end
+    return handle:on(event, listener, options)
 end
 
 return bluetooth

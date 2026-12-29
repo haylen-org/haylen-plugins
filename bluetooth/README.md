@@ -68,7 +68,7 @@ The permissions of Android 11 and earlier carry `maxSdkVersion="30"`. An app tha
 
 The page must be a secure context, served over HTTPS or from `localhost`, in a browser with Web Bluetooth. A page in a frame needs `allow="bluetooth"` on its frame. The web works differently from the other platforms:
 
-- A page never scans by itself. `scan` opens the chooser of the browser, which lists the nearby devices that advertise the services of the scan, or every device for a scan without services. The person picks one device, which reaches `onFound` alone, without `rssi` and `manufacturerData`, and the scan ends once the chooser closes. The option `seconds` changes nothing, and `stopScan` has nothing to stop.
+- A page never scans by itself. `scanAsync` opens the chooser of the browser, which lists the nearby devices that advertise the services of the scan, or every device for a scan without services. The person picks one device, which reaches the listeners of the event `found` alone, without `rssi` and `manufacturerData`, and the scan ends once the chooser closes. The option `seconds` changes nothing, and `stopScanAsync` has nothing to stop.
 - The browser shows the chooser only right after a press of the person, so the app scans from the press of a button, and a scan that comes later fails with the code `notAllowed`.
 - The page reaches only the services that the scan named, so a scan without services reaches no service of the device. The app names in `services` every service that it uses.
 - The id of a device belongs to the page, and the page reaches again only the devices that the person picked since it loaded.
@@ -77,9 +77,9 @@ The page must be a secure context, served over HTTPS or from `localhost`, in a b
 
 The engine part calls the Windows Runtime through C++/WinRT, whose headers come with the Windows SDK, so the machine that builds the app needs nothing else. Windows asks the person nothing before a desktop app uses Bluetooth Low Energy, so the permission is `granted` on a computer whose adapter has Bluetooth Low Energy, and `bluetooth.permissionAsync()` fails with the code `unsupported` and the reason without one. Windows works differently from the other platforms in some ways:
 
-- A scan listens actively, so the names that devices give in their scan responses reach the app. A device whose advertisement has no name reaches `onFound` once its scan response came, or a second after its first advertisement without one.
+- A scan listens actively, so the names that devices give in their scan responses reach the app. A device whose advertisement has no name reaches the listeners of the event `found` once its scan response came, or a second after its first advertisement without one.
 - Windows has no call that connects. A connection is a session of GATT that asks Windows to keep the device connected, and it answers once Windows connected the device, or fails with the code `connectFailed` after 30 seconds.
-- Windows has no call that disconnects either. The function `disconnect` lets go of the device and its session, after which Windows ends the connection unless another app holds the device. A device that ends the connection or goes out of range ends the session too, so the app connects again, as on the other platforms.
+- Windows has no call that disconnects either. The function `disconnectAsync` lets go of the device and its session, after which Windows ends the connection unless another app holds the device. A device that ends the connection or goes out of range ends the session too, so the app connects again, as on the other platforms.
 - Windows reads the services and the characteristics from the device each time the app asks. An operation that the device refuses, such as one on a characteristic that needs a paired device, fails with the code `failed`.
 
 ### Linux
@@ -87,8 +87,8 @@ The engine part calls the Windows Runtime through C++/WinRT, whose headers come 
 The engine part links libdbus, whose headers come with the package `libdbus-1-dev` of Debian and Ubuntu, or `dbus-devel` of Fedora, which the machine that builds the app needs. The computer that runs the app needs BlueZ, the service `bluetooth` of the system, which owns `org.bluez` on the system bus and which every Linux desktop with Bluetooth runs. BlueZ shows no prompt. The policy of BlueZ on the system bus decides which users reach it, and most desktops let every user of the session reach it, so the permission is `granted` while BlueZ runs with an adapter, and `denied` on a system whose policy refuses the user. Linux works differently from the other platforms in some ways:
 
 - BlueZ joins the discovery filters of every app of the computer, so it may report more devices than a scan asked for. The plugin passes on only the devices that advertise one of the services of the scan.
-- A device that an earlier scan of any app found and that BlueZ still sees reaches `onFound` as soon as the scan starts.
-- A connection belongs to the computer, not to the app, so a device that another app connected counts as connected, and `disconnect` ends the connection for every app. The event `onDisconnected` reaches the app only for the devices that it connected itself.
+- A device that an earlier scan of any app found and that BlueZ still sees reaches the listeners of the event `found` as soon as the scan starts.
+- A connection belongs to the computer, not to the app, so a device that another app connected counts as connected, and `disconnectAsync` ends the connection for every app. The event `disconnected` reaches the app only for the devices that it connected itself.
 - Only a daemon of the system bus that hangs while the plugin connects to it can hold the end of an app, up to the 25 seconds that libdbus waits for it. Every other wait ends with the app within about a tenth of a second.
 - A connection answers once BlueZ found the services of the device, and fails with the code `connectFailed` when that takes more than 30 seconds.
 - BlueZ gives the data of each maker apart, so `manufacturerData` holds the id and the bytes of the first maker that the device advertises.
@@ -110,7 +110,7 @@ The engine part links libdbus, whose headers come with the package `libdbus-1-de
 | --- | --- |
 | macOS in the desktop player | The desktop player, which `haylen app run` starts by default, has no `Info.plist` with the usage description of Bluetooth, and macOS ends a process that uses Bluetooth without it. The macOS app that `haylen app run --target macos` builds runs the Apple part. |
 
-On this platform the plugin has no native part, so `bluetooth.available` is `false` and every call fails with the code `noHandler`, `bluetooth.permissionAsync()` and `bluetooth.requestPermissionAsync()` among them.
+On this platform the plugin has no native part, so `bluetooth.supported()` is `false` and every call fails with the code `noHandler`, `bluetooth.permissionAsync()` and `bluetooth.requestPermissionAsync()` among them.
 
 ## Lua API
 
@@ -120,11 +120,13 @@ local bluetooth = require('bluetooth')
 
 A UUID of a service or a characteristic is a string, in its full form, such as `'0000180d-0000-1000-8000-00805f9b34fb'`, or in the short form of 4 or 8 hexadecimal digits that the Bluetooth SIG assigns, such as `'180d'`. The plugin answers every UUID in its full form in lowercase, so the app compares UUIDs as strings. A UUID that is neither form raises `The service "<value>" is not a UUID. Give 4 or 8 hexadecimal digits, or the full form such as "0000180d-0000-1000-8000-00805f9b34fb".`, and the same for a characteristic. A UUID that is no string raises `The service is a UUID string, such as "180d" or "0000180d-0000-1000-8000-00805f9b34fb".`, and the same for a characteristic.
 
-An id of a device that is no string or is empty raises `The function "bluetooth.<name>" takes the id of a device, a string that "onFound" gives.`, where `<name>` is the function, such as `connect`. A table `options` that is no table raises `The options of "bluetooth.<name>" are a table.`, and a key that the function does not take raises `Unknown option "<key>".`.
+An id of a device that is no string or is empty raises `The function "bluetooth.<name>" takes the id of a device, a string that the event "found" gives.`, where `<name>` is the function, such as `connectAsync`. A table `options` that is no table raises `The options of "bluetooth.<name>" are a table.`, and a key that the function does not take raises `Unknown option "<key>".`.
 
 Every call fails with the code `denied` when the person refused the permission, `poweredOff` while Bluetooth is off, `unsupported` on a device without Bluetooth Low Energy, `unknownDevice` for an id that names no device the system knows, `notConnected` for a device that is not connected or that disconnected during the call, `unknownService` and `unknownCharacteristic` for a UUID that the device lacks, and `failed` with the error of the device. An id stays valid after the scan that found it: Apple platforms find a device that an earlier scan found again, and Android takes the address of any device, so a device that is out of range fails to connect with the code `connectFailed` or `timeout` instead.
 
-### bluetooth.available
+The events of the plugin reach `bluetooth.on(event, listener, options)`, which raises `The plugin "bluetooth" has no event "<event>". Its events are "changed", "disconnected" and "found".` for any other name.
+
+### bluetooth.supported()
 
 Whether the native part of the plugin runs on this platform. Without it every call fails with the code `noHandler`.
 
@@ -146,7 +148,7 @@ end)
 
 Asks the person for the permission `bluetooth` with the prompt of the system while the state is `'prompt'`, and returns a promise of a call of `haylen.bridge`, whose `await` gives the state that the person left. Any other state answers at once, without a prompt. A platform without the capability, or a project that lacks what the prompt needs, such as the `NSBluetoothAlwaysUsageDescription` of the `Info.plist`, fails it with the code `unsupported`, the reason and, for the project, `data.missing`.
 
-Every call but `stopScan` and `disconnect` asks for the permission first where the app does not hold it yet, so an app asks itself only to pick the moment. A call that the person refused fails with the code `denied` and the sentence `The person has not allowed Bluetooth. Ask for it with "bluetooth.requestPermissionAsync('bluetooth')", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.`, and a call whose project lacks a requirement fails with the code `unsupported` and `data.missing`.
+Every call but `stopScanAsync` and `disconnectAsync` asks for the permission first where the app does not hold it yet, so an app asks itself only to pick the moment. A call that the person refused fails with the code `denied` and the sentence `The person has not allowed Bluetooth. Ask for it with "bluetooth.requestPermissionAsync('bluetooth')", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.`, and a call whose project lacks a requirement fails with the code `unsupported` and `data.missing`.
 
 ```lua
 local async = require('async')
@@ -158,9 +160,9 @@ async.spawn(function()
 end)
 ```
 
-### bluetooth.scan(options)
+### bluetooth.scanAsync(options)
 
-Scans for devices that advertise and returns a promise whose `await` gives `{}` once the scan ends. Each device that the scan finds reaches the listeners of `onFound` once per scan. A scan that starts ends the one that runs, whose call then gives `{}`. The table `options` is optional:
+Scans for devices that advertise and returns a promise whose `await` gives `{}` once the scan ends. Each device that the scan finds reaches the listeners of the event `found` once per scan. A scan that starts ends the one that runs, whose call then gives `{}`. The table `options` is optional:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -177,37 +179,37 @@ local scene = require('haylen.scene')
 
 scene.push({
     enter = function(self)
-        bluetooth.onFound(function(devices)
+        bluetooth.on('found', function(devices)
             for _, device in ipairs(devices) do
                 print('Found ' .. (device.name or device.id) .. '.')
             end
         end, {owner = self})
-        bluetooth.scan({services = {'180d'}, seconds = 5, owner = self})
+        bluetooth.scanAsync({services = {'180d'}, seconds = 5, owner = self})
     end,
 })
 ```
 
-### bluetooth.stopScan()
+### bluetooth.stopScanAsync()
 
 Stops the scan that runs, whose call then gives `{}`. Returns a promise whose `await` gives `{}`.
 
-### bluetooth.connect(id, options)
+### bluetooth.connectAsync(id, options)
 
 Connects to the device `id` that a scan found, and returns a promise whose `await` gives `{id, name}`. A device that is connected already answers at once. The table `options` takes `timeout`, the seconds after which the call fails with the code `timeout` and the attempt stops, since Apple platforms keep trying to connect until the app gives up. The call fails with the code `connectFailed` when the device does not connect.
 
-### bluetooth.disconnect(id)
+### bluetooth.disconnectAsync(id)
 
 Disconnects from the device `id`, and returns a promise whose `await` gives `{}` once it disconnected. A device that is not connected answers at once.
 
-### bluetooth.services(id)
+### bluetooth.servicesAsync(id)
 
 Returns a promise whose `await` gives the list of the UUIDs of the services of the connected device `id`.
 
-### bluetooth.characteristics(id, service)
+### bluetooth.characteristicsAsync(id, service)
 
 Returns a promise whose `await` gives the list of the characteristics of the service `service` of the connected device `id`, each `{uuid, properties}`, where `properties` lists what the characteristic allows: `'read'`, `'write'`, `'writeWithoutResponse'`, `'notify'` and `'indicate'`.
 
-### bluetooth.read(id, service, characteristic)
+### bluetooth.readAsync(id, service, characteristic)
 
 Reads the value of a characteristic, and returns a promise whose `await` gives `{value}`, with the value as a string of bytes.
 
@@ -217,38 +219,38 @@ local bluetooth = require('bluetooth')
 
 -- Reads the level of the battery service, one byte from 0 to 100.
 async.spawn(function()
-    local result, message = bluetooth.read(deviceId, '180f', '2a19'):await()
+    local result, message = bluetooth.readAsync(deviceId, '180f', '2a19'):await()
     print(result and ('The battery is at ' .. result.value:byte() .. ' percent.') or message)
 end)
 ```
 
-### bluetooth.write(id, service, characteristic, bytes, options)
+### bluetooth.writeAsync(id, service, characteristic, bytes, options)
 
-Writes the string of bytes `bytes` into a characteristic, and returns a promise whose `await` gives `{}`. The table `options` takes `response`, `true` by default, which waits until the device confirms the write, while `false` writes without a response, for a characteristic that allows `writeWithoutResponse`. A value that is not a string raises `The function "bluetooth.write" takes the value as a string of bytes.`, and a `response` that is no boolean raises `The option "response" of "bluetooth.write" is a boolean.`.
+Writes the string of bytes `bytes` into a characteristic, and returns a promise whose `await` gives `{}`. The table `options` takes `response`, `true` by default, which waits until the device confirms the write, while `false` writes without a response, for a characteristic that allows `writeWithoutResponse`. A value that is not a string raises `The function "bluetooth.writeAsync" takes the value as a string of bytes.`, and a `response` that is no boolean raises `The option "response" of "bluetooth.writeAsync" is a boolean.`.
 
 ```lua
 local bluetooth = require('bluetooth')
 
 -- Turns a light on, with the byte 1, without waiting for an answer.
-bluetooth.write(deviceId, lightService, switchCharacteristic, '\1', {response = false})
+bluetooth.writeAsync(deviceId, lightService, switchCharacteristic, '\1', {response = false})
 ```
 
-### bluetooth.subscribe(id, service, characteristic), bluetooth.unsubscribe(id, service, characteristic)
+### bluetooth.subscribeAsync(id, service, characteristic), bluetooth.unsubscribeAsync(id, service, characteristic)
 
-Turn on or off the notifications of a characteristic, or its indications when it only indicates, and return a promise whose `await` gives `{}`. The values that a characteristic sends while it is subscribed reach the listeners of `onChanged`. A characteristic that neither notifies nor indicates fails with the code `notSupported`.
+Turn on or off the notifications of a characteristic, or its indications when it only indicates, and return a promise whose `await` gives `{}`. The values that a characteristic sends while it is subscribed reach the listeners of the event `changed`. A characteristic that neither notifies nor indicates fails with the code `notSupported`.
 
-### bluetooth.onFound(listener, options)
+### bluetooth.on('found', listener, options)
 
 Calls `listener(devices)` once per frame with the list of the devices that the scan found since the frame before, and returns the connection of the listener, whose `disconnect()` stops it. Each device is `{id, name, rssi, services, manufacturerData}`: its id, the name that it advertises, or `nil`, the strength of its signal in dBm, the UUIDs of the services that it advertises, and the data of its maker as a string of bytes that starts with the id of the company in little endian, or `nil`. The table `options` takes the `owner` of the listener.
 
-### bluetooth.onChanged(listener, options)
+### bluetooth.on('changed', listener, options)
 
 Calls `listener(changes)` once per frame with the list of the values that subscribed characteristics sent since the frame before, each `{id, service, characteristic, value}`, with the value as a string of bytes, and returns the connection of the listener. The table `options` takes the `owner` of the listener.
 
 ```lua
 local bluetooth = require('bluetooth')
 
-bluetooth.onChanged(function(changes)
+bluetooth.on('changed', function(changes)
     for _, change in ipairs(changes) do
         if change.characteristic == '00002a37-0000-1000-8000-00805f9b34fb' then
             print('The heart beats ' .. change.value:byte(2) .. ' times a minute.')
@@ -257,7 +259,7 @@ bluetooth.onChanged(function(changes)
 end)
 ```
 
-### bluetooth.onDisconnected(listener, options)
+### bluetooth.on('disconnected', listener, options)
 
 Calls `listener({id, reason})` when a connected device disconnects, because the app disconnected, the device ended the connection, it went out of range or Bluetooth turned off, and returns the connection of the listener. The table `options` takes the `owner` of the listener.
 
