@@ -18,7 +18,7 @@ class WebViewEvents final {
     // Sends the event `name` of the plugin with its JSON, which the app hears on the node as `nativeEvent`.
     void send(std::string_view name, const nlohmann::json& data) const;
     void ready() const;
-    void fail(std::string_view message) const;
+    void fail(std::string_view code, std::string_view message) const;
     // Tells that the page took the focus of the keyboard, such as with a click, so the node takes the focus of its GUI.
     void focused() const;
     void blurred() const;
@@ -26,7 +26,7 @@ class WebViewEvents final {
     void focusLeft(bool forward) const;
 
   private:
-    void report(std::uint32_t kind, std::string_view name, std::string_view data, std::string_view text) const;
+    void report(std::uint32_t kind, std::string_view name, std::string_view data, std::string_view code, std::string_view message) const;
 
     WebViewBridge bridge;
     haylen::core::ContractCallback callback;

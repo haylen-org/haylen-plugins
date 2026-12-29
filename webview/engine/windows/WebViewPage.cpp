@@ -127,7 +127,7 @@ struct WebViewPage::State : std::enable_shared_from_this<State> {
 
     void created(HRESULT result, ICoreWebView2Environment* created) {
         if (FAILED(result) || created == nullptr) {
-            events->fail(runtimeMissing(result));
+            events->fail("unsupported", runtimeMissing(result));
             return;
         }
         environment = created;
@@ -144,7 +144,7 @@ struct WebViewPage::State : std::enable_shared_from_this<State> {
 
     void attached(HRESULT result, ICoreWebView2Controller* given) {
         if (FAILED(result) || given == nullptr) {
-            events->fail("WebView2 made no view: error " + std::to_string(static_cast<long>(result)) + ".");
+            events->fail("failed", "WebView2 made no view: error " + std::to_string(static_cast<long>(result)) + ".");
             return;
         }
         controller = given;

@@ -51,7 +51,7 @@ final class WebViewPage: NSObject, HaylenView, WKNavigationDelegate, WKUIDelegat
         }
         #endif
         observe()
-        request.send("attached", data: ["view": request.id])
+        request.emit("attached", data: ["view": request.id])
         load(settings.page)
     }
 
@@ -69,7 +69,7 @@ final class WebViewPage: NSObject, HaylenView, WKNavigationDelegate, WKUIDelegat
         settings = WebViewSettings(params)
     }
 
-    func dispose() {
+    func release() {
         observations.removeAll()
         web.configuration.userContentController.removeScriptMessageHandler(forName: Self.channel)
         web.stopLoading()
@@ -81,7 +81,7 @@ final class WebViewPage: NSObject, HaylenView, WKNavigationDelegate, WKUIDelegat
         switch page {
         case .url(let address):
             guard let url = URL(string: address) else {
-                request.send("loadFailed", data: ["url": address, "code": "invalidAddress", "message": "The address \"\(address)\" is no address that a web view opens."])
+                request.emit("loadFailed", data: ["url": address, "code": "invalidAddress", "message": "The address \"\(address)\" is no address that a web view opens."])
                 return
             }
             web.load(URLRequest(url: url))
@@ -146,12 +146,12 @@ final class WebViewPage: NSObject, HaylenView, WKNavigationDelegate, WKUIDelegat
         observations = [
             web.observe(\.url) { [weak self] web, _ in
                 MainActor.assumeIsolated {
-                    self?.request.send("urlChanged", data: ["url": web.url?.absoluteString ?? ""])
+                    self?.request.emit("urlChanged", data: ["url": web.url?.absoluteString ?? ""])
                 }
             },
             web.observe(\.title) { [weak self] web, _ in
                 MainActor.assumeIsolated {
-                    self?.request.send("titleChanged", data: ["title": web.title ?? ""])
+                    self?.request.emit("titleChanged", data: ["title": web.title ?? ""])
                 }
             },
             web.observe(\.canGoBack) { [weak self] _, _ in
@@ -168,7 +168,7 @@ final class WebViewPage: NSObject, HaylenView, WKNavigationDelegate, WKUIDelegat
     }
 
     private func sendNavigation() {
-        request.send("navigation", data: ["canGoBack": web.canGoBack, "canGoForward": web.canGoForward])
+        request.emit("navigation", data: ["canGoBack": web.canGoBack, "canGoForward": web.canGoForward])
     }
 
     // Refuses an address outside the list and opens it in the browser of the system when the view asks for it.
@@ -181,7 +181,7 @@ final class WebViewPage: NSObject, HaylenView, WKNavigationDelegate, WKUIDelegat
             UIApplication.shared.open(url)
             #endif
         }
-        request.send("urlBlocked", data: ["url": url.absoluteString, "opened": opened])
+        request.emit("urlBlocked", data: ["url": url.absoluteString, "opened": opened])
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
@@ -211,11 +211,11 @@ final class WebViewPage: NSObject, HaylenView, WKNavigationDelegate, WKUIDelegat
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        request.send("loadStarted", data: ["url": webView.url?.absoluteString ?? ""])
+        request.emit("loadStarted", data: ["url": webView.url?.absoluteString ?? ""])
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        request.send("loaded", data: ["url": webView.url?.absoluteString ?? ""])
+        request.emit("loaded", data: ["url": webView.url?.absoluteString ?? ""])
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
@@ -230,7 +230,7 @@ final class WebViewPage: NSObject, HaylenView, WKNavigationDelegate, WKUIDelegat
         let failure = error as NSError
         let code = failure.domain == NSURLErrorDomain && failure.code == NSURLErrorCancelled ? "cancelled" : "loadFailed"
         let url = failure.userInfo[NSURLErrorFailingURLStringErrorKey] as? String ?? webView.url?.absoluteString ?? ""
-        request.send("loadFailed", data: ["url": url, "code": code, "message": failure.localizedDescription])
+        request.emit("loadFailed", data: ["url": url, "code": code, "message": failure.localizedDescription])
     }
 
     // Takes the messages of the main frame of a page that the list allows, so a frame of another site inside the page sends nothing to the app.
@@ -238,6 +238,6 @@ final class WebViewPage: NSObject, HaylenView, WKNavigationDelegate, WKUIDelegat
         guard message.frameInfo.isMainFrame, let text = message.body as? String, let url = web.url, settings.allows(url) else {
             return
         }
-        request.send("message", data: ["text": text, "url": url.absoluteString])
+        request.emit("message", data: ["text": text, "url": url.absoluteString])
     }
 }

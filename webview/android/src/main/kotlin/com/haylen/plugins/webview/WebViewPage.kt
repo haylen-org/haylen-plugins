@@ -33,7 +33,7 @@ class WebViewPage private constructor(private val request: HaylenViewRequest, pr
 
     init {
         configure()
-        request.send("attached", JSONObject().put("view", request.id()))
+        request.emit("attached", JSONObject().put("view", request.id()))
         load(settings.page)
     }
 
@@ -43,7 +43,7 @@ class WebViewPage private constructor(private val request: HaylenViewRequest, pr
         settings = WebViewSettings(params)
     }
 
-    override fun dispose() {
+    override fun release() {
         files.close()
         web.stopLoading()
         web.destroy()
@@ -113,7 +113,7 @@ class WebViewPage private constructor(private val request: HaylenViewRequest, pr
         if (!isMainFrame || !settings.allows(origin)) {
             return
         }
-        request.send("message", JSONObject().put("text", text).put("url", web.url ?: ""))
+        request.emit("message", JSONObject().put("text", text).put("url", web.url ?: ""))
     }
 
     // Refuses an address outside the list and opens it in the browser of the system when the view asks for it.
@@ -128,14 +128,14 @@ class WebViewPage private constructor(private val request: HaylenViewRequest, pr
                 false
             }
         }
-        request.send("urlBlocked", JSONObject().put("url", uri.toString()).put("opened", opened))
+        request.emit("urlBlocked", JSONObject().put("url", uri.toString()).put("opened", opened))
     }
 
     // Reports the end of a load that a stop or another page ends early, for which the WebView reports a finished page.
     private fun cancel() {
         val url = loading ?: asked ?: return
         ended()
-        request.send("loadFailed", JSONObject().put("url", url).put("code", "cancelled").put("message", "The load of the page was stopped."))
+        request.emit("loadFailed", JSONObject().put("url", url).put("code", "cancelled").put("message", "The load of the page was stopped."))
     }
 
     private fun ended() {
@@ -144,7 +144,7 @@ class WebViewPage private constructor(private val request: HaylenViewRequest, pr
     }
 
     private fun sendNavigation() {
-        request.send("navigation", JSONObject().put("canGoBack", web.canGoBack()).put("canGoForward", web.canGoForward()))
+        request.emit("navigation", JSONObject().put("canGoBack", web.canGoBack()).put("canGoForward", web.canGoForward()))
     }
 
     private inner class Client : WebViewClient() {
@@ -167,7 +167,7 @@ class WebViewPage private constructor(private val request: HaylenViewRequest, pr
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             asked = null
             loading = url
-            request.send("loadStarted", JSONObject().put("url", url))
+            request.emit("loadStarted", JSONObject().put("url", url))
         }
 
         // The WebView also reports a finished page after a load that failed or stopped and after a step to an anchor, which starts no load.
@@ -176,7 +176,7 @@ class WebViewPage private constructor(private val request: HaylenViewRequest, pr
                 return
             }
             ended()
-            request.send("loaded", JSONObject().put("url", url))
+            request.emit("loaded", JSONObject().put("url", url))
         }
 
         override fun onReceivedError(view: WebView, target: WebResourceRequest, error: WebResourceError) {
@@ -184,18 +184,18 @@ class WebViewPage private constructor(private val request: HaylenViewRequest, pr
                 return
             }
             ended()
-            request.send("loadFailed", JSONObject().put("url", target.url.toString()).put("code", "loadFailed").put("message", error.description.toString()))
+            request.emit("loadFailed", JSONObject().put("url", target.url.toString()).put("code", "loadFailed").put("message", error.description.toString()))
         }
 
         override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
-            request.send("urlChanged", JSONObject().put("url", url))
+            request.emit("urlChanged", JSONObject().put("url", url))
             sendNavigation()
         }
     }
 
     private inner class Chrome : WebChromeClient() {
         override fun onReceivedTitle(view: WebView, title: String?) {
-            request.send("titleChanged", JSONObject().put("title", title ?: ""))
+            request.emit("titleChanged", JSONObject().put("title", title ?: ""))
         }
     }
 

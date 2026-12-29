@@ -107,7 +107,7 @@ class WebViewFrame {
         this.element.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads");
         this.element.style.cssText = `border:0;width:100%;height:100%;display:block;background:${this.settings.transparent ? "transparent" : "#ffffff"};`;
         this.element.addEventListener("load", () => this.loaded());
-        request.send("attached", { view: request.id });
+        request.emit("attached", { view: request.id });
         this.load(this.settings.page || { url: "about:blank" });
     }
 
@@ -117,11 +117,11 @@ class WebViewFrame {
             setParams: (params) => {
                 this.settings = params;
             },
-            dispose: () => this.dispose(),
+            release: () => this.release(),
         };
     }
 
-    dispose() {
+    release() {
         for (const port of this.files.values()) {
             port.postMessage({ status: 410, type: "text/plain", bytes: null });
         }
@@ -150,7 +150,7 @@ class WebViewFrame {
 
     started(url) {
         this.loading = url;
-        this.request.send("loadStarted", { url });
+        this.request.emit("loadStarted", { url });
     }
 
     // Reports the end of a load that a stop or another page ends early, after which the frame sends no event.
@@ -160,7 +160,7 @@ class WebViewFrame {
         }
         const url = this.loading;
         this.loading = null;
-        this.request.send("loadFailed", { url, code: "cancelled", message: "The load of the page was stopped." });
+        this.request.emit("loadFailed", { url, code: "cancelled", message: "The load of the page was stopped." });
     }
 
     // Reports the start of a load that the page of the package began itself, such as a link, a reload or a step in the history.
@@ -232,12 +232,12 @@ class WebViewFrame {
         const target = this.sameOriginWindow();
         const url = this.address();
         this.loading = null;
-        this.request.send("urlChanged", { url });
+        this.request.emit("urlChanged", { url });
         if (target) {
             target.addEventListener("pagehide", this.leave);
-            this.request.send("titleChanged", { title: target.document.title });
+            this.request.emit("titleChanged", { title: target.document.title });
         }
-        this.request.send("loaded", { url });
+        this.request.emit("loaded", { url });
     }
 
     // Takes the messages of the page of the frame that the list allows.
@@ -249,7 +249,7 @@ class WebViewFrame {
             return true;
         }
         if (this.sameOriginWindow() || this.allows(event.origin)) {
-            this.request.send("message", { text: event.data.haylenWebView, url: this.address() });
+            this.request.emit("message", { text: event.data.haylenWebView, url: this.address() });
         }
         return true;
     }
@@ -280,7 +280,7 @@ class WebViewFrame {
     // Refuses an address outside the list, and opens it in a tab of the browser when the view asks for it.
     block(url) {
         const opened = this.settings.external !== "block" && window.open(url, "_blank", "noopener") !== null;
-        this.request.send("urlBlocked", { url, opened });
+        this.request.emit("urlBlocked", { url, opened });
     }
 
     // Answers the service worker with the text of the page at the folder of its base, or asks the Lua of the app for a file of the package.
@@ -291,7 +291,7 @@ class WebViewFrame {
         }
         this.next += 1;
         this.files.set(this.next, port);
-        this.request.send("fileRequested", { request: this.next, path });
+        this.request.emit("fileRequested", { request: this.next, path });
     }
 
     respond(id, status, type, bytes) {

@@ -20,7 +20,7 @@ final class WebViewSchemeHandler: NSObject, WKURLSchemeHandler {
         next += 1
         tasks[next] = task
         let path = url.path.hasPrefix("/") ? String(url.path.dropFirst()) : url.path
-        request.send("fileRequested", data: ["request": next, "path": path])
+        request.emit("fileRequested", data: ["request": next, "path": path])
     }
 
     func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {

@@ -78,7 +78,7 @@ end
 -- The right half of the lower half of the first page, in units of the UI from the corner of the screen, as `view:show` takes a rectangle.
 function Sample:secondPlace(area)
     local visible = viewport.visibleRect()
-    local _, unit = ui.scale()
+    local unit = ui.scaling().units
     return {
         left = (area.x + area.width / 2 - visible.x) / unit,
         top = (area.y + area.height / 2 - visible.y) / unit,

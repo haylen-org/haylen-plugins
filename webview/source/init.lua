@@ -162,9 +162,9 @@ function WebView:node(properties)
     if node.focusable == nil then
         node.focusable = true
     end
-    node.onFailed = function(event)
+    node.onFail = function(event)
         self:detach()
-        self.signals.failed:emit({message = event.message})
+        self.signals.failed:emit({code = event.code, message = event.message})
     end
     -- A node that the app builds again takes the page of the node it replaces, so only the end of the last node of the view ends the page.
     local place = {}
@@ -178,7 +178,7 @@ function WebView:node(properties)
         end
     end
     node.onNativeEvent = function(event)
-        self:receive(event.kind, event.data and json.decode(event.data) or {})
+        self:receive(event.kind, event.data or {})
     end
     return ui.nativeView(node)
 end

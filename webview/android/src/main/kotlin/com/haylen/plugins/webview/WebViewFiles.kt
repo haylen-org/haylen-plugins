@@ -19,7 +19,7 @@ class WebViewFiles(private val request: HaylenViewRequest) {
         val id = next.incrementAndGet()
         val answer = CompletableFuture<WebResourceResponse>()
         waiting[id] = answer
-        request.send("fileRequested", JSONObject().put("request", id).put("path", path))
+        request.emit("fileRequested", JSONObject().put("request", id).put("path", path))
         return try {
             answer.get(WAIT_SECONDS, TimeUnit.SECONDS)
         } catch (timeout: TimeoutException) {

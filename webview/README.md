@@ -125,7 +125,7 @@ The properties are read-only.
 | `titleChanged` | `{title}` | The title of the page changed. |
 | `urlBlocked` | `{url, opened}` | The page tried to open an address outside `allow`, in its frame or in a new window. The field `opened` tells whether the browser of the system opened it. |
 | `message` | `{data, url}` | The page sent a value with `window.haylen.postMessage`, with the address of the page. |
-| `failed` | `{message}` | The view could not show, such as a platform without the web view it needs. |
+| `failed` | `{code, message}` | The view could not show, such as with the code `unsupported` on a platform without the web view it needs. |
 
 ## The page
 
