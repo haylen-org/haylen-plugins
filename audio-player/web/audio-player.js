@@ -238,7 +238,7 @@ export default class AudioPlayerPlugin {
         this.current.currentTime = position;
         this.playing = play;
         if (play) {
-            this.start();
+            this.playCurrent();
         } else {
             this.current.pause();
         }
@@ -247,7 +247,7 @@ export default class AudioPlayerPlugin {
     }
 
     // A browser refuses to play before the person touched, clicked or pressed a key on the page, which the app hears as a failure with the code "denied".
-    start() {
+    playCurrent() {
         this.current.play().catch((error) => {
             if (error.name === "AbortError") {
                 return;
@@ -296,7 +296,7 @@ export default class AudioPlayerPlugin {
             return;
         }
         this.playing = true;
-        this.start();
+        this.playCurrent();
         this.changed();
     }
 
