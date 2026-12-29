@@ -1,6 +1,6 @@
 // The microphone that the browser simulates records once the person allows it and its level follows its beeps, and a microphone that the person refused fails with its reason.
 export default class DeviceMicrophoneTests {
-    static kStart = 'The call "deviceMicrophone.start({owner = self})"';
+    static kStart = 'The call "deviceMicrophone.startAsync({owner = self})"';
     static kSilence = "Level 0.000";
 
     // The settings of the site hold the answer of the person, which the test gives through the debugging protocol.

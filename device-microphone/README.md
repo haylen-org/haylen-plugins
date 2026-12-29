@@ -64,16 +64,18 @@ local deviceMicrophone = require('device-microphone')
 
 Every function that talks to the native part returns a promise of a call of `haylen.bridge`, whose `await` inside a coroutine gives the answer, or `nil`, the message and a failure with `code`, `message` and `data`. A start asks for the permission `microphone` where the app does not hold it yet, the way `deviceMicrophone.requestPermissionAsync()` does. The Lua API of every app that starts stops a recording that an earlier app left running, and on the desktops a recording ends with its app, while its stream stays for the next one.
 
-### deviceMicrophone.start(options)
+The events of the plugin reach `deviceMicrophone.on(event, listener, options)`, which raises `The plugin "device-microphone" has no event "<event>". Its only event is "stopped".` for any other name.
+
+### deviceMicrophone.startAsync(options)
 
 Starts the microphone and gives `{sampleRate, channels, stream}`, with one channel and the name of the audio stream. A recording that runs stops first, and the recording stops with the app that started it, also when the app restarts. The table `options` is optional:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `sampleRate` | integer | `48000` | The rate of the samples in hertz, from 8000 to 192000, such as 16000 for speech. The plugin converts the input of the device to it. |
-| `owner` | table or userdata | none | The owner whose end stops the microphone, such as a scene. Without it the microphone runs until `deviceMicrophone.stop()`. |
+| `owner` | table or userdata | none | The owner whose end stops the microphone, such as a scene. Without it the microphone runs until `deviceMicrophone.stopAsync()`. |
 
-An unknown key raises `Unknown option "<key>".`, another rate raises `The option "sampleRate" of "deviceMicrophone.start" is an integer of hertz from 8000 to 192000.`, and an owner that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.`.
+An unknown key raises `Unknown option "<key>".`, another rate raises `The option "sampleRate" of "deviceMicrophone.startAsync" is an integer of hertz from 8000 to 192000.`, and an owner that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.`.
 
 ```lua
 local deviceMicrophone = require('device-microphone')
@@ -83,14 +85,14 @@ local scene = require('haylen.scene')
 scene.push({
     enter = function(self)
         haylen.spawn(function()
-            local started, message = deviceMicrophone.start({sampleRate = 16000, owner = self}):await()
+            local started, message = deviceMicrophone.startAsync({sampleRate = 16000, owner = self}):await()
             print(started and 'Recording at ' .. started.sampleRate .. ' Hz.' or message)
         end, {owner = self})
     end,
 })
 ```
 
-### deviceMicrophone.stop()
+### deviceMicrophone.stopAsync()
 
 Stops the microphone. A microphone that does not run stops nothing, and the call still answers.
 
@@ -123,14 +125,14 @@ scene.push({
 })
 ```
 
-### deviceMicrophone.onStopped(listener, options)
+### deviceMicrophone.on('stopped', listener, options)
 
 Calls `listener({message, code})` when the recording stops by itself while it runs, such as when a headset is plugged in or out or the person unplugs the microphone, with the code `microphoneFailed`, and returns the connection of the listener, whose `disconnect()` stops it. The table `options` takes `owner`.
 
 ```lua
 local deviceMicrophone = require('device-microphone')
 
-deviceMicrophone.onStopped(function(stopped)
+deviceMicrophone.on('stopped', function(stopped)
     print('The microphone stopped: ' .. stopped.message)
 end)
 ```
@@ -176,7 +178,7 @@ end)
 | `denied` | One of the two refusal sentences of [`deviceMicrophone.requestPermissionAsync()`](#devicemicrophonerequestpermissionasync). | The person refused the microphone. |
 | `unsupported` | The reason, such as `Apple TV gives apps a microphone from tvOS 17 on.` or `This device has no microphone.`, with `data.missing` for a requirement that the project lacks. | The platform or the device has no microphone for the app. |
 | `microphoneFailed` | The reason of the system, such as `The microphone cannot record mono samples at <rate> Hz.` | The microphone did not start, or stopped while it ran. |
-| `cancelled` | `The person closed the picker of the Continuity Camera without a device.` or `The microphone stopped or started again before this start ended.` | The person closed the picker of tvOS, or a `deviceMicrophone.stop()` or another `deviceMicrophone.start()` came while a start still waited for the permission or the microphone, on Apple platforms, Android and the web. |
+| `cancelled` | `The person closed the picker of the Continuity Camera without a device.` or `The microphone stopped or started again before this start ended.` | The person closed the picker of tvOS, or a `deviceMicrophone.stopAsync()` or another `deviceMicrophone.startAsync()` came while a start still waited for the permission or the microphone, on Apple platforms, Android and the web. |
 
 ## Native API
 

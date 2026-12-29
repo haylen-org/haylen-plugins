@@ -8,6 +8,8 @@ local systemPermissions = require('system-permissions')
 local handle = bridge.plugin('device-microphone')
 local deviceMicrophone = {}
 
+local kEvents = {stopped = true}
+
 local permission = systemPermissions.declare('device-microphone', {'microphone'})
 
 local kDefaultRate = 48000
@@ -54,7 +56,7 @@ local function tie(owner)
 end
 
 -- Starts the microphone, whose mono samples at `options.sampleRate`, 48000 by default, reach the audio stream of `deviceMicrophone.stream()`, and `options.owner` ends the recording together with itself. Returns a promise whose `await` gives `{sampleRate, channels, stream}`.
-function deviceMicrophone.start(options)
+function deviceMicrophone.startAsync(options)
     options = options or {}
     for key in pairs(options) do
         if key ~= 'sampleRate' and key ~= 'owner' then
@@ -63,7 +65,7 @@ function deviceMicrophone.start(options)
     end
     local sampleRate = options.sampleRate or kDefaultRate
     if math.type(sampleRate) ~= 'integer' or sampleRate < 8000 or sampleRate > 192000 then
-        error('The option "sampleRate" of "deviceMicrophone.start" is an integer of hertz from 8000 to 192000.', 2)
+        error('The option "sampleRate" of "deviceMicrophone.startAsync" is an integer of hertz from 8000 to 192000.', 2)
     end
     if options.owner ~= nil and type(options.owner) ~= 'table' and type(options.owner) ~= 'userdata' then
         error('An owner must be a table or a userdata, not ' .. type(options.owner) .. '.', 2)
@@ -76,7 +78,7 @@ function deviceMicrophone.start(options)
 end
 
 -- Stops the microphone. Returns a promise.
-function deviceMicrophone.stop()
+function deviceMicrophone.stopAsync()
     release()
     return handle:callAsync('stop', {})
 end
@@ -108,15 +110,18 @@ function deviceMicrophone.level()
     return math.min(math.sqrt(squares / count), 1), math.min(peak, 1)
 end
 
--- Calls `listener({message, code})` when the recording stops by itself, such as when the input of the device changes, and returns the connection of the listener. The table `options` takes `owner`.
-function deviceMicrophone.onStopped(listener, options)
-    return handle:on('stopped', listener, options)
-end
-
 -- Returns a promise whose `await` gives the state of the permission `microphone`, without asking the person, or `nil`, the message and a failure with the code `unsupported` and `data.missing`. The name is optional, since the plugin owns one permission.
 deviceMicrophone.permissionAsync = permission.stateAsync
 
 -- Returns a promise whose `await` gives the state of the permission `microphone` that the person left, after the prompt of the system while the state is `prompt`, or `nil`, the message and a failure with the code `unsupported` and `data.missing`. The name is optional, since the plugin owns one permission.
 deviceMicrophone.requestPermissionAsync = permission.requestAsync
+
+-- Calls `listener` with every event named `event` until `options.owner` ends, and returns the connection that stops it. The README lists the events with what each one hands over.
+function deviceMicrophone.on(event, listener, options)
+    if not kEvents[event] then
+        error(string.format('The plugin "device-microphone" has no event "%s". Its only event is "stopped".', tostring(event)), 2)
+    end
+    return handle:on(event, listener, options)
+end
 
 return deviceMicrophone

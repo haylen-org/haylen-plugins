@@ -12,9 +12,9 @@ class DeviceMicrophoneTests : HaylenUiTestCase() {
         answerPermission("permission_allow_foreground_only_button", "permission_allow_button")
         waitFor("The call \"deviceMicrophone.requestPermissionAsync()\" answered \"granted\".")
         tap("Start at 16000 Hz")
-        waitForStart("The call \"deviceMicrophone.start({sampleRate = 16000, owner = self})\" answered {")
+        waitForStart("The call \"deviceMicrophone.startAsync({sampleRate = 16000, owner = self})\" answered {")
         tap("Start at 48000 Hz")
-        waitForStart("The call \"deviceMicrophone.start({owner = self})\" answered {")
+        waitForStart("The call \"deviceMicrophone.startAsync({owner = self})\" answered {")
         if (!isEmulator()) {
             waitUntil("The level of the microphone stays at zero.") {
                 val level = labelOf(elementStartingWith("Level "))
@@ -26,6 +26,6 @@ class DeviceMicrophoneTests : HaylenUiTestCase() {
         saveScreenshot("microphone")
         tap("Stop playing it back")
         tap("Stop the microphone")
-        waitForStart("The call \"deviceMicrophone.stop()\" answered ")
+        waitForStart("The call \"deviceMicrophone.stopAsync()\" answered ")
     }
 }

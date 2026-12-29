@@ -11,9 +11,9 @@ class DeviceMicrophoneTests: HaylenUiTestCase {
         answerAlert(.allow)
         waitFor(element("The call \"deviceMicrophone.requestPermissionAsync()\" answered \"granted\"."))
         tap("Start at 16000 Hz")
-        waitFor(element(startingWith: "The call \"deviceMicrophone.start({sampleRate = 16000, owner = self})\" answered {"))
+        waitFor(element(startingWith: "The call \"deviceMicrophone.startAsync({sampleRate = 16000, owner = self})\" answered {"))
         tap("Start at 48000 Hz")
-        waitFor(element(startingWith: "The call \"deviceMicrophone.start({owner = self})\" answered {"))
+        waitFor(element(startingWith: "The call \"deviceMicrophone.startAsync({owner = self})\" answered {"))
         // A room is never silent to a microphone, so the level rises above zero.
         let level = element(startingWith: "Level ")
         waitUntil("The level of the microphone stays at zero. It reads \"\(level.label)\".") {
@@ -24,7 +24,7 @@ class DeviceMicrophoneTests: HaylenUiTestCase {
         try saveScreenshot("microphone")
         tap("Stop playing it back")
         tap("Stop the microphone")
-        waitFor(element(startingWith: "The call \"deviceMicrophone.stop()\" answered "))
+        waitFor(element(startingWith: "The call \"deviceMicrophone.stopAsync()\" answered "))
 #endif
     }
 }
