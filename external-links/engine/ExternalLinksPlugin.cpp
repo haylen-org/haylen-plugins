@@ -14,7 +14,7 @@ void ExternalLinksPlugin::handle(const HaylenPlatformNativeCallsCall& call) {
     const nlohmann::json params = nlohmann::json::parse(text, nullptr, false);
     const auto found = params.find("url");
     if (!params.is_object() || found == params.end() || !found->is_string()) {
-        fail(call.id, "The method \"externalLinks.open\" needs the url as a string.", "invalidUrl");
+        fail(call.id, "The method \"externalLinks.openAsync\" needs the url as a string.", "invalidUrl");
         return;
     }
 

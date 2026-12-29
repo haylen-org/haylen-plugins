@@ -39,7 +39,7 @@ The plugin has no parameters.
 
 ## Setup
 
-The plugin needs nothing on any platform. On macOS, Windows and Linux the tooling builds the engine part of `engine/`, a plugin of the plugin contract of the engine, with CMake against the desktop SDK of the engine. Every app of the plugin on those platforms links it in, and the desktop player loads it as a library. It joins every engine of the app and answers `externalLinks.open` wherever no Swift part answers it, so it serves the desktop player, Windows and Linux.
+The plugin needs nothing on any platform. On macOS, Windows and Linux the tooling builds the engine part of `engine/`, a plugin of the plugin contract of the engine, with CMake against the desktop SDK of the engine. Every app of the plugin on those platforms links it in, and the desktop player loads it as a library. It joins every engine of the app and answers `externalLinks.openAsync` wherever no Swift part answers it, so it serves the desktop player, Windows and Linux.
 
 ## Lua API
 
@@ -47,7 +47,7 @@ The plugin needs nothing on any platform. On macOS, Windows and Linux the toolin
 local externalLinks = require('external-links')
 ```
 
-### externalLinks.open(url)
+### externalLinks.openAsync(url)
 
 Opens `url` with the app that the system picks for it. It returns a promise of a call of `haylen.bridge`, whose `await` gives `true` once an app took the url, or `nil`, the message and a failure. A url that is not a string raises `A url is a string, not a <type>.`, and an empty url raises `Opening a url needs a url.`.
 
@@ -63,7 +63,7 @@ local async = require('async')
 local externalLinks = require('external-links')
 
 async.spawn(function()
-    local opened, message = externalLinks.open('https://example.com'):await()
+    local opened, message = externalLinks.openAsync('https://example.com'):await()
     if not opened then
         print('The page did not open: ' .. message)
     end

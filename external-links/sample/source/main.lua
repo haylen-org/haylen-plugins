@@ -1,4 +1,4 @@
--- The sample of the External Links plugin: a button for each kind of url that `externalLinks.open` takes, and the answer of each call with the frames it took. The buttons take the mouse, touch, the keyboard, gamepads and TV remotes.
+-- The sample of the External Links plugin: a button for each kind of url that `externalLinks.openAsync` takes, and the answer of each call with the frames it took. The buttons take the mouse, touch, the keyboard, gamepads and TV remotes.
 local haylen = require('haylen')
 local externalLinks = require('external-links')
 local scene = require('haylen.scene')
@@ -34,7 +34,7 @@ end
 
 -- Opens the url in a task of the scene, which waits for the answer and ends with the scene. A url that is not one, such as an empty text, raises at once.
 function Sample:open(url)
-    local started, promise = pcall(externalLinks.open, url)
+    local started, promise = pcall(externalLinks.openAsync, url)
     if not started then
         self:log(string.format('The call raised: %s', promise))
         return

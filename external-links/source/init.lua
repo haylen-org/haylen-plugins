@@ -17,7 +17,7 @@ local function logRefusal(message)
 end
 
 -- Opens `url` with the app that the system picks for it, such as the browser for a web page or the mail app for a `mailto:` link. Returns a promise, whose `await` gives `true` once an app took the url, or `nil`, the message and a failure with the code `unsupported` when no app opens it or `denied` when the browser blocked the new tab. A refusal that nothing awaits is logged once and never stops the app.
-function externalLinks.open(url)
+function externalLinks.openAsync(url)
     if type(url) ~= 'string' then
         error(string.format('A url is a string, not a %s.', type(url)), 2)
     end
