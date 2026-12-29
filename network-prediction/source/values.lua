@@ -19,7 +19,7 @@ end
 
 -- The largest difference between the value of this player and the one of the authority that is no error of the prediction: what the rounding of the field takes away on its way.
 function Values.tolerance(field)
-    if field.kind == 'bool' or field.kind == 'integer' or field.kind == 'string' then
+    if field.kind == 'boolean' or field.kind == 'integer' or field.kind == 'string' then
         return 0
     end
     if field.precision then
@@ -37,7 +37,7 @@ end
 
 -- Tells whether two values of a field differ by more than a tolerance, or by more than the rounding of a float without one.
 function Values.differ(kind, first, second, tolerance)
-    if kind == 'bool' or kind == 'integer' or kind == 'string' then
+    if kind == 'boolean' or kind == 'integer' or kind == 'string' then
         return first ~= second
     end
     if kind == 'number' then
