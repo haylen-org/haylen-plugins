@@ -126,7 +126,7 @@ final class AdMobPlugin: NSObject, HaylenPlugin, BannerViewDelegate {
         }
         context.addScreen("interstitial") { [unowned self] (_: Empty, screen: HaylenScreen) in
             guard let ad = self.interstitial else {
-                throw HaylenFailure("No interstitial ad is loaded. Load one with \"admob.loadInterstitial\" first.", code: "notLoaded")
+                throw HaylenFailure("No interstitial ad is loaded. Load one with \"admob.loadInterstitialAsync\" first.", code: "notLoaded")
             }
             self.interstitial = nil
             ad.fullScreenContentDelegate = self.endsScreen(screen)
@@ -135,7 +135,7 @@ final class AdMobPlugin: NSObject, HaylenPlugin, BannerViewDelegate {
         }
         context.addScreen("rewarded") { [unowned self] (_: Empty, screen: HaylenScreen) in
             guard let ad = self.rewarded else {
-                throw HaylenFailure("No rewarded ad is loaded. Load one with \"admob.loadRewarded\" first.", code: "notLoaded")
+                throw HaylenFailure("No rewarded ad is loaded. Load one with \"admob.loadRewardedAsync\" first.", code: "notLoaded")
             }
             self.rewarded = nil
             let end = self.endsScreen(screen)

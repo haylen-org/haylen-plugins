@@ -4,10 +4,14 @@ local bridge = require('haylen.bridge')
 local handle = bridge.plugin('admob')
 local admob = {}
 
+local kEvents = {bannerFailed = true, bannerLoaded = true}
+
 local kPositions = {top = true, bottom = true}
 
 -- Whether the native part runs on this platform. Without it every call fails with the code `noHandler`.
-admob.available = handle.native
+function admob.supported()
+    return handle.native
+end
 
 -- The ad units of the test ads of Google, which serve test ads without an account.
 admob.testUnits = {
@@ -16,27 +20,27 @@ admob.testUnits = {
 }
 
 -- Starts the SDK, which the app does once it may request ads. Returns a promise whose `await` gives `{started = true}`.
-function admob.start()
+function admob.startAsync()
     return handle:callAsync('start')
 end
 
 -- Asks the person for consent with the form of the User Messaging Platform when the law asks for it, and returns a promise whose `await` gives `{status, canRequestAds, privacyOptionsRequired}`. The options take `debugGeography`, `'eea'` or `'notEea'`, and `testDeviceIds`, to try the form outside the region where it shows.
-function admob.requestConsent(options)
+function admob.requestConsentAsync(options)
     return handle:openScreenAsync('consent', options or {})
 end
 
 -- Returns a promise whose `await` gives the consent that the device holds now, `{status, canRequestAds, privacyOptionsRequired}`, without asking.
-function admob.consentState()
+function admob.consentStateAsync()
     return handle:callAsync('consentState')
 end
 
 -- Shows the privacy options form, which the app offers from its settings when `privacyOptionsRequired` is true. Returns a promise whose `await` gives the consent once the person closes the form.
-function admob.showPrivacyOptions()
+function admob.showPrivacyOptionsAsync()
     return handle:openScreenAsync('privacyOptions')
 end
 
--- Shows an adaptive banner of the ad unit at the `'bottom'` or `'top'` of the safe area, and moves the safe area out of its way. Returns a promise whose `await` gives `{}` once the banner is placed, while `onBannerLoaded` and `onBannerFailed` tell whether an ad came.
-function admob.showBanner(adUnitId, position)
+-- Shows an adaptive banner of the ad unit at the `'bottom'` or `'top'` of the safe area, and moves the safe area out of its way. Returns a promise whose `await` gives `{}` once the banner is placed, while the events `bannerLoaded` and `bannerFailed` tell whether an ad came.
+function admob.showBannerAsync(adUnitId, position)
     position = position or 'bottom'
     if not kPositions[position] then
         error(string.format('The position of a banner is "top" or "bottom", not "%s".', tostring(position)), 2)
@@ -45,38 +49,36 @@ function admob.showBanner(adUnitId, position)
 end
 
 -- Takes the banner away and gives its edge of the safe area back.
-function admob.hideBanner()
+function admob.hideBannerAsync()
     return handle:callAsync('hideBanner')
 end
 
--- Loads an interstitial ad, which a later `showInterstitial` presents at once. Returns a promise whose `await` gives `{loaded = true}`, or fails with the code `loadFailed` when no ad came.
-function admob.loadInterstitial(adUnitId)
+-- Loads an interstitial ad, which a later `showInterstitialAsync` presents at once. Returns a promise whose `await` gives `{loaded = true}`, or fails with the code `loadFailed` when no ad came.
+function admob.loadInterstitialAsync(adUnitId)
     return handle:callAsync('loadInterstitial', {adUnitId = adUnitId})
 end
 
--- Loads a rewarded ad, which a later `showRewarded` presents at once. Returns a promise whose `await` gives `{loaded = true}`, or fails with the code `loadFailed` when no ad came.
-function admob.loadRewarded(adUnitId)
+-- Loads a rewarded ad, which a later `showRewardedAsync` presents at once. Returns a promise whose `await` gives `{loaded = true}`, or fails with the code `loadFailed` when no ad came.
+function admob.loadRewardedAsync(adUnitId)
     return handle:callAsync('loadRewarded', {adUnitId = adUnitId})
 end
 
 -- Shows the loaded interstitial ad. Returns a promise whose `await` gives `{shown = true, rewarded = false}` once the person closes it, or fails with the code `notLoaded`.
-function admob.showInterstitial()
+function admob.showInterstitialAsync()
     return handle:openScreenAsync('interstitial')
 end
 
 -- Shows the loaded rewarded ad. Returns a promise whose `await` gives `{shown, rewarded, type, amount}` once the person closes it, where `rewarded` tells whether the person earned the reward.
-function admob.showRewarded()
+function admob.showRewardedAsync()
     return handle:openScreenAsync('rewarded')
 end
 
--- Calls `listener({width, height})` when a banner loads, and returns the connection that stops it.
-function admob.onBannerLoaded(listener, options)
-    return handle:on('bannerLoaded', listener, options)
-end
-
--- Calls `listener({message, code})` when a banner fails to load, and returns the connection that stops it.
-function admob.onBannerFailed(listener, options)
-    return handle:on('bannerFailed', listener, options)
+-- Calls `listener` with every event named `event` until `options.owner` ends, and returns the connection that stops it. The README lists the events with what each one hands over.
+function admob.on(event, listener, options)
+    if not kEvents[event] then
+        error(string.format('The plugin "admob" has no event "%s". Its events are "bannerFailed" and "bannerLoaded".', tostring(event)), 2)
+    end
+    return handle:on(event, listener, options)
 end
 
 return admob

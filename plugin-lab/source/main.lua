@@ -99,15 +99,15 @@ function Lab:enter()
             {'Unregister', messaging.unregister},
             {'Subscribe', function() return messaging.subscribe('lab') end},
         }),
-        self:section('AdMob', admob.available, {
-            {'Consent', function() return admob.requestConsent({debugGeography = 'eea'}) end},
-            {'Start', admob.start},
-            {'Banner', function() return admob.showBanner(units.banner, 'bottom') end},
-            {'Hide banner', admob.hideBanner},
-            {'Load interstitial', function() return admob.loadInterstitial(units.interstitial) end},
-            {'Interstitial', admob.showInterstitial},
-            {'Load rewarded', function() return admob.loadRewarded(units.rewarded) end},
-            {'Rewarded', admob.showRewarded},
+        self:section('AdMob', admob.supported(), {
+            {'Consent', function() return admob.requestConsentAsync({debugGeography = 'eea'}) end},
+            {'Start', admob.startAsync},
+            {'Banner', function() return admob.showBannerAsync(units.banner, 'bottom') end},
+            {'Hide banner', admob.hideBannerAsync},
+            {'Load interstitial', function() return admob.loadInterstitialAsync(units.interstitial) end},
+            {'Interstitial', admob.showInterstitialAsync},
+            {'Load rewarded', function() return admob.loadRewardedAsync(units.rewarded) end},
+            {'Rewarded', admob.showRewardedAsync},
         }),
         self:section('RevenueCat', revenuecat.available, {
             {'Customer', revenuecat.customerInfo},
@@ -146,8 +146,8 @@ function Lab:enter()
     messaging.onOpened(function(message) self:log('Opened: ' .. json.encode(message)) end, {owner = self})
     messaging.onRegistered(function(event) self:log('Registered: ' .. event.installationId) end, {owner = self})
     localNotifications.onOpened(function(event) self:log('Notification opened: ' .. json.encode(event)) end, {owner = self})
-    admob.onBannerLoaded(function(event) self:log('Banner loaded: ' .. json.encode(event)) end, {owner = self})
-    admob.onBannerFailed(function(event) self:log('Banner failed: ' .. json.encode(event)) end, {owner = self})
+    admob.on('bannerLoaded', function(event) self:log('Banner loaded: ' .. json.encode(event)) end, {owner = self})
+    admob.on('bannerFailed', function(event) self:log('Banner failed: ' .. json.encode(event)) end, {owner = self})
     revenuecat.onCustomerInfo(function(info) self:log('Customer info: ' .. json.encode(info)) end, {owner = self})
     playgama.onPauseChanged(function(event) self:log('Pause: ' .. tostring(event.paused)) end, {owner = self})
     self:log('Sections: ' .. table.concat(self.titles, ', '))
@@ -167,11 +167,11 @@ function Lab:runChecks(units)
         {'Notifications permission', function() return localNotifications.permissionAsync() end},
         {'Notifications pending', localNotifications.pending},
         {'Messaging register', messaging.register},
-        {'AdMob consent', admob.consentState},
-        {'AdMob start', admob.start},
-        {'AdMob banner', function() return admob.showBanner(units.banner, 'bottom') end},
-        {'AdMob interstitial', function() return admob.loadInterstitial(units.interstitial) end},
-        {'AdMob rewarded', function() return admob.loadRewarded(units.rewarded) end},
+        {'AdMob consent', admob.consentStateAsync},
+        {'AdMob start', admob.startAsync},
+        {'AdMob banner', function() return admob.showBannerAsync(units.banner, 'bottom') end},
+        {'AdMob interstitial', function() return admob.loadInterstitialAsync(units.interstitial) end},
+        {'AdMob rewarded', function() return admob.loadRewardedAsync(units.rewarded) end},
         {'RevenueCat customer', revenuecat.customerInfo},
         {'RevenueCat offerings', revenuecat.offerings},
         {'Tracking permission', function() return tracking.permissionAsync() end},

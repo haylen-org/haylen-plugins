@@ -131,7 +131,7 @@ class AdMobPlugin : HaylenPlugin() {
         }
         context.addScreen("interstitial") { _, screen ->
             screen.onCancel {}
-            val ad = interstitial ?: return@addScreen screen.fail("No interstitial ad is loaded. Load one with \"admob.loadInterstitial\" first.", "notLoaded", null)
+            val ad = interstitial ?: return@addScreen screen.fail("No interstitial ad is loaded. Load one with \"admob.loadInterstitialAsync\" first.", "notLoaded", null)
             val activity = foreground()
             interstitial = null
             ad.fullScreenContentCallback = FullScreenEnd(screen) { null }
@@ -139,7 +139,7 @@ class AdMobPlugin : HaylenPlugin() {
         }
         context.addScreen("rewarded") { _, screen ->
             screen.onCancel {}
-            val ad = rewarded ?: return@addScreen screen.fail("No rewarded ad is loaded. Load one with \"admob.loadRewarded\" first.", "notLoaded", null)
+            val ad = rewarded ?: return@addScreen screen.fail("No rewarded ad is loaded. Load one with \"admob.loadRewardedAsync\" first.", "notLoaded", null)
             val activity = foreground()
             rewarded = null
             var reward: RewardItem? = null
