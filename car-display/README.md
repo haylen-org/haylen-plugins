@@ -6,7 +6,7 @@ The Car Display plugin for [Haylen](https://github.com/haylen-org/haylen) apps s
 | --- | --- | --- |
 | iOS and iPadOS | `apple/` | CarPlay, through the templates of the CarPlay framework, with the map, the Dashboard and the instrument cluster of a navigation app as displays of the engine. |
 | Android | The library module in `android/` | Android Auto on the phone and Android Automotive OS in the car, through the Car App Library of AndroidX, with the surfaces of the map templates and of the instrument cluster as displays of the engine. |
-| Mac Catalyst, tvOS, visionOS, macOS, Web, Windows, Linux | None | None. The module loads, `carDisplay.available` is `false`, the connection stays `none` and the calls that change the car fail at once with the code `unsupported`, so one app runs everywhere. |
+| Mac Catalyst, tvOS, visionOS, macOS, Web, Windows, Linux | None | None. The module loads, `carDisplay.supported()` is `false`, the connection stays `none` and the calls that change the car fail at once with the code `unsupported`, so one app runs everywhere. |
 
 ## Installation
 
@@ -177,7 +177,7 @@ scene.push(Parking)
 
 | Function | Returns | Meaning |
 | --- | --- | --- |
-| `carDisplay.available` | Boolean | Whether the native part runs on this platform, which is iOS and Android. |
+| `carDisplay.supported()` | Boolean | Whether the native part runs on this platform, which is iOS and Android. |
 | `carDisplay.category` | Text or `nil` | The category of the app on this platform, such as `navigation`. |
 | `carDisplay.templates` | List or `nil` | The types of the templates that the category allows on this platform, such as `list` and `map`, for the app to read. |
 | `carDisplay.displays` | Table | The ids of the displays of the map, `carplay`, `dashboard`, `cluster` and `android`. |

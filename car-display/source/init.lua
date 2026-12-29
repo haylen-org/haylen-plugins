@@ -34,7 +34,9 @@ State.kCallOptions = {owner = true, cancel = true}
 State.kImages = {image = true, tabImage = true}
 
 -- Whether the native part of the plugin runs on this platform, which iOS and Android load.
-carDisplay.available = handle.native
+function carDisplay.supported()
+    return handle.native
+end
 
 -- The category of the app on the platform that runs, such as `navigation`, which the parameter `carPlayEntitlement` names on iOS and `androidCategory` on Android, or nil.
 carDisplay.category = Templates.category(haylen.platform, handle.parameters)
@@ -105,7 +107,7 @@ function State.unsupported(message)
 end
 
 function State.call(method, payload, options)
-    if not carDisplay.available then
+    if not carDisplay.supported() then
         return State.unsupported('This platform has no car display, so the plugin "car-display" shows nothing here.')
     end
     if carDisplay.category == nil then
@@ -249,7 +251,7 @@ function carDisplay.on(event, listener, options)
 end
 
 -- The module keeps the state that the native part reports, before the listeners of the app hear the change.
-if carDisplay.available then
+if carDisplay.supported() then
     handle:on('connectionChanged', State.apply)
     handle:on('drivingStateChanged', State.apply)
     handle:on('limitsChanged', State.apply)
