@@ -13,11 +13,11 @@ Sample.__index = Sample
 Sample.cancelSeconds = 2
 Sample.timeoutSeconds = 4
 Sample.kinds = {
-    {id = 'message', title = 'A message', call = 'systemDialogs.message', button = 'Show a message'},
-    {id = 'openFiles', title = 'Files to open', call = 'systemDialogs.openFiles', button = 'Open files'},
-    {id = 'saveFile', title = 'Where to save', call = 'systemDialogs.saveFile', button = 'Save a file'},
-    {id = 'openFolder', title = 'A folder', call = 'systemDialogs.openFolder', button = 'Open a folder'},
-    {id = 'openPhotos', title = 'Photos', call = 'systemDialogs.openPhotos', button = 'Pick photos'},
+    {id = 'message', title = 'A message', call = 'systemDialogs.messageAsync', button = 'Show a message'},
+    {id = 'openFiles', title = 'Files to open', call = 'systemDialogs.openFilesAsync', button = 'Open files'},
+    {id = 'saveFile', title = 'Where to save', call = 'systemDialogs.saveFileAsync', button = 'Save a file'},
+    {id = 'openFolder', title = 'A folder', call = 'systemDialogs.openFolderAsync', button = 'Open a folder'},
+    {id = 'openPhotos', title = 'Photos', call = 'systemDialogs.openPhotosAsync', button = 'Pick photos'},
     {id = 'giveUp', title = 'A message given up', call = '{cancel = cancellation}', button = 'Give a message up'},
     {id = 'timeout', title = 'A message that times out', call = '{timeout = 4}', button = 'Time a message out'},
 }
@@ -74,27 +74,27 @@ function Sample:describeFiles(files)
 end
 
 function Sample:message()
-    local promise = systemDialogs.message({title = 'Unsaved changes', text = 'Save the changes before leaving?', kind = 'warning', buttons = {'Save', 'Discard', 'Cancel'}})
+    local promise = systemDialogs.messageAsync({title = 'Unsaved changes', text = 'Save the changes before leaving?', kind = 'warning', buttons = {'Save', 'Discard', 'Cancel'}})
     self:run('message', promise, function(button)
         return button and string.format('The person pressed button %d.', button) or 'The message closed without a button.'
     end)
 end
 
 function Sample:openFiles()
-    local promise = systemDialogs.openFiles({title = 'Pick files', filters = {{name = 'Images', extensions = {'png', 'jpg'}}, {name = 'Text', extensions = {'txt', 'json', 'md'}}}, multiple = true})
+    local promise = systemDialogs.openFilesAsync({title = 'Pick files', filters = {{name = 'Images', extensions = {'png', 'jpg'}}, {name = 'Text', extensions = {'txt', 'json', 'md'}}}, multiple = true})
     self:run('openFiles', promise, function(files) return self:describeFiles(files) end)
 end
 
 function Sample:saveFile()
     local report = json.encode({saved = os.date('%Y-%m-%d %H:%M:%S'), frame = haylen.frameIndex()})
-    local promise = systemDialogs.saveFile({title = 'Save the report', name = 'system-dialogs-report.json', data = report, filters = {{name = 'JSON', extensions = {'json'}}}})
+    local promise = systemDialogs.saveFileAsync({title = 'Save the report', name = 'system-dialogs-report.json', data = report, filters = {{name = 'JSON', extensions = {'json'}}}})
     self:run('saveFile', promise, function(saved)
         return saved and string.format('The report went to "%s".', saved.path or saved.name) or 'The person cancelled the picker.'
     end)
 end
 
 function Sample:openFolder()
-    self:run('openFolder', systemDialogs.openFolder({title = 'Pick a folder'}), function(folder)
+    self:run('openFolder', systemDialogs.openFolderAsync({title = 'Pick a folder'}), function(folder)
         if not folder then
             return 'The person cancelled the picker.'
         end
@@ -104,13 +104,13 @@ function Sample:openFolder()
 end
 
 function Sample:openPhotos()
-    self:run('openPhotos', systemDialogs.openPhotos({multiple = true}), function(files) return self:describeFiles(files) end)
+    self:run('openPhotos', systemDialogs.openPhotosAsync({multiple = true}), function(files) return self:describeFiles(files) end)
 end
 
 -- The plugin closes the message that the app gave up through its cancellation, and the call fails with the code "cancelled".
 function Sample:giveUp()
     local cancellation = haylen.newCancellation()
-    local promise = systemDialogs.message({text = string.format('This message closes by itself after %d seconds.', Sample.cancelSeconds), buttons = {'OK'}, cancel = cancellation})
+    local promise = systemDialogs.messageAsync({text = string.format('This message closes by itself after %d seconds.', Sample.cancelSeconds), buttons = {'OK'}, cancel = cancellation})
     self:run('giveUp', promise, function(button)
         return string.format('The person pressed button %d before the app gave the message up.', button or 0)
     end)
@@ -122,7 +122,7 @@ end
 
 -- The message closes when its timeout passes, and the call fails with the code "timeout".
 function Sample:timeout()
-    local promise = systemDialogs.message({text = string.format('This message times out after %d seconds.', Sample.timeoutSeconds), buttons = {'OK'}, timeout = Sample.timeoutSeconds})
+    local promise = systemDialogs.messageAsync({text = string.format('This message times out after %d seconds.', Sample.timeoutSeconds), buttons = {'OK'}, timeout = Sample.timeoutSeconds})
     self:run('timeout', promise, function(button)
         return button and string.format('The person pressed button %d in time.', button) or 'The message closed without a button.'
     end)

@@ -129,8 +129,8 @@ local function pick(method, params, options)
 end
 
 -- Shows a message with one to three buttons, whose promise gives the button that the person pressed, counted from 1, or `nil` when the person dismissed the message.
-function systemDialogs.message(options)
-    checkOptions(options, kMessageOptions, 'message')
+function systemDialogs.messageAsync(options)
+    checkOptions(options, kMessageOptions, 'messageAsync')
     local title = readString(options, 'title', '')
     local text = readString(options, 'text', '')
     local kind = readString(options, 'kind', 'info')
@@ -156,15 +156,15 @@ function systemDialogs.message(options)
 end
 
 -- Shows a picker of files to open, whose promise gives a list of `{name, path}`, or `nil` when the person cancelled.
-function systemDialogs.openFiles(options)
-    options = checkOptions(options, kOpenFilesOptions, 'openFiles', true)
+function systemDialogs.openFilesAsync(options)
+    options = checkOptions(options, kOpenFilesOptions, 'openFilesAsync', true)
     local params = {title = readString(options, 'title', ''), filters = readFilters(options), multiple = readBoolean(options, 'multiple')}
     return pick('openFiles', params, options)
 end
 
 -- Shows a picker of the place to save a file and writes `data` there, whose promise gives `{name, path}`, with no path where the platform gives none, or `nil` when the person cancelled.
-function systemDialogs.saveFile(options)
-    checkOptions(options, kSaveFileOptions, 'saveFile')
+function systemDialogs.saveFileAsync(options)
+    checkOptions(options, kSaveFileOptions, 'saveFileAsync')
     local title = readString(options, 'title', '')
     local name = readString(options, 'name', '')
     local filters = readFilters(options)
@@ -181,8 +181,8 @@ function systemDialogs.saveFile(options)
 end
 
 -- Shows a picker of a folder, whose promise gives the path of the folder, or `nil` when the person cancelled.
-function systemDialogs.openFolder(options)
-    options = checkOptions(options, kOpenFolderOptions, 'openFolder', true)
+function systemDialogs.openFolderAsync(options)
+    options = checkOptions(options, kOpenFolderOptions, 'openFolderAsync', true)
     local picker = call('openFolder', {title = readString(options, 'title', '')}, options)
     if kPicksBytes then
         return PickedFiles.write(picker, true)
@@ -192,8 +192,8 @@ function systemDialogs.openFolder(options)
 end
 
 -- Shows the photo picker of the system, which needs no permission, whose promise gives a list of `{name, path}`, or `nil` when the person cancelled.
-function systemDialogs.openPhotos(options)
-    options = checkOptions(options, kOpenPhotosOptions, 'openPhotos', true)
+function systemDialogs.openPhotosAsync(options)
+    options = checkOptions(options, kOpenPhotosOptions, 'openPhotosAsync', true)
     local params = {title = readString(options, 'title', ''), multiple = readBoolean(options, 'multiple')}
     return pick('openPhotos', params, options)
 end

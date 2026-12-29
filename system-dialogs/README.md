@@ -55,9 +55,9 @@ A dialog never blocks the app. Every function shows its dialog at once and retur
 - A dialog that failed returns `nil`, the message and a [failure](#errors).
 - A platform that has no such dialog fails the call with the code `unsupported`, never with a default choice.
 
-Options are tables whose unknown keys raise `Unknown option "<key>".`. Options of another type than a table raise the error of a bad argument of Lua, such as `bad argument #1 to 'message' (table expected, got nil)`. A string option of another type raises `The option "<key>" of a dialog is a string, not a <type>.`, and a boolean option of another type raises `The option "<key>" of a dialog is a boolean, not a <type>.`. Every function takes the `owner`, `cancel` and `timeout` of a dialog, as [promises](#promises) describes.
+Options are tables whose unknown keys raise `Unknown option "<key>".`. Options of another type than a table raise the error of a bad argument of Lua, such as `bad argument #1 to 'messageAsync' (table expected, got nil)`. A string option of another type raises `The option "<key>" of a dialog is a string, not a <type>.`, and a boolean option of another type raises `The option "<key>" of a dialog is a boolean, not a <type>.`. Every function takes the `owner`, `cancel` and `timeout` of a dialog, as [promises](#promises) describes.
 
-### systemDialogs.message(options)
+### systemDialogs.messageAsync(options)
 
 Shows a message with one to three buttons. It returns a promise whose `await` gives the button that the person pressed, counted from 1 in the order of `buttons`. It gives `nil` when the person dismissed the message without a button, such as with Escape or the back button.
 
@@ -82,7 +82,7 @@ local Editor = {}
 
 function Editor:enter()
     haylen.spawn(function()
-        local button = systemDialogs.message({title = 'Unsaved map', text = 'Save the changes before leaving?', kind = 'warning', buttons = {'Save', 'Discard', 'Cancel'}}):await()
+        local button = systemDialogs.messageAsync({title = 'Unsaved map', text = 'Save the changes before leaving?', kind = 'warning', buttons = {'Save', 'Discard', 'Cancel'}}):await()
         if button == 1 then
             print('Saving.')
         elseif button == 2 then
@@ -94,7 +94,7 @@ end
 scene.push(Editor)
 ```
 
-### systemDialogs.openFiles(options)
+### systemDialogs.openFilesAsync(options)
 
 Shows a picker of files to open. It returns a promise whose `await` gives a list of the picked files, or `nil` when the person cancelled. Each file is a table with `name` and `path`. The list holds one file, unless `multiple` is `true`. The table `options` is optional.
 
@@ -122,7 +122,7 @@ local systemDialogs = require('system-dialogs')
 local fs = require('fs')
 
 async.spawn(function()
-    local files, message, failure = systemDialogs.openFiles({title = 'Import maps', filters = {{name = 'Tiled maps', extensions = {'tmj', 'json'}}}, multiple = true}):await()
+    local files, message, failure = systemDialogs.openFilesAsync({title = 'Import maps', filters = {{name = 'Tiled maps', extensions = {'tmj', 'json'}}}, multiple = true}):await()
     if failure then
         print('No picker here: ' .. message)
         return
@@ -133,7 +133,7 @@ async.spawn(function()
 end)
 ```
 
-### systemDialogs.saveFile(options)
+### systemDialogs.saveFileAsync(options)
 
 Shows a picker of the place to save a file, and writes `data` there. It returns a promise whose `await` gives the saved file, or `nil` when the person cancelled. The saved file is a table with `name` and, where the platform gives one, `path`. Android saves a document, which has no path. The web saves a download, or a file of the file system where the browser lets the page pick one, and neither has a path, since the page never sees one.
 
@@ -142,7 +142,7 @@ Shows a picker of the place to save a file, and writes `data` there. It returns 
 | `title` | string | `''` | The title of the picker, where the platform shows one. |
 | `name` | string | required | The file name that the picker suggests, without folders. |
 | `data` | string | required | The bytes to write, which may be empty. |
-| `filters` | table | every file | File types, as `systemDialogs.openFiles` takes them. |
+| `filters` | table | every file | File types, as `systemDialogs.openFilesAsync` takes them. |
 | `owner` | owner | the default owner | The owner of the picker, such as a scene, whose end gives the picker up. |
 | `cancel` | `haylen.Cancellation` | none | A cancellation of `haylen.newCancellation()`, which gives the picker up once the app cancels it. |
 | `timeout` | number | none | Seconds after which the call fails with the code `timeout`, and the plugin closes the picker where the platform lets it. |
@@ -155,14 +155,14 @@ local systemDialogs = require('system-dialogs')
 local json = require('json')
 
 async.spawn(function()
-    local saved = systemDialogs.saveFile({title = 'Export the save', name = 'island-save.json', data = json.encode({gold = 120, day = 7}), filters = {{name = 'Saves', extensions = {'json'}}}}):await()
+    local saved = systemDialogs.saveFileAsync({title = 'Export the save', name = 'island-save.json', data = json.encode({gold = 120, day = 7}), filters = {{name = 'Saves', extensions = {'json'}}}}):await()
     if saved then
         print('Exported to ' .. (saved.path or saved.name) .. '.')
     end
 end)
 ```
 
-### systemDialogs.openFolder(options)
+### systemDialogs.openFolderAsync(options)
 
 Shows a picker of a folder. It returns a promise whose `await` gives a readable path for the folder, or `nil` when the person cancelled. Android and the web receive temporary copies of the selected tree. The table `options` is optional.
 
@@ -178,7 +178,7 @@ local async = require('async')
 local systemDialogs = require('system-dialogs')
 
 async.spawn(function()
-    local folder, _, failure = systemDialogs.openFolder({title = 'Export the level to'}):await()
+    local folder, _, failure = systemDialogs.openFolderAsync({title = 'Export the level to'}):await()
     if failure and failure.code == 'unsupported' then
         print('This platform picks no folders, so the level goes to the storage of the app.')
     elseif folder then
@@ -187,9 +187,9 @@ async.spawn(function()
 end)
 ```
 
-### systemDialogs.openPhotos(options)
+### systemDialogs.openPhotosAsync(options)
 
-Shows the photo picker of the system, which runs outside the app and hands over only the photos that the person picks, so it needs no permission on any platform. It returns a promise whose `await` gives a list of the picked photos, or `nil` when the person cancelled. Each photo is a table with `name` and `path`, like the files of `systemDialogs.openFiles`, and [`graphics.newTexture`](https://github.com/haylen-org/haylen/blob/main/docs/lua-api/graphics.md) loads its bytes. The list holds one photo, unless `multiple` is `true`. The table `options` is optional.
+Shows the photo picker of the system, which runs outside the app and hands over only the photos that the person picks, so it needs no permission on any platform. It returns a promise whose `await` gives a list of the picked photos, or `nil` when the person cancelled. Each photo is a table with `name` and `path`, like the files of `systemDialogs.openFilesAsync`, and [`graphics.newTexture`](https://github.com/haylen-org/haylen/blob/main/docs/lua-api/graphics.md) loads its bytes. The list holds one photo, unless `multiple` is `true`. The table `options` is optional.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -206,7 +206,7 @@ local fs = require('fs')
 local graphics = require('haylen.graphics')
 
 async.spawn(function()
-    local photos = systemDialogs.openPhotos():await()
+    local photos = systemDialogs.openPhotosAsync():await()
     if photos then
         local avatar = graphics.newTexture(fs.readFile(photos[1].path):await())
         print('The avatar is ' .. avatar.width .. ' by ' .. avatar.height .. ' pixels.')
@@ -231,7 +231,7 @@ local systemDialogs = require('system-dialogs')
 local haylen = require('haylen')
 
 local leaving = haylen.newCancellation()
-local question = systemDialogs.message({text = 'Keep the new graphics settings?', buttons = {'Keep', 'Revert'}, cancel = leaving, timeout = 15})
+local question = systemDialogs.messageAsync({text = 'Keep the new graphics settings?', buttons = {'Keep', 'Revert'}, cancel = leaving, timeout = 15})
 
 async.spawn(function()
     local button, _, failure = question:await()
