@@ -17,7 +17,7 @@ This folder is the Share Sheet plugin of Haylen: the share sheet of the system f
 - Lua: `luac -p source/init.lua sample/source/main.lua`.
 - Web: `node --check web/share-sheet.js`.
 - Apple: `swiftc -typecheck` of `apple/*.swift` with the Swift helpers and the plugin headers of the engine, for the SDKs of iOS, Mac Catalyst, visionOS and macOS, and a build of `engine/` against the installed desktop SDK of the engine with `-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Werror`.
-- Windows: a build of `engine/` against the desktop SDK of the engine with MSVC and `/W4 /WX`, and a test host that loads the engine part through the plugin contract and calls `shareSheet.share` over a window of its own.
+- Windows: a build of `engine/` against the desktop SDK of the engine with MSVC and `/W4 /WX`, and a test host that loads the engine part through the plugin contract and calls `shareSheet.shareAsync` over a window of its own.
 - Android: a compile of the Kotlin and the lint of the module against the `haylen-plugins` library of the engine.
 - The sample: `haylen app run sample` and `haylen app verify sample` on each target of the platforms that the plugin declares, such as the player of this Mac, `--target ios-simulator`, `android`, `web` and `windows`, where each kind of share opens the sheet and answers.
 - The UI tests of `sample/ui-tests/apple`: `haylen app test sample --target ios-simulator` on an iPhone and an iPad simulator, which complete and close the sheet.

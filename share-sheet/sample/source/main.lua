@@ -33,7 +33,7 @@ end
 -- Shares from the button `id`, whose rectangle anchors the sheet on iPad and on the Mac, and logs the answer.
 function Sample:share(id, name, options)
     options.anchor = self.gui:bounds(id)
-    local promise = shareSheet.share(options)
+    local promise = shareSheet.shareAsync(options)
     haylen.spawn(function()
         local result, message, failure = promise:await()
         if failure then
@@ -58,7 +58,7 @@ function Sample:enter()
         buttons[index] = ui.button{id = id, text = action[1], onClick = function() self:share(id, action[1], action[2]) end}
     end
 
-    local available = shareSheet.available and 'The native part runs here.' or ('The plugin has no native part on "' .. haylen.platform .. '", so its calls fail with "noHandler".')
+    local available = shareSheet.supported() and 'The native part runs here.' or ('The plugin has no native part on "' .. haylen.platform .. '", so its calls fail with "noHandler".')
     self.gui = ui.mount(ui.safeArea{ui.column{
         gap = 24,
         padding = 32,

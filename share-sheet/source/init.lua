@@ -8,13 +8,15 @@ local handle = bridge.plugin('share-sheet')
 local shareSheet = {}
 
 -- Whether the native part runs on this platform. Without it every call fails with the code `noHandler`.
-shareSheet.available = handle.native
+function shareSheet.supported()
+    return handle.native
+end
 
 local kShareKeys = {text = true, url = true, title = true, files = true, anchor = true}
 local kFileKeys = {name = true, type = true, bytes = true}
 local kAnchorKeys = {'x', 'y', 'width', 'height'}
 
--- Raises at the caller of `shareSheet.share`, which is `level` calls above this function.
+-- Raises at the caller of `shareSheet.shareAsync`, which is `level` calls above this function.
 local function checkKeys(options, keys, level)
     for key in pairs(options) do
         if not keys[key] then
@@ -73,7 +75,7 @@ end
 
 local function shareParams(options)
     if type(options) ~= 'table' then
-        error('The function "shareSheet.share" takes a table of options.', 3)
+        error('The function "shareSheet.shareAsync" takes a table of options.', 3)
     end
     checkKeys(options, kShareKeys, 4)
     checkString(options, 'text')
@@ -94,7 +96,7 @@ local function shareParams(options)
 end
 
 -- Shows the share sheet of the system and returns a promise whose `await` gives `{shared, target}`: whether the person shared, and where the platform tells it, the activity or the app that they picked.
-function shareSheet.share(options)
+function shareSheet.shareAsync(options)
     return handle:callAsync('share', shareParams(options))
 end
 

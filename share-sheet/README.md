@@ -11,7 +11,7 @@ The Share Sheet plugin gives [Haylen](https://github.com/haylen-org/haylen) apps
 | Windows | The engine part of `engine/`, C++ | The share UI of Windows over the window of the app, through `IDataTransferManagerInterop` and the data package of the Windows Runtime, with C++/WinRT. |
 | Web | `web/share-sheet.js` | The Web Share API, `navigator.share` and `navigator.canShare`. |
 
-The engine part of `engine/` is a plugin of the plugin contract of the engine, which `parts.engine` of `plugin.json` names for macOS and Windows. The tooling builds it with CMake against the desktop SDK of the engine, every app of the plugin on those platforms links it in, and the desktop player loads it as a library. It joins every engine of the app and answers `shareSheet.share` wherever no Swift part answers it, so it serves the desktop player and Windows. A sheet that shows there ends with the app that opened it, also when the app restarts: macOS closes its picker, while Windows has no call that closes its share UI, which stays without its content until the person closes it.
+The engine part of `engine/` is a plugin of the plugin contract of the engine, which `parts.engine` of `plugin.json` names for macOS and Windows. The tooling builds it with CMake against the desktop SDK of the engine, every app of the plugin on those platforms links it in, and the desktop player loads it as a library. It joins every engine of the app and answers `shareSheet.shareAsync` wherever no Swift part answers it, so it serves the desktop player and Windows. A sheet that shows there ends with the app that opened it, also when the app restarts: macOS closes its picker, while Windows has no call that closes its share UI, which stays without its content until the person closes it.
 
 ## Installation
 
@@ -74,7 +74,7 @@ The page must be a secure context, served over HTTPS or from `localhost`, in a b
 | tvOS | Apple TV has no share sheet. |
 | Linux | Linux desktops have no share sheet, and the portals of the desktop offer no service that shares with other apps. |
 
-On these platforms the plugin has no native part, so `shareSheet.available` is `false` and `shareSheet.share` fails with the code `noHandler`.
+On these platforms the plugin has no native part, so `shareSheet.supported()` is `false` and `shareSheet.shareAsync` fails with the code `noHandler`.
 
 ## Lua API
 
@@ -82,11 +82,11 @@ On these platforms the plugin has no native part, so `shareSheet.available` is `
 local shareSheet = require('share-sheet')
 ```
 
-### shareSheet.available
+### shareSheet.supported()
 
 Whether the native part of the plugin runs on this platform. Without it every call fails with the code `noHandler`.
 
-### shareSheet.share(options)
+### shareSheet.shareAsync(options)
 
 Shows the share sheet of the system, which covers the app while it shows, and returns a promise whose `await` gives `{shared, target}` once the person shared or closed it, as [what each platform answers](#what-each-platform-answers) describes. The table `options` takes these keys, and a share needs at least a `text`, a `url` or a file:
 
@@ -100,7 +100,7 @@ Shows the share sheet of the system, which covers the app while it shows, and re
 
 On Apple platforms the sheet closes with the app that opened it, also when the app restarts, while the sheets of Windows, Android and browsers belong to the system and stay until the person closes them.
 
-The call fails with the code `busy` while a sheet already shows, `noWindow` before the window of the app exists, `invalidUrl` for a url that is not valid, `unsupported` on the web for content that the browser cannot share, such as files of some types, and in the desktop player and on Windows for a share of an embedded app, whose window belongs to the app around it, and `notAllowed` on the web for a share that did not come right after a press. Options that are not valid raise an error at once: `The function "shareSheet.share" takes a table of options.`, `Unknown option "<key>".`, `A share needs a "text", a "url" or "files".`, `The "text" of a share is a string.`, `The "url" of a share is a string.`, `The "title" of a share is a string.`, `The "files" of a share are a list of files, each {name, type, bytes}.`, `The file <n> of a share is a table {name, type, bytes}.`, `The file <n> of a share needs a "name" with at least one character and no slash, such as "photo.png".`, `The file "<name>" of a share needs its "bytes" as a string.`, `The "type" of the file "<name>" of a share is a media type such as "image/png".`, `The "anchor" of a share is a rectangle with "x", "y", "width" and "height" in design units.` and `The "<key>" of the anchor of a share is a number.`.
+The call fails with the code `busy` while a sheet already shows, `noWindow` before the window of the app exists, `invalidUrl` for a url that is not valid, `unsupported` on the web for content that the browser cannot share, such as files of some types, and in the desktop player and on Windows for a share of an embedded app, whose window belongs to the app around it, and `notAllowed` on the web for a share that did not come right after a press. Options that are not valid raise an error at once: `The function "shareSheet.shareAsync" takes a table of options.`, `Unknown option "<key>".`, `A share needs a "text", a "url" or "files".`, `The "text" of a share is a string.`, `The "url" of a share is a string.`, `The "title" of a share is a string.`, `The "files" of a share are a list of files, each {name, type, bytes}.`, `The file <n> of a share is a table {name, type, bytes}.`, `The file <n> of a share needs a "name" with at least one character and no slash, such as "photo.png".`, `The file "<name>" of a share needs its "bytes" as a string.`, `The "type" of the file "<name>" of a share is a media type such as "image/png".`, `The "anchor" of a share is a rectangle with "x", "y", "width" and "height" in design units.` and `The "<key>" of the anchor of a share is a number.`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -112,7 +112,7 @@ local ui = require('haylen.ui')
 scene.push({
     enter = function(self)
         self.gui = ui.mount(ui.button{id = 'share', text = 'Share', onClick = function()
-            local promise = shareSheet.share({
+            local promise = shareSheet.shareAsync({
                 text = 'I reached level 3.',
                 url = 'https://example.com/levels/3',
                 files = {{name = 'level.png', type = 'image/png', bytes = assets.bytes('images/level.png')}},
