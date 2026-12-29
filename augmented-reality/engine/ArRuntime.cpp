@@ -101,18 +101,18 @@ void ArRuntime::answer(const haylen::core::ContractCallback& done, const ArInqui
     support.reason = Contract::text(value.message);
     switch (value.state) {
     case ArInquiry::State::Granted:
-        support.state = HAYLEN_XR_RUNTIME_SUPPORT_STATE_GRANTED;
+        support.state = HAYLEN_PLATFORM_ANSWER_STATE_GRANTED;
         break;
     case ArInquiry::State::Prompt:
-        support.state = HAYLEN_XR_RUNTIME_SUPPORT_STATE_PROMPT;
+        support.state = HAYLEN_PLATFORM_ANSWER_STATE_PROMPT;
         break;
     case ArInquiry::State::Denied:
-        support.state = HAYLEN_XR_RUNTIME_SUPPORT_STATE_DENIED;
+        support.state = HAYLEN_PLATFORM_ANSWER_STATE_DENIED;
         break;
     case ArInquiry::State::Waiting:
     case ArInquiry::State::Unsupported:
     case ArInquiry::State::Failed:
-        support.state = HAYLEN_XR_RUNTIME_SUPPORT_STATE_UNSUPPORTED;
+        support.state = HAYLEN_PLATFORM_ANSWER_STATE_UNSUPPORTED;
         break;
     }
 
