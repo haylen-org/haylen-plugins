@@ -39,13 +39,17 @@ function carDisplay.supported()
 end
 
 -- The category of the app on the platform that runs, such as `navigation`, which the parameter `carPlayEntitlement` names on iOS and `androidCategory` on Android, or nil.
-carDisplay.category = Templates.category(haylen.platform, handle.parameters)
+function carDisplay.category()
+    return (Templates.category(haylen.platform, handle.parameters))
+end
 
 -- The types of the templates that the category allows on this platform, such as `list` and `map`, or nil without a category.
-carDisplay.templates = select(3, Templates.category(haylen.platform, handle.parameters))
+function carDisplay.templates()
+    return (select(3, Templates.category(haylen.platform, handle.parameters)))
+end
 
 -- The instrument cluster of Android shows the map of a navigation app alone, so an app of another category that asks for it names a mistake in `haylen.json`.
-if haylen.platform == 'android' and handle.parameters.androidCluster and carDisplay.category ~= 'navigation' then
+if haylen.platform == 'android' and handle.parameters.androidCluster and carDisplay.category() ~= 'navigation' then
     error('The parameter "androidCluster" of the plugin "car-display" shows the map of a navigation app in the instrument cluster, while "androidCategory" names another category. Set "androidCluster" to false, or "androidCategory" to "androidx.car.app.category.NAVIGATION".', 2)
 end
 
@@ -54,7 +58,7 @@ carDisplay.displays = {carplay = 'car-display.carplay', dashboard = 'car-display
 
 -- The most templates that the car shows at once for the category of the app.
 function State.depth()
-    return Templates.depth(carDisplay.category, system.info().osVersion)
+    return Templates.depth(carDisplay.category(), system.info().osVersion)
 end
 
 function State.options(options)
@@ -110,7 +114,7 @@ function State.call(method, payload, options)
     if not carDisplay.supported() then
         return State.unsupported('This platform has no car display, so the plugin "car-display" shows nothing here.')
     end
-    if carDisplay.category == nil then
+    if not carDisplay.category() then
         local parameter = haylen.platform == 'ios' and 'carPlayEntitlement' or 'androidCategory'
         return State.unsupported(string.format('The app shows nothing in the car, since the parameter "%s" of the plugin "car-display" names no category.', parameter))
     end

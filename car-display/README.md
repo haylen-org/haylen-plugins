@@ -178,8 +178,8 @@ scene.push(Parking)
 | Function | Returns | Meaning |
 | --- | --- | --- |
 | `carDisplay.supported()` | Boolean | Whether the native part runs on this platform, which is iOS and Android. |
-| `carDisplay.category` | Text or `nil` | The category of the app on this platform, such as `navigation`. |
-| `carDisplay.templates` | List or `nil` | The types of the templates that the category allows on this platform, such as `list` and `map`, for the app to read. |
+| `carDisplay.category()` | Text or `nil` | The category of the app on this platform, such as `navigation`. |
+| `carDisplay.templates()` | List or `nil` | The types of the templates that the category allows on this platform, such as `list` and `map`, for the app to read. |
 | `carDisplay.displays` | Table | The ids of the displays of the map, `carplay`, `dashboard`, `cluster` and `android`. |
 | `carDisplay.connection()` | Text | `none`, `projection` while a phone shows the app on the car display, or `native` while the car runs it, as Android Automotive OS does. |
 | `carDisplay.drivingState()` | Text | `parked`, `moving`, or `unknown` where the system does not tell, which is CarPlay, Android Auto and every place without a car. |

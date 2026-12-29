@@ -89,12 +89,12 @@ end
 -- What the car shows first: the map of the app where the category has one, alone for navigation and beside the list of the templates on Android for the others, or that list.
 function Sample:root()
     local alert = {id = 'alert', title = 'Alert'}
-    if not Sample.kMaps[carDisplay.category] then
+    if not Sample.kMaps[carDisplay.category()] then
         local list = self:templates()
         list.actions = {alert}
         return list
     end
-    if carDisplay.category == 'navigation' then
+    if carDisplay.category() == 'navigation' then
         return {id = 'map', type = 'map', actions = {{id = 'places', title = 'Places'}, {id = 'templates', title = 'Templates'}, alert}}
     end
     return {id = 'map', type = 'map', actions = {alert}, content = self:templates()}
@@ -103,7 +103,7 @@ end
 -- The list of the templates that the category allows, each of which opens its example.
 function Sample:templates()
     local items = {}
-    for _, kind in ipairs(carDisplay.templates) do
+    for _, kind in ipairs(carDisplay.templates()) do
         if Sample.kTitles[kind] then
             table.insert(items, {id = kind, text = Sample.kTitles[kind], accessory = 'disclosure'})
         end
@@ -266,12 +266,12 @@ end
 
 -- A template that the category of the app does not allow raises the sentence that names what it allows, which the log shows.
 function Sample:tryForbiddenTemplate()
-    if not carDisplay.templates then
+    if not carDisplay.templates() then
         self:log('No car shows the app on this platform.')
         return
     end
     local allowed = {}
-    for _, kind in ipairs(carDisplay.templates) do
+    for _, kind in ipairs(carDisplay.templates()) do
         allowed[kind] = true
     end
     for _, kind in ipairs(Sample.kForbidden) do
@@ -353,11 +353,11 @@ function Sample:enter()
         self:openOutput(info.id)
     end
 
-    self:log(string.format('The category of the app here is "%s".', tostring(carDisplay.category)))
-    if carDisplay.category then
+    self:log(string.format('The category of the app here is "%s".', tostring(carDisplay.category())))
+    if carDisplay.category() then
         self:showRoot()
     end
-    if haylen.platform == 'ios' and carDisplay.category == 'navigation' then
+    if haylen.platform == 'ios' and carDisplay.category() == 'navigation' then
         local buttons = {{id = 'harbor', titles = {'Harbor'}, subtitles = {'2.4 km'}, image = self.logo}}
         self:run('setDashboard', function() return carDisplay.setDashboardAsync({buttons = buttons, clusterText = {'Pick a place on the car display', 'Pick a place'}}, {owner = self}) end)
     end
