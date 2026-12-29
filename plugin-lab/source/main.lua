@@ -94,10 +94,10 @@ function Lab:enter()
             {'Schedule', function() return localNotifications.scheduleAsync({id = 'lab', title = 'Plugin Lab', body = 'A notification of the lab.', seconds = 5}) end},
             {'Pending', localNotifications.pendingAsync},
         }),
-        self:section('Messaging', messaging.available, {
-            {'Register', messaging.register},
-            {'Unregister', messaging.unregister},
-            {'Subscribe', function() return messaging.subscribe('lab') end},
+        self:section('Messaging', messaging.supported(), {
+            {'Add the device', messaging.addDeviceAsync},
+            {'Remove the device', messaging.removeDeviceAsync},
+            {'Subscribe', function() return messaging.subscribeAsync('lab') end},
         }),
         self:section('AdMob', admob.supported(), {
             {'Consent', function() return admob.requestConsentAsync({debugGeography = 'eea'}) end},
@@ -142,9 +142,9 @@ function Lab:enter()
     }})
 
     -- The events of the plugins land in the log too, also the ones that waited for this listener, such as the tap that opened the app.
-    messaging.onMessage(function(message) self:log('Message: ' .. json.encode(message)) end, {owner = self})
-    messaging.onOpened(function(message) self:log('Opened: ' .. json.encode(message)) end, {owner = self})
-    messaging.onRegistered(function(event) self:log('Registered: ' .. event.installationId) end, {owner = self})
+    messaging.on('messageReceived', function(message) self:log('Message: ' .. json.encode(message)) end, {owner = self})
+    messaging.on('messageOpened', function(message) self:log('Opened: ' .. json.encode(message)) end, {owner = self})
+    messaging.on('deviceAdded', function(event) self:log('Device added: ' .. event.installationId) end, {owner = self})
     localNotifications.on('opened', function(event) self:log('Notification opened: ' .. json.encode(event)) end, {owner = self})
     admob.on('bannerLoaded', function(event) self:log('Banner loaded: ' .. json.encode(event)) end, {owner = self})
     admob.on('bannerFailed', function(event) self:log('Banner failed: ' .. json.encode(event)) end, {owner = self})
@@ -166,7 +166,7 @@ function Lab:runChecks(units)
         {'Crashed before', crashlytics.didCrashOnPreviousExecutionAsync},
         {'Notifications permission', function() return localNotifications.permissionAsync() end},
         {'Notifications pending', localNotifications.pendingAsync},
-        {'Messaging register', messaging.register},
+        {'Messaging device', messaging.addDeviceAsync},
         {'AdMob consent', admob.consentStateAsync},
         {'AdMob start', admob.startAsync},
         {'AdMob banner', function() return admob.showBannerAsync(units.banner, 'bottom') end},

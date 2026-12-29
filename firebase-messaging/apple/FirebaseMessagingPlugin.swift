@@ -46,7 +46,7 @@ final class FirebaseMessagingPlugin: NSObject, HaylenPlugin, NotificationsDelega
     }
 
     private func addInstanceHandlers(_ context: HaylenPluginContext) {
-        context.addHandler("register") { (_: Nothing) async throws -> Registration in
+        context.addHandler("addDevice") { (_: Nothing) async throws -> Registration in
             let messaging = try Self.messaging()
             do {
                 try await messaging.register()
@@ -57,7 +57,7 @@ final class FirebaseMessagingPlugin: NSObject, HaylenPlugin, NotificationsDelega
             }
         }
 
-        context.addHandler("unregister") { (_: Nothing) async throws -> Registration in
+        context.addHandler("removeDevice") { (_: Nothing) async throws -> Registration in
             let messaging = try Self.messaging()
             do {
                 let installationId = try await Installations.installations().installationID()
@@ -128,7 +128,7 @@ final class FirebaseMessagingPlugin: NSObject, HaylenPlugin, NotificationsDelega
         guard let installationId else {
             return
         }
-        context.emit("registered", payload: ["installationId": installationId], options: .retain)
+        context.emit("deviceAdded", payload: ["installationId": installationId], options: .retain)
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
@@ -136,7 +136,7 @@ final class FirebaseMessagingPlugin: NSObject, HaylenPlugin, NotificationsDelega
     }
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
-        context.emit("registrationFailed", payload: ["message": error.localizedDescription], options: .retain)
+        context.emit("deviceFailed", payload: ["message": error.localizedDescription], options: .retain)
     }
 
     // A data message reaches the app in the background too, which the background mode remote-notification allows.

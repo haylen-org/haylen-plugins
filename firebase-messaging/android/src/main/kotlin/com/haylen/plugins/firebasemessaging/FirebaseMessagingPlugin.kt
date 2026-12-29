@@ -52,14 +52,14 @@ class FirebaseMessagingPlugin : HaylenPlugin() {
     }
 
     private fun addInstanceHandlers() {
-        context.addHandler("register") { _, reply ->
+        context.addHandler("addDevice") { _, reply ->
             val registering = messaging().register()
             val identified = registering.onSuccessTask { FirebaseInstallations.getInstance().id }
             answerRegistration(identified, identified, reply, "Firebase Cloud Messaging did not register the app instance: ")
         }
 
         // The installation ID stays the same after the app instance leaves Cloud Messaging, so the plugin reads it first.
-        context.addHandler("unregister") { _, reply ->
+        context.addHandler("removeDevice") { _, reply ->
             val messaging = messaging()
             val identified = FirebaseInstallations.getInstance().id
             val unregistering = identified.onSuccessTask { messaging.unregister() }
@@ -128,7 +128,7 @@ class FirebaseMessagingPlugin : HaylenPlugin() {
     }
 
     fun register(installationId: String) {
-        context.emit("registered", JSONObject().put("installationId", installationId), HaylenEmitOptions.RETAIN)
+        context.emit("deviceAdded", JSONObject().put("installationId", installationId), HaylenEmitOptions.RETAIN)
     }
 
     private fun show(title: String?, body: String?, message: RemoteMessage) {

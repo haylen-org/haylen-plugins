@@ -85,17 +85,17 @@ local localNotifications = require('local-notifications')
 async.spawn(function()
     local state = localNotifications.requestPermissionAsync():await()
     if state == 'granted' then
-        local registration, message = messaging.register():await()
+        local registration, message = messaging.addDeviceAsync():await()
         print(registration and registration.installationId or message)
     end
 end)
 ```
 
-On iOS and Android the registration needs no permission, and without it the messages still reach the app while it runs, while their notifications do not show. On the web the registration needs the permission, and the SDK would show the prompt of the browser itself, so `register` fails with the code `denied` while the page does not hold it, and the app asks first.
+On iOS and Android the registration needs no permission, and without it the messages still reach the app while it runs, while their notifications do not show. On the web the registration needs the permission, and the SDK would show the prompt of the browser itself, so `addDeviceAsync` fails with the code `denied` while the page does not hold it, and the app asks first.
 
 ## Registration
 
-Cloud Messaging registers the app instance by its Firebase installation ID, which the SDK of every platform offers in place of the registration tokens that it deprecates. The plugin turns that registration on, with `FirebaseMessagingInstallationIdEnabled` in the `Info.plist` on iOS and the meta-data `firebase_messaging_installation_id_enabled` in the manifest on Android, so the plugin offers no token. The app sends the installation ID of `register` and `onRegistered` to its server, which sends messages to it through Cloud Messaging. On iOS and Android Firebase registers on its own when the app starts while `setAutoInitEnabled` leaves it on, and every registration reaches `onRegistered`.
+Cloud Messaging registers the app instance by its Firebase installation ID, which the SDK of every platform offers in place of the registration tokens that it deprecates. The plugin turns that registration on, with `FirebaseMessagingInstallationIdEnabled` in the `Info.plist` on iOS and the meta-data `firebase_messaging_installation_id_enabled` in the manifest on Android, so the plugin offers no token. The app sends the installation ID of `addDeviceAsync` and the event `deviceAdded` to its server, which sends messages to it through Cloud Messaging. On iOS and Android Firebase registers on its own when the app starts while `setAutoInitEnabledAsync` leaves it on, and every registration reaches the listeners of the event `deviceAdded`.
 
 The Firebase references of [`FirebaseMessaging` on Android](https://firebase.google.com/docs/reference/android/com/google/firebase/messaging/FirebaseMessaging) and [`Messaging` on Apple platforms](https://firebase.google.com/docs/reference/swift/firebasemessaging/api/reference/Classes/Messaging), and the [web guide of Cloud Messaging](https://firebase.google.com/docs/cloud-messaging/web/get-started#access-registration-token), mark the token APIs deprecated and name `register` and `unregister` in their place.
 
@@ -129,14 +129,14 @@ Devices and emulators need the services of Google Play to receive messages.
 
 | Call or event | iOS | Android | Web |
 | --- | --- | --- | --- |
-| `register` | The installation ID, once APNs gave the device its token, or the code `unavailable` with the reason of Firebase. | The installation ID, or the code `unavailable` with the reason of Firebase, such as on a device without the services of Google. | The code `denied` while the page does not hold the permission `notifications`, then the installation ID, or the code `unavailable` with the reason of Firebase. |
-| `subscribe`, `unsubscribe` | The topic, or the code `unavailable`. | The topic, or the code `unavailable`. | The code `unsupported`. |
-| `setAutoInitEnabled` | `{enabled}` | `{enabled}` | The code `unsupported`, since the web registers only when the app calls `register`. |
-| `onMessage` | Messages in front, and data messages in the background. | Every message that the service of the plugin receives while the process runs. | Messages while the page is in front. The service worker shows the others. |
-| `onOpened` | Every tap on a notification of a message. | Every tap on a notification of a message. | No tap reaches the app, since the service worker of Firebase opens the page of the message. |
-| `onRegistrationFailed` | When APNs refuses the device, such as an app signed without `aps-environment`. | Never. | Never. |
+| `addDeviceAsync` | The installation ID, once APNs gave the device its token, or the code `unavailable` with the reason of Firebase. | The installation ID, or the code `unavailable` with the reason of Firebase, such as on a device without the services of Google. | The code `denied` while the page does not hold the permission `notifications`, then the installation ID, or the code `unavailable` with the reason of Firebase. |
+| `subscribeAsync`, `unsubscribeAsync` | The topic, or the code `unavailable`. | The topic, or the code `unavailable`. | The code `unsupported`. |
+| `setAutoInitEnabledAsync` | `{enabled}` | `{enabled}` | The code `unsupported`, since the web registers only when the app calls `addDeviceAsync`. |
+| The event `messageReceived` | Messages in front, and data messages in the background. | Every message that the service of the plugin receives while the process runs. | Messages while the page is in front. The service worker shows the others. |
+| The event `messageOpened` | Every tap on a notification of a message. | Every tap on a notification of a message. | No tap reaches the app, since the service worker of Firebase opens the page of the message. |
+| The event `deviceFailed` | When APNs refuses the device, such as an app signed without `aps-environment`. | Never. | Never. |
 
-Every call fails with the code `notConfigured` when no default Firebase app runs, as the README of the plugin `firebase` describes. A project that names no real Firebase project starts and answers, while `register`, `unregister`, `subscribe` and `unsubscribe` fail with the code `unavailable`.
+Every call fails with the code `notConfigured` when no default Firebase app runs, as the README of the plugin `firebase` describes. A project that names no real Firebase project starts and answers, while `addDeviceAsync`, `removeDeviceAsync`, `subscribeAsync` and `unsubscribeAsync` fail with the code `unavailable`.
 
 ## Platforms without the plugin
 
@@ -147,7 +147,7 @@ Every call fails with the code `notConfigured` when no default Firebase app runs
 | visionOS | The Firebase Apple SDK does not list visionOS among the platforms of its package. |
 | Windows, Linux and macOS in the desktop player | Firebase offers no Cloud Messaging SDK for desktop apps. |
 
-On these platforms the plugin has no native part, so `messaging.available` is `false` and every call fails with the code `noHandler`.
+On these platforms the plugin has no native part, so `messaging.supported()` is `false` and every call fails with the code `noHandler`.
 
 ## Lua API
 
@@ -155,11 +155,13 @@ On these platforms the plugin has no native part, so `messaging.available` is `f
 local messaging = require('firebase-messaging')
 ```
 
-### messaging.available
+The events of the plugin reach `messaging.on(event, listener, options)`, which raises `The plugin "firebase-messaging" has no event "<event>". Its events are "deviceAdded", "deviceFailed", "messageOpened" and "messageReceived".` for any other name.
+
+### messaging.supported()
 
 Whether the native part of the plugin runs on this platform: `true` on iOS, Android and the web.
 
-### messaging.register()
+### messaging.addDeviceAsync()
 
 Registers the app instance with Cloud Messaging. The `await` gives `{installationId}`, the Firebase installation ID that the server of the app sends messages to, as [what each platform answers](#what-each-platform-answers) lists.
 
@@ -168,86 +170,86 @@ local async = require('async')
 local messaging = require('firebase-messaging')
 
 async.spawn(function()
-    local registration, message, failure = messaging.register():await()
+    local registration, message, failure = messaging.addDeviceAsync():await()
     print(registration and registration.installationId or (failure.code .. ': ' .. message))
 end)
 ```
 
-### messaging.unregister()
+### messaging.removeDeviceAsync()
 
-Unregisters the app instance, so the messages to its installation ID no longer arrive, until it registers again, which Firebase does on its own at the next start while `setAutoInitEnabled` leaves it on. The `await` gives `{installationId}`.
-
-```lua
-local messaging = require('firebase-messaging')
-
-messaging.setAutoInitEnabled(false)
-messaging.unregister()
-```
-
-### messaging.subscribe(topic), messaging.unsubscribe(topic)
-
-Subscribe the device to a topic, or unsubscribe it, so a message to the topic reaches every device that subscribed. The `await` gives `{topic}`. A topic that is no string with at least one character raises `The function "messaging.subscribe" takes the name of the topic as a string with at least one character.`.
+Unregisters the app instance, so the messages to its installation ID no longer arrive, until it registers again, which Firebase does on its own at the next start while `setAutoInitEnabledAsync` leaves it on. The `await` gives `{installationId}`.
 
 ```lua
 local messaging = require('firebase-messaging')
 
-messaging.subscribe('news')
+messaging.setAutoInitEnabledAsync(false)
+messaging.removeDeviceAsync()
 ```
 
-### messaging.setAutoInitEnabled(enabled)
+### messaging.subscribeAsync(topic), messaging.unsubscribeAsync(topic)
+
+Subscribe the device to a topic, or unsubscribe it, so a message to the topic reaches every device that subscribed. The `await` gives `{topic}`. A topic that is no string with at least one character raises `The function "messaging.subscribeAsync" takes the name of the topic as a string with at least one character.`.
+
+```lua
+local messaging = require('firebase-messaging')
+
+messaging.subscribeAsync('news')
+```
+
+### messaging.setAutoInitEnabledAsync(enabled)
 
 Turns on or off the registration that Firebase makes on its own when the app starts, which an app turns off until the person agrees where the law asks for consent. The `await` gives `{enabled}`.
 
 ```lua
 local messaging = require('firebase-messaging')
 
-messaging.setAutoInitEnabled(false)
+messaging.setAutoInitEnabledAsync(false)
 ```
 
-### messaging.onMessage(listener, options)
+### messaging.on('messageReceived', listener, options)
 
 Calls `listener({messageId, title, body, data})` for every message that arrives while the app runs, whether it carries a notification or only data, and returns the connection of the listener, whose `disconnect()` stops it. The table `options` takes the `owner` of the listener, which ends it with its owner.
 
 ```lua
 local messaging = require('firebase-messaging')
 
-messaging.onMessage(function(message)
+messaging.on('messageReceived', function(message)
     print(message.title, message.data.reward)
 end)
 ```
 
-### messaging.onOpened(listener, options)
+### messaging.on('messageOpened', listener, options)
 
 Calls `listener({messageId, title, body, data})` when the person taps the notification of a message. The event is retained, so the tap that launched the app reaches the first listener, such as one that `source/main.lua` adds.
 
 ```lua
 local messaging = require('firebase-messaging')
 
-messaging.onOpened(function(message)
+messaging.on('messageOpened', function(message)
     print('The person opened the message ' .. tostring(message.messageId) .. '.')
 end)
 ```
 
-### messaging.onRegistered(listener, options)
+### messaging.on('deviceAdded', listener, options)
 
-Calls `listener({installationId})` whenever Cloud Messaging registers the app instance, after `register` and on its own when the app starts, and the app sends the installation ID to its server. The event is retained, so the registration that came before the app listened reaches the first listener.
+Calls `listener({installationId})` whenever Cloud Messaging registers the app instance, after `addDeviceAsync` and on its own when the app starts, and the app sends the installation ID to its server. The event is retained, so the registration that came before the app listened reaches the first listener.
 
 ```lua
 local messaging = require('firebase-messaging')
 
-messaging.onRegistered(function(event)
+messaging.on('deviceAdded', function(event)
     print('Send ' .. event.installationId .. ' to the server of the app.')
 end)
 ```
 
-### messaging.onRegistrationFailed(listener, options)
+### messaging.on('deviceFailed', listener, options)
 
 Calls `listener({message})` when Apple refuses to register the device for push, such as an app signed without the entitlement `aps-environment`. The event is retained.
 
 ```lua
 local messaging = require('firebase-messaging')
 
-messaging.onRegistrationFailed(function(event)
+messaging.on('deviceFailed', function(event)
     print(event.message)
 end)
 ```
@@ -256,14 +258,14 @@ end)
 
 | Method or event | Params or payload | Answer |
 | --- | --- | --- |
-| `firebase-messaging.register` | `{}` | `{installationId}` |
-| `firebase-messaging.unregister` | `{}` | `{installationId}` |
+| `firebase-messaging.addDevice` | `{}` | `{installationId}` |
+| `firebase-messaging.removeDevice` | `{}` | `{installationId}` |
 | `firebase-messaging.subscribe`, `firebase-messaging.unsubscribe` | `{topic}` | `{topic}` |
 | `firebase-messaging.setAutoInitEnabled` | `{enabled}` | `{enabled}` |
 | `firebase-messaging.messageReceived` (event) | `{messageId, title, body, data}` | |
 | `firebase-messaging.messageOpened` (retained event) | `{messageId, title, body, data}` | |
-| `firebase-messaging.registered` (retained event) | `{installationId}` | |
-| `firebase-messaging.registrationFailed` (retained event) | `{message}` | |
+| `firebase-messaging.deviceAdded` (retained event) | `{installationId}` | |
+| `firebase-messaging.deviceFailed` (retained event) | `{message}` | |
 
 ## License
 

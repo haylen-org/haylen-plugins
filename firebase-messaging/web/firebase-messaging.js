@@ -40,15 +40,15 @@ export default class FirebaseMessagingPlugin {
         if (this.started) {
             onRegistered(this.started.messaging, (id) => {
                 this.installationId = id;
-                context.emit("registered", { installationId: id }, { retain: true });
+                context.emit("deviceAdded", { installationId: id }, { retain: true });
             });
             onUnregistered(this.started.messaging, (id) => {
                 this.installationId = id;
             });
         }
 
-        context.addHandler("register", () => this.register());
-        context.addHandler("unregister", () => this.unregister());
+        context.addHandler("addDevice", () => this.register());
+        context.addHandler("removeDevice", () => this.unregister());
 
         // The web SDK of Firebase offers no topics, so the server of the app subscribes the app instance with the Admin SDK of Firebase.
         for (const method of ["subscribe", "unsubscribe"]) {
@@ -97,6 +97,6 @@ export default class FirebaseMessagingPlugin {
 
     // The web SDK registers only when the app asks, so it has no registration that it makes on its own.
     static noAutoInit() {
-        throw FirebaseMessagingPlugin.failure("The web registers the app instance only when the app calls \"register\", so it has no registration that it makes on its own.", "unsupported");
+        throw FirebaseMessagingPlugin.failure("The web registers the app instance only when the app calls \"messaging.addDeviceAsync\", so it has no registration that it makes on its own.", "unsupported");
     }
 }
