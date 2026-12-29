@@ -4,6 +4,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "WebViewBridge.hpp"
 #include "WebViewPage.hpp"
@@ -33,7 +34,7 @@ class WebViewContent final {
     [[nodiscard]] static WebViewSettings read(HaylenString params);
     static std::uint64_t getWindow(void* self);
     static HaylenString getAccessible(void* self);
-    static void setParams(void* self, HaylenString params);
+    static HaylenResult setParams(void* self, HaylenString params, HaylenError* error);
     static void setVisible(void* self, bool visible);
     static HaylenResult pointer(void* self, const HaylenPlatformNativeViewPointer* pointer, HaylenError* error);
     static HaylenResult key(void* self, const HaylenPlatformNativeViewKey* key, HaylenError* error);
@@ -41,6 +42,7 @@ class WebViewContent final {
     static void focus(void* self, std::uint32_t entry);
     static void release(void* self);
     static HaylenResult refuse(HaylenError* error, std::string_view message);
+    static void write(HaylenError* error, std::string_view message, std::string_view code);
 
     std::uint64_t id;
     WebViewPage page;

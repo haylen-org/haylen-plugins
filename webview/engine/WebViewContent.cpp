@@ -1,5 +1,6 @@
 #include "WebViewContent.hpp"
 
+#include <exception>
 #include <string_view>
 #include <utility>
 
@@ -39,8 +40,15 @@ HaylenString WebViewContent::getAccessible(void* self) {
     return {content->accessible.data(), content->accessible.size()};
 }
 
-void WebViewContent::setParams(void* self, HaylenString params) {
-    static_cast<WebViewContent*>(self)->page.setParams(read(params));
+// The view keeps its page when the page cannot take the new parameters, and the app hears the reason.
+HaylenResult WebViewContent::setParams(void* self, HaylenString params, HaylenError* error) {
+    try {
+        static_cast<WebViewContent*>(self)->page.setParams(read(params));
+        return HAYLEN_RESULT_OK;
+    } catch (const std::exception& failure) {
+        write(error, failure.what(), "failed");
+        return HAYLEN_RESULT_FAILED;
+    }
 }
 
 void WebViewContent::setVisible(void* self, bool visible) {
@@ -66,10 +74,14 @@ void WebViewContent::release(void* self) {
 }
 
 HaylenResult WebViewContent::refuse(HaylenError* error, std::string_view message) {
-    if (error != nullptr && error->write != nullptr) {
-        error->write(error->user, {message.data(), message.size()}, {"unsupported", 11});
-    }
+    write(error, message, "unsupported");
     return HAYLEN_RESULT_UNSUPPORTED;
+}
+
+void WebViewContent::write(HaylenError* error, std::string_view message, std::string_view code) {
+    if (error != nullptr && error->write != nullptr) {
+        error->write(error->user, {message.data(), message.size()}, {code.data(), code.size()});
+    }
 }
 
 } // namespace webview_plugin
