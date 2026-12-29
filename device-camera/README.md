@@ -142,7 +142,7 @@ local deviceCamera = require('device-camera')
 local ui = require('haylen.ui')
 
 local function showCamera(gui)
-    ui.setImage('@camera', deviceCamera.stream().texture)
+    ui.addImage('@camera', deviceCamera.stream().texture)
     gui:replaceChildren('preview', {ui.image{image = '@camera', fit = 'cover'}})
 end
 ```

@@ -46,7 +46,7 @@ function Sample:showPicture()
         return
     end
     self.showing = true
-    ui.setImage('@camera', stream.texture)
+    ui.addImage('@camera', stream.texture, {owner = self})
     self.gui:replaceChildren('cameraView', {ui.image{image = '@camera', fit = 'contain', grow = 1, align = 'stretch'}})
 end
 
@@ -54,7 +54,7 @@ end
 function Sample:showPhoto(photo)
     self.photos = self.photos + 1
     local name = '@photo' .. self.photos
-    ui.setImage(name, graphics.newTexture(photo.jpeg))
+    ui.addImage(name, graphics.newTexture(photo.jpeg), {owner = self})
     self.gui:replaceChildren('photoView', {ui.image{image = name, fit = 'contain', grow = 1, align = 'stretch'}})
 end
 
