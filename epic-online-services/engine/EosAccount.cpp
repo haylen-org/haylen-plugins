@@ -295,7 +295,7 @@ void EosAccount::answer(std::string_view code, const std::string& message) {
 
     HaylenNetAuthenticatorSignIn result{};
     result.header.type = HAYLEN_NET_AUTHENTICATOR_SIGN_IN_TYPE;
-    result.account = Contract::text(signedIn ? user.id : std::string_view());
+    result.id = Contract::text(signedIn ? user.id : std::string_view());
     result.name = Contract::text(signedIn ? user.name : std::string_view());
     result.ticket = {ticket.data(), ticket.size()};
     result.code = Contract::text(code);

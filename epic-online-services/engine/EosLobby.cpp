@@ -9,7 +9,7 @@
 
 namespace epic_online_services_plugin {
 
-const HaylenNetLobbyTable EosLobby::kTable{&EosLobby::setData, &EosLobby::setMemberData, &EosLobby::removeMember, &EosLobby::transferOwnership, &EosLobby::setLocked, &EosLobby::release};
+const HaylenNetLobbyTable EosLobby::kTable{&EosLobby::replaceData, &EosLobby::replaceMemberData, &EosLobby::removeMember, &EosLobby::transferOwnership, &EosLobby::setLocked, &EosLobby::release};
 
 EosLobby::EosLobby(EosClient& value, haylen::core::ContractCallback callback) : client(value), events(std::move(callback)), group(value.createGroup()) {}
 
@@ -479,7 +479,7 @@ void EOS_CALL EosLobby::onMemberStatus(const EOS_Lobby_LobbyMemberStatusReceived
     // clang-format on
 }
 
-HaylenResult EosLobby::setData(void* self, HaylenVariant values, HaylenError* error) {
+HaylenResult EosLobby::replaceData(void* self, HaylenVariant values, HaylenError* error) {
     auto* lobby = static_cast<EosLobby*>(self);
     return Contract::guard(error, [&]() -> HaylenResult {
         std::optional<EosAttributes> read = EosAttributes::read(values);
@@ -498,7 +498,7 @@ HaylenResult EosLobby::setData(void* self, HaylenVariant values, HaylenError* er
     });
 }
 
-HaylenResult EosLobby::setMemberData(void* self, HaylenVariant values, HaylenError* error) {
+HaylenResult EosLobby::replaceMemberData(void* self, HaylenVariant values, HaylenError* error) {
     auto* lobby = static_cast<EosLobby*>(self);
     return Contract::guard(error, [&]() -> HaylenResult {
         std::optional<EosAttributes> read = EosAttributes::read(values);

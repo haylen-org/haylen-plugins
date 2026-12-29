@@ -88,8 +88,8 @@ class EosLobby final {
     static void EOS_CALL onMemberUpdated(const EOS_Lobby_LobbyMemberUpdateReceivedCallbackInfo* info);
     static void EOS_CALL onMemberStatus(const EOS_Lobby_LobbyMemberStatusReceivedCallbackInfo* info);
 
-    static HaylenResult setData(void* self, HaylenVariant data, HaylenError* error);
-    static HaylenResult setMemberData(void* self, HaylenVariant data, HaylenError* error);
+    static HaylenResult replaceData(void* self, HaylenVariant data, HaylenError* error);
+    static HaylenResult replaceMemberData(void* self, HaylenVariant data, HaylenError* error);
     static HaylenResult removeMember(void* self, HaylenString member, HaylenError* error);
     static HaylenResult transferOwnership(void* self, HaylenString member, HaylenError* error);
     static HaylenResult setLocked(void* self, bool locked, HaylenError* error);
