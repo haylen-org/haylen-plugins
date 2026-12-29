@@ -119,7 +119,6 @@ A silent message wakes the app in the background on Apple platforms and Android.
 ```lua
 -- source/background.lua
 local events = require('haylen.events')
-local haylen = require('haylen')
 local pushNotifications = require('push-notifications')
 
 pushNotifications.on('received', function(message)
@@ -128,7 +127,7 @@ end)
 
 events.on('backgroundTaskStarted', function(event)
     if event.name == 'push-notifications.received' then
-        haylen.finishBackgroundTask(event.task, {succeeded = true})
+        event.task:finish({succeeded = true})
     end
 end)
 ```
