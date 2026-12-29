@@ -84,7 +84,7 @@ xcrun ba-serve serve build/apps/<app>-<hash>/release/apple.asset-packs/*.aar --a
 ```
 
 3. Point the simulator at the server. It reads the override from the defaults domain `com.apple.backgroundassets.managed`, so run `xcrun ba-serve url-override https://127.0.0.1:63985` on the Mac, copy its `MBAURLOverride` value into the simulator with `xcrun simctl spawn <device> defaults write com.apple.backgroundassets.managed MBAURLOverride -data <hex>`, and clear it on the Mac again with `xcrun ba-serve url-override --clear`.
-4. Run the Release build of the app on the simulator, which downloads its packs from the server. An app with two named packs, one in `prefetchPacks` and one on demand, which adds the source of packs and loads an asset of each, checks both policies, and `state` then answers `'available'` for both:
+4. Run the Release build of the app on the simulator, which downloads its packs from the server. An app with two named packs, one in `prefetchPacks` and one on demand, which adds the source of packs and loads an asset of each, checks both policies, and `stateAsync` then answers `'available'` for both:
 
 ```sh
 haylen app run my-game --target ios-simulator --config Release
@@ -98,7 +98,7 @@ The system keeps a downloaded pack by its version, so serve every new build of t
 
 ## What each platform answers
 
-| Platform | `addSource` | `state` |
+| Platform | `addSource` | `stateAsync` |
 | --- | --- | --- |
 | iOS, iPadOS, tvOS and visionOS 26.4 and later | Makes the latest version of the asset pack available, so a pack of an earlier build of the app never stays. | `'available'` or `'notDownloaded'`. |
 | iOS, iPadOS, tvOS and visionOS 26 to 26.3 | Makes the asset pack available in the version that the device holds or the App Store gives. | `'unavailable'`, since these systems do not tell it. |
@@ -112,7 +112,7 @@ The system keeps a downloaded pack by its version, so serve every new build of t
 | Mac Catalyst | The Apple project of Haylen leaves app extensions out of Mac Catalyst apps, so the downloader extension that Background Assets runs is missing there. |
 | Android, the web, Windows and Linux | The App Store does not deliver to them. Android takes its packs from the plugin `google-play-asset-delivery`, and the other platforms from the content server of the app. |
 
-On these platforms the plugin has no native part, so `appleBackgroundAssets.available` is `false`, the source of packs answers nothing, and `state` fails with the code `noHandler`.
+On these platforms the plugin has no native part, so `appleBackgroundAssets.supported()` is `false`, the source of packs answers nothing, and `stateAsync` fails with the code `noHandler`.
 
 ## Lua API
 
@@ -120,7 +120,7 @@ On these platforms the plugin has no native part, so `appleBackgroundAssets.avai
 local appleBackgroundAssets = require('apple-background-assets')
 ```
 
-### appleBackgroundAssets.available
+### appleBackgroundAssets.supported()
 
 Whether the native part runs on this platform: `true` on iOS, tvOS and visionOS.
 
@@ -141,7 +141,7 @@ async.spawn(function()
 end)
 ```
 
-### appleBackgroundAssets.state(pack)
+### appleBackgroundAssets.stateAsync(pack)
 
 Returns a promise whose `await` gives `{pack, status}` for a named pack, as [what each platform answers](#what-each-platform-answers) lists. A name that is not a string with at least one character raises `The name of a pack is a string with at least one character, such as "chapter-2".`.
 
@@ -150,7 +150,7 @@ local async = require('async')
 local appleBackgroundAssets = require('apple-background-assets')
 
 async.spawn(function()
-    local state = appleBackgroundAssets.state('intro.music'):await()
+    local state = appleBackgroundAssets.stateAsync('intro.music'):await()
     print(state and state.status)
 end)
 ```

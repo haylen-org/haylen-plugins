@@ -6,7 +6,9 @@ local handle = bridge.plugin('apple-background-assets')
 local appleBackgroundAssets = {}
 
 -- Whether the native part runs on this platform: iOS, tvOS and visionOS.
-appleBackgroundAssets.available = handle.native
+function appleBackgroundAssets.supported()
+    return handle.native
+end
 
 -- Fetches a pack from the App Store and returns the folder of the pack, or nil when the App Store does not host it, reporting the progress of the download to the load.
 local function fetch(pack, progress, owner)
@@ -40,7 +42,7 @@ function appleBackgroundAssets.addSource(options)
 end
 
 -- Returns a promise whose `await` gives `{pack, status}` for a named pack, where `status` is `'available'` once the pack is on the device, `'notDownloaded'` before, and `'unavailable'` on systems before 26.4, which do not tell it.
-function appleBackgroundAssets.state(pack)
+function appleBackgroundAssets.stateAsync(pack)
     if type(pack) ~= 'string' or pack == '' then
         error('The name of a pack is a string with at least one character, such as "chapter-2".', 2)
     end
