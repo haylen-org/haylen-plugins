@@ -6,7 +6,7 @@ The Watch Companion plugin for [Haylen](https://github.com/haylen-org/haylen) ap
 | --- | --- | --- |
 | iOS and iPadOS | `apple/`, with the watch app in `watch/` | The Apple Watch that pairs with the iPhone, through WatchConnectivity, with the complications of WidgetKit. An iPad pairs with no watch, so its calls answer `unsupported`. |
 | Android | The library module in `android/`, with the watch app in `wear/` | The Wear OS watches that pair with the phone, through the Data Layer of Google Play services, with a tile and complications. |
-| Mac Catalyst, tvOS, visionOS, macOS, Web, Windows, Linux | None | None. The module loads, `watch.available` is `false`, `watch.stateAsync` resolves with every field `false` and the other calls reject with the code `unsupported`, so one app runs everywhere. |
+| Mac Catalyst, tvOS, visionOS, macOS, Web, Windows, Linux | None | None. The module loads, `watch.supported()` is `false`, `watch.stateAsync` resolves with every field `false` and the other calls reject with the code `unsupported`, so one app runs everywhere. |
 
 ## Installation
 
@@ -96,15 +96,15 @@ end, {owner = self})
 
 | Function | Returns | Meaning |
 | --- | --- | --- |
-| `watch.available()` | Boolean | Whether the native part of the plugin runs on this platform, which iPhones and Android phones load. |
+| `watch.supported()` | Boolean | Whether the native part of the plugin runs on this platform, which iPhones and Android phones load. |
 | `watch.stateAsync(options)` | Promise of a state | The state of the watch. |
 | `watch.setScreensAsync(screens, options)` | Promise of `true` | Sends the screens, which the watch keeps until the next ones. |
 | `watch.setSummaryAsync(summary, options)` | Promise of `true` | Sends the summary of the complications and the tile. |
 | `watch.onAction(handler, options)` | `Connection` | Calls `handler(action)` for every action of the watch, and shows the text that it returns on the watch. |
-| `watch.onStateChanged(listener, options)` | `Connection` | Calls `listener(state)` whenever the state changes. |
-| `watch.onAnswerFailed(listener, options)` | `Connection` | Calls `listener(failure)` when an answer did not reach the watch. |
+| `watch.on('stateChanged', listener, options)` | `Connection` | Calls `listener(state)` whenever the state changes. |
+| `watch.on('answerFailed', listener, options)` | `Connection` | Calls `listener(failure)` when an answer did not reach the watch. |
 
-The options of the functions that return a promise are `owner`, `cancel` and `timeout`, and the options of the functions that listen are `owner`. Any other key raises `Unknown option "<key>".`.
+The options of the functions that return a promise are `owner`, `cancel` and `timeout`, and the options of the functions that listen are `owner`. Any other key raises `Unknown option "<key>".`, and another event raises `The plugin "watch-companion" has no event "<event>". Its events are "answerFailed" and "stateChanged".`.
 
 A state is `{supported, paired, installed, reachable, complicationTransfers}`: whether the phone pairs with watches at all, whether a watch pairs with it, whether the watch app is installed on it, whether the watch takes a message now and, on iOS, how many updates of the complications that wake the watch app remain today.
 

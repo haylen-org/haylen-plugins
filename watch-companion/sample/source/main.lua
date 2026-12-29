@@ -135,14 +135,14 @@ function Sample:enter()
     watch.onAction(function(action)
         return self:act(action)
     end, {owner = self})
-    watch.onStateChanged(function(state)
+    watch.on('stateChanged', function(state)
         self:log(string.format('State changed: installed=%s, reachable=%s.', tostring(state.installed), tostring(state.reachable)))
     end, {owner = self})
-    watch.onAnswerFailed(function(failure)
+    watch.on('answerFailed', function(failure)
         self:log(string.format('The answer to "%s" failed: %s', failure.id, failure.message))
     end, {owner = self})
 
-    self:log(string.format('The watch app runs here: %s.', tostring(watch.available())))
+    self:log(string.format('The watch app runs here: %s.', tostring(watch.supported())))
     self:checkState(true)
 end
 

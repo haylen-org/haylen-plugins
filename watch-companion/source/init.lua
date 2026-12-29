@@ -12,6 +12,7 @@ local Module = {}
 
 Module.kCallOptions = {owner = true, cancel = true, timeout = true}
 Module.kListenOptions = {owner = true}
+Module.kEvents = {answerFailed = true, stateChanged = true}
 Module.kUnsupported = 'Only an iPhone and an Android phone pair with a watch that runs the watch app of the plugin "watch-companion".'
 
 -- Checks the options of a function, which take only the keys that `known` names.
@@ -59,7 +60,7 @@ function Module.images(paths)
 end
 
 -- Whether the native part of the plugin runs on this platform, which iPhones and Android phones load.
-function watch.available()
+function watch.supported()
     return handle.native
 end
 
@@ -100,16 +101,13 @@ function watch.onAction(handler, options)
     end, options)
 end
 
--- Calls `listener(state)` with the state of `watch.stateAsync` whenever a watch pairs, the watch app installs or leaves, or the watch comes in or out of reach, until `options.owner` ends.
-function watch.onStateChanged(listener, options)
-    options = Module.options(options, 'onStateChanged', Module.kListenOptions)
-    return handle:on('stateChanged', listener, options)
-end
-
--- Calls `listener(failure)` with `{id, message}` when the answer to an action did not reach the watch, such as a watch that left the reach of the phone meanwhile, until `options.owner` ends.
-function watch.onAnswerFailed(listener, options)
-    options = Module.options(options, 'onAnswerFailed', Module.kListenOptions)
-    return handle:on('answerFailed', listener, options)
+-- Calls `listener` with every event named `event` until `options.owner` ends, and returns the connection that stops it: `stateChanged` with the state of `watch.stateAsync` whenever a watch pairs, the watch app installs or leaves, or the watch comes in or out of reach, and `answerFailed` with `{id, message}` when the answer to an action did not reach the watch, such as a watch that left the reach of the phone meanwhile. An action, which waits for an answer, reaches `watch.onAction` alone.
+function watch.on(event, listener, options)
+    if not Module.kEvents[event] then
+        error(string.format('The plugin "watch-companion" has no event "%s". Its events are "answerFailed" and "stateChanged".', tostring(event)), 2)
+    end
+    options = Module.options(options, 'on', Module.kListenOptions)
+    return handle:on(event, listener, options)
 end
 
 return watch
