@@ -107,8 +107,8 @@ final class CameraContinuityPicker: NSObject, @MainActor AVContinuityDevicePicke
 
         let picker = CameraContinuityPicker()
         picker.controller.delegate = picker
-        context.coverApp()
-        defer { context.uncoverApp() }
+        let cover = context.coverApp()
+        defer { cover.release() }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             picker.continuation = continuation
             presenter.present(picker.controller, animated: true)
