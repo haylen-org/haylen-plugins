@@ -34,10 +34,14 @@ void SystemDialogsBridge::fail(std::uint64_t call, std::string_view code, std::s
     resolve(call, false, {{"message", message}, {"code", code}});
 }
 
+bool SystemDialogsBridge::hasOwnWindow() const {
+    return services.nativeHandles.table != nullptr;
+}
+
 HaylenPlatformNativeHandlesHandles SystemDialogsBridge::getHandles() const {
     HaylenPlatformNativeHandlesHandles handles{};
     handles.header.type = HAYLEN_PLATFORM_NATIVE_HANDLES_HANDLES_TYPE;
-    if (services.nativeHandles.table != nullptr) {
+    if (hasOwnWindow()) {
         static_cast<const HaylenPlatformNativeHandlesTable*>(services.nativeHandles.table)->get(services.nativeHandles.self, &handles);
     }
 

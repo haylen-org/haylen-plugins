@@ -255,7 +255,7 @@ A failed dialog returns `nil`, the message and the failure of its call, a table 
 
 | Code | When |
 | --- | --- |
-| `unsupported` | The platform has no such dialog. The message says why. |
+| `unsupported` | The platform has no such dialog, or the app has no window of its own on a desktop, as a dedicated server and an embedded app have none. The message says why. |
 | `cancelled` | The owner of the dialog ended or its cancellation was cancelled. |
 | `timeout` | The `timeout` of the dialog passed first. |
 | `failed` | The platform could not show the dialog, write the file or copy the picked files, or another picker of Android still shows. The message gives the reason. |

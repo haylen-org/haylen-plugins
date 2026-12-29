@@ -37,6 +37,8 @@ class SystemDialogsBridge final {
     void dismissed(std::uint64_t call) const;
     void fail(std::uint64_t call, std::string_view code, std::string_view message) const;
 
+    // Whether the app has a window of its own, which a dedicated server and an embedded app never have.
+    [[nodiscard]] bool hasOwnWindow() const;
     // The handles of the window of the app, whose `window` is 0 while no window is open.
     [[nodiscard]] HaylenPlatformNativeHandlesHandles getHandles() const;
 

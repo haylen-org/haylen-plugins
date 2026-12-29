@@ -31,8 +31,8 @@ void WebViewPlugin::handle(const HaylenPlatformNativeCallsCall& call) {
 void WebViewPlugin::cancel(std::uint64_t) const {}
 
 std::optional<WebViewPlugin::Json> WebViewPlugin::run(std::uint64_t call, std::string_view method, const Json& params, std::span<const HaylenBytes> buffers) {
-    if (!makesViews) {
-        throw WebViewFailure("An embedded app shows no web view, since its window belongs to the app around it.", "unsupported");
+    if (!makesViews || nativeHandles.table == nullptr) {
+        throw WebViewFailure("An app without a window of its own, such as a dedicated server or an embedded app, shows no web view.", "unsupported");
     }
     if (method == "clearData") {
         const WebViewPage::Kinds kinds{.cookies = params.value("cookies", false), .cache = params.value("cache", false), .storage = params.value("storage", false)};

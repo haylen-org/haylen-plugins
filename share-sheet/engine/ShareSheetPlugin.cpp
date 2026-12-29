@@ -11,6 +11,10 @@ namespace share_sheet_plugin {
 ShareSheetPlugin::ShareSheetPlugin(ShareSheetBridge value) : bridge(std::move(value)), system(bridge) {}
 
 void ShareSheetPlugin::handle(const HaylenPlatformNativeCallsCall& call) {
+    if (!bridge.hasOwnWindow()) {
+        bridge.fail(call.id, "unsupported", "An app without a window of its own, such as a dedicated server or an embedded app, shows no share sheet.");
+        return;
+    }
     if (!bridge.canCover()) {
         bridge.fail(call.id, "unsupported", "An embedded app shows no share sheet, since its window belongs to the app around it.");
         return;
