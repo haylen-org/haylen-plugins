@@ -1,4 +1,4 @@
-# The engine part of the Audio SOFA plugin, a plugin of the engine contract that every app of the plugin links in and that the desktop player loads as a library. The tooling builds the target `haylen-plugin-audio-sofa` against the SDK of the engine, whose target `haylen::native` gives it the headers of the contract. It reads SOFA files with libmysofa, whose HDF5 reader inflates through zlib. Both build here from their pinned release archives, checked by their SHA-256. The engine already links a zlib with the plain names of its functions, so this zlib and libmysofa compile with `Z_PREFIX`, which gives every zlib function the prefix `z_` and keeps the two apart.
+# The engine part of the Audio SOFA plugin, a plugin of the engine contract that every app of the plugin links in and that the desktop player loads as a library. The tooling builds the target `haylen-plugin-audio-sofa` against the SDK of the engine, whose target `haylen::native` gives it the headers of the contract. It reads SOFA files with libmysofa, whose HDF5 reader inflates through zlib. Both build here from their pinned release archives, checked by their SHA-256. The engine already links a zlib with the plain names of its functions, so this zlib and libmysofa compile with `Z_PREFIX`, which gives every zlib function the prefix `z_` and keeps the two apart. The table `z_errmsg` has that name in every zlib, so this one takes a name of its own.
 cmake_minimum_required(VERSION 3.28...4.4)
 project(audio-sofa-engine LANGUAGES C CXX)
 
@@ -15,7 +15,7 @@ FetchContent_MakeAvailable(audio-sofa-zlib audio-sofa-mysofa)
 set(zlibDir "${audio-sofa-zlib_SOURCE_DIR}")
 add_library(haylen-plugin-audio-sofa-zlib STATIC "${zlibDir}/adler32.c" "${zlibDir}/crc32.c" "${zlibDir}/inffast.c" "${zlibDir}/inflate.c" "${zlibDir}/inftrees.c" "${zlibDir}/zutil.c")
 target_include_directories(haylen-plugin-audio-sofa-zlib SYSTEM PUBLIC "${zlibDir}")
-target_compile_definitions(haylen-plugin-audio-sofa-zlib PUBLIC Z_PREFIX)
+target_compile_definitions(haylen-plugin-audio-sofa-zlib PUBLIC Z_PREFIX PRIVATE z_errmsg=audio_sofa_z_errmsg)
 
 set(mysofaDir "${audio-sofa-mysofa_SOURCE_DIR}/src")
 set(mysofaSources hrtf/reader.c hdf/superblock.c hdf/dataobject.c hdf/btree.c hdf/fractalhead.c hdf/gunzip.c hdf/gcol.c hrtf/check.c hrtf/spherical.c hrtf/lookup.c hrtf/tools.c hrtf/kdtree.c hrtf/neighbors.c hrtf/interpolate.c hrtf/resample.c hrtf/loudness.c hrtf/minphase.c hrtf/easy.c hrtf/cache.c resampler/speex_resampler.c)
@@ -31,6 +31,12 @@ target_include_directories(haylen-plugin-audio-sofa-mysofa SYSTEM PUBLIC "${myso
 target_link_libraries(haylen-plugin-audio-sofa-mysofa PRIVATE haylen-plugin-audio-sofa-zlib)
 if(UNIX)
   target_link_libraries(haylen-plugin-audio-sofa-mysofa PRIVATE m)
+endif()
+
+# The header of libmysofa that names the byte orders knows no Emscripten, whose C library brings the same functions in its own header.
+if(EMSCRIPTEN)
+  target_compile_options(haylen-plugin-audio-sofa-mysofa PRIVATE -include endian.h)
+  target_compile_definitions(haylen-plugin-audio-sofa-mysofa PRIVATE PORTABLE_ENDIAN_H__)
 endif()
 
 foreach(dependency haylen-plugin-audio-sofa-zlib haylen-plugin-audio-sofa-mysofa)
