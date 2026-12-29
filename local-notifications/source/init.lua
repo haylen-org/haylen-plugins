@@ -1,6 +1,7 @@
 -- Lua API of the Local Notifications plugin, which an app loads with `require('local-notifications')`. The native part of each platform schedules, lists and cancels the notifications of the app, and sends the tap on one of them as the event `opened`. The plugin owns the permission `notifications`, which the app checks and asks for with `localNotifications.permission()` and `localNotifications.requestPermission()` through the System Permissions plugin.
 local bridge = require('haylen.bridge')
 local haylen = require('haylen')
+local system = require('haylen.system')
 local systemPermissions = require('system-permissions')
 
 local handle = bridge.plugin('local-notifications')
@@ -10,7 +11,7 @@ local permission = systemPermissions.declare('local-notifications', {'notificati
 
 -- Linux keeps no notification that waits, so the engine part of `engine/` only shows them, and `localNotifications.linux` serves the Lua API and waits for them with the event loop of the app. The engine part belongs to the process, while the state of `localNotifications.linux` belongs to the app, so every app that the process runs makes it again.
 local linux = nil
-if haylen.platform == 'linux' then
+if system.info().os == 'linux' then
     linux = require('local-notifications.linux').new(handle)
 end
 
