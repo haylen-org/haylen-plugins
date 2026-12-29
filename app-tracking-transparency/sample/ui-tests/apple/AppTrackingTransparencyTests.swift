@@ -24,7 +24,7 @@ class AppTrackingTransparencyTests: HaylenUiTestCase {
         // Reading the identifier asks for the permission first, so it shows the prompt too.
         activate("Read the advertising identifier")
         answerAlert(.deny)
-        waitFor(element(startingWith: "The call \"tracking.advertisingId()\" failed with \"denied\": "))
+        waitFor(element(startingWith: "The call \"tracking.advertisingIdAsync()\" failed with \"denied\": "))
 
         // The system shows its prompt once, so a request after a refusal answers it at once.
         activate("Ask for tracking")

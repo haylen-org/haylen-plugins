@@ -114,10 +114,10 @@ function Lab:enter()
             {'Offerings', revenuecat.offerings},
             {'Restore', revenuecat.restorePurchases},
         }),
-        self:section('Tracking', tracking.available, {
+        self:section('Tracking', tracking.supported(), {
             {'Permission', function() return tracking.permissionAsync() end},
             {'Request', function() return tracking.requestPermissionAsync() end},
-            {'Advertising ID', tracking.advertisingId},
+            {'Advertising ID', tracking.advertisingIdAsync},
         }),
         self:section('Playgama', playgama.available, {
             {'Platform', playgama.platform},

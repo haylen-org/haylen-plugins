@@ -22,7 +22,7 @@ Sample.meanings = {
 Sample.actions = {
     {id = 'state', text = 'Read the permission', code = 'tracking.permissionAsync()', run = tracking.permissionAsync, state = true},
     {id = 'request', text = 'Ask for tracking', code = 'tracking.requestPermissionAsync()', run = tracking.requestPermissionAsync, state = true},
-    {id = 'identifier', text = 'Read the advertising identifier', code = 'tracking.advertisingId()', run = tracking.advertisingId},
+    {id = 'identifier', text = 'Read the advertising identifier', code = 'tracking.advertisingIdAsync()', run = tracking.advertisingIdAsync},
 }
 
 function Sample.new()
@@ -79,7 +79,7 @@ function Sample:enter()
             ui.column{grow = 1, gap = 24, align = 'stretch',
                 ui.card{ui.column{gap = 12,
                     ui.label{id = 'permission', text = 'No state yet.', font = 'heading', wrap = true},
-                    ui.label{id = 'meaning', text = tracking.available and 'Read the permission or ask for it.' or 'The plugin has no native part here, so every call fails with "noHandler".', color = 'textMuted', wrap = true},
+                    ui.label{id = 'meaning', text = tracking.supported() and 'Read the permission or ask for it.' or 'The plugin has no native part here, so every call fails with "noHandler".', color = 'textMuted', wrap = true},
                 }},
                 ui.card{grow = 1, ui.scroll{grow = 1, height = 0, ui.column{id = 'lines'}}},
             },

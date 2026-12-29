@@ -46,7 +46,7 @@ Without `--reference`, each command copies its plugin into `plugins/<id>/` of th
 
 ## Setup
 
-On Apple platforms the plugin writes `trackingDescription` into the `Info.plist` of every platform as `NSUserTrackingUsageDescription`, and links `AppTrackingTransparency.framework` and `AdSupport.framework`. An app gives the text through the parameter, since the same key with another value in the `infoPlist` of a section of `platforms` in `haylen.json` stops the build. Without the key, `tracking.requestPermissionAsync()` shows no prompt, and it and `tracking.advertisingId()` fail with the code `unsupported` and the sentence that names the key and the `Info.plist` that lacks it, whose `data.missing` names them, since the system ends an app that asks without it.
+On Apple platforms the plugin writes `trackingDescription` into the `Info.plist` of every platform as `NSUserTrackingUsageDescription`, and links `AppTrackingTransparency.framework` and `AdSupport.framework`. An app gives the text through the parameter, since the same key with another value in the `infoPlist` of a section of `platforms` in `haylen.json` stops the build. Without the key, `tracking.requestPermissionAsync()` shows no prompt, and it and `tracking.advertisingIdAsync()` fail with the code `unsupported` and the sentence that names the key and the `Info.plist` that lacks it, whose `data.missing` names them, since the system ends an app that asks without it.
 
 The system shows the prompt once in the life of the app, and only while the app is active. So ask at a moment when the person understands why, such as right before the first ad or from the press of a button, never while the app launches. Ad SDKs, such as the one of the [AdMob](../admob) plugin, read the answer themselves, so the app asks before it starts them.
 
@@ -60,7 +60,7 @@ Android and the web need no setup. The Android part declares no permission of th
 | Android | `granted`, since Android shows no prompt for tracking. | `granted` without a prompt. |
 | Web | `granted`, since browsers show no prompt for tracking. | `granted` without a prompt. |
 
-The call `tracking.advertisingId()` answers the identifier on Apple platforms. Android fails it with the code `unsupported`, since its advertising identifier belongs to Google Play services, which this plugin does not bring, and the web fails it with the code `unsupported`, since the web has no advertising identifier.
+The call `tracking.advertisingIdAsync()` answers the identifier on Apple platforms. Android fails it with the code `unsupported`, since its advertising identifier belongs to Google Play services, which this plugin does not bring, and the web fails it with the code `unsupported`, since the web has no advertising identifier.
 
 ## Platforms without the plugin
 
@@ -70,7 +70,7 @@ The call `tracking.advertisingId()` answers the identifier on Apple platforms. A
 | visionOS | The SDK of visionOS has no AdSupport, so it gives apps no advertising identifier. |
 | macOS in the desktop player | The player of `haylen app run` runs only the engine parts of plugins, and this plugin has none. The macOS app, `haylen app run --target macos`, runs the Apple part. |
 
-On these platforms the plugin has no native part, so `tracking.available` is `false`, `tracking.advertisingId` fails with the code `noHandler`, and so do `tracking.permissionAsync()` and `tracking.requestPermissionAsync()`.
+On these platforms the plugin has no native part, so `tracking.supported()` is `false`, `tracking.advertisingIdAsync` fails with the code `noHandler`, and so do `tracking.permissionAsync()` and `tracking.requestPermissionAsync()`.
 
 ## Lua API
 
@@ -78,7 +78,7 @@ On these platforms the plugin has no native part, so `tracking.available` is `fa
 local tracking = require('app-tracking-transparency')
 ```
 
-### tracking.available
+### tracking.supported()
 
 Whether the native part of the plugin runs on this platform. Without it every call fails with the code `noHandler`.
 
@@ -116,7 +116,7 @@ async.spawn(function()
 end)
 ```
 
-### tracking.advertisingId()
+### tracking.advertisingIdAsync()
 
 Returns a promise whose `await` gives `{id}`, the advertising identifier of the device, such as `'6D2A1F4C-0B7E-4C1D-9E3A-2F8B5C7D9A10'`. The call needs the permission `tracking`: where the person has not answered yet, it shows the prompt first, as every use of a permission does. On Apple platforms it fails with the code `denied` while the person does not allow tracking, with the sentence of [`tracking.requestPermissionAsync()`](#trackingrequestpermissionasync), and with the code `unsupported` when the `Info.plist` lacks `NSUserTrackingUsageDescription`. Simulators give an identifier of zeros. Android and the web fail it with the code `unsupported`, as [what each platform answers](#what-each-platform-answers) says.
 
@@ -125,7 +125,7 @@ local async = require('async')
 local tracking = require('app-tracking-transparency')
 
 async.spawn(function()
-    local result, _, failure = tracking.advertisingId():await()
+    local result, _, failure = tracking.advertisingIdAsync():await()
     print(result and result.id or failure.code)
 end)
 ```

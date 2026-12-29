@@ -9,7 +9,7 @@ class AppTrackingTransparencyTests : HaylenUiTestCase() {
         tap("Ask for tracking")
         waitFor("The call \"tracking.requestPermissionAsync()\" answered \"granted\".")
         tap("Read the advertising identifier")
-        waitForStart("The call \"tracking.advertisingId()\" failed with \"unsupported\": Android gives the advertising identifier through Google Play services")
+        waitForStart("The call \"tracking.advertisingIdAsync()\" failed with \"unsupported\": Android gives the advertising identifier through Google Play services")
         saveScreenshot("tracking")
     }
 }
