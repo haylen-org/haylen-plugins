@@ -55,7 +55,7 @@ Without `--reference`, the commands copy the plugins into `plugins/firebase/` an
 ## Setup
 
 1. Open Crashlytics in the Firebase console and follow its first step, which waits for the first report of the app.
-2. Run the app on a device, call `crashlytics.crash()`, and start the app again, which sends the report of the crash.
+2. Run the app on a device, call `crashlytics.crashAsync()`, and start the app again, which sends the report of the crash.
 
 ### iOS
 
@@ -80,7 +80,7 @@ Every call fails with the code `notConfigured` when no default Firebase app runs
 | visionOS | The Firebase Apple SDK does not list visionOS among the platforms of its package. |
 | Windows, Linux and macOS in the desktop player | Firebase offers no Crashlytics SDK for desktop apps. |
 
-On these platforms the plugin has no native part, so `crashlytics.available` is `false` and every call fails with the code `noHandler`.
+On these platforms the plugin has no native part, so `crashlytics.supported()` is `false` and every call fails with the code `noHandler`.
 
 ## Lua API
 
@@ -90,41 +90,41 @@ local crashlytics = require('firebase-crashlytics')
 
 Every function returns a promise of a call of `haylen.bridge`, which a coroutine awaits for the answer or the error. A call that only sends something needs no await.
 
-### crashlytics.available
+### crashlytics.supported()
 
 Whether the native part of the plugin runs on this platform: `true` on iOS and Android.
 
-### crashlytics.log(message)
+### crashlytics.logAsync(message)
 
-Adds a line to the log that the next report carries, such as the steps that led to a crash. The `await` gives `{logged}`. A message that is no string raises `The function "crashlytics.log" takes a string.`.
+Adds a line to the log that the next report carries, such as the steps that led to a crash. The `await` gives `{logged}`. A message that is no string raises `The function "crashlytics.logAsync" takes a string.`.
 
 ```lua
 local crashlytics = require('firebase-crashlytics')
 
-crashlytics.log('Entered the boss room.')
+crashlytics.logAsync('Entered the boss room.')
 ```
 
-### crashlytics.setUserId(id)
+### crashlytics.setUserIdAsync(id)
 
 Names the user of the next reports, or clears the name with `nil`.
 
 ```lua
 local crashlytics = require('firebase-crashlytics')
 
-crashlytics.setUserId('player-42')
+crashlytics.setUserIdAsync('player-42')
 ```
 
-### crashlytics.setCustomKeys(keys)
+### crashlytics.setCustomKeysAsync(keys)
 
 Sets custom keys of the next reports from a table whose keys are strings and whose values are strings, numbers or booleans. Another value raises `The custom key "<key>" takes a string, a number or a boolean.`.
 
 ```lua
 local crashlytics = require('firebase-crashlytics')
 
-crashlytics.setCustomKeys({level = 3, mode = 'arena', sound = true})
+crashlytics.setCustomKeysAsync({level = 3, mode = 'arena', sound = true})
 ```
 
-### crashlytics.recordError(message, frames)
+### crashlytics.recordErrorAsync(message, frames)
 
 Records a non-fatal error with its message and, optionally, the frames of its stack: a list of `{source, line, function}` tables from the innermost call outward, whose `source` is a string and whose `line` is an integer.
 
@@ -133,21 +133,21 @@ local crashlytics = require('firebase-crashlytics')
 
 local ok, err = pcall(loadSave)
 if not ok then
-    crashlytics.recordError('The save did not load: ' .. tostring(err), {{source = 'source/save.lua', line = 12, ['function'] = 'loadSave'}})
+    crashlytics.recordErrorAsync('The save did not load: ' .. tostring(err), {{source = 'source/save.lua', line = 12, ['function'] = 'loadSave'}})
 end
 ```
 
-### crashlytics.setCollectionEnabled(enabled)
+### crashlytics.setCollectionEnabledAsync(enabled)
 
 Turns the reports of this device on or off. The `await` gives `{enabled}`.
 
 ```lua
 local crashlytics = require('firebase-crashlytics')
 
-crashlytics.setCollectionEnabled(false)
+crashlytics.setCollectionEnabledAsync(false)
 ```
 
-### crashlytics.didCrashOnPreviousExecution()
+### crashlytics.didCrashOnPreviousExecutionAsync()
 
 The `await` gives `{crashed}`, whether the previous run of the app crashed, so the app may apologize or offer to send feedback.
 
@@ -156,31 +156,31 @@ local async = require('async')
 local crashlytics = require('firebase-crashlytics')
 
 async.spawn(function()
-    local previous = crashlytics.didCrashOnPreviousExecution():await()
+    local previous = crashlytics.didCrashOnPreviousExecutionAsync():await()
     if previous and previous.crashed then
         print('The last run crashed.')
     end
 end)
 ```
 
-### crashlytics.sendUnsentReports(), crashlytics.deleteUnsentReports()
+### crashlytics.sendUnsentReportsAsync(), crashlytics.deleteUnsentReportsAsync()
 
 Send or delete the reports that wait while the collection is off. The `await` gives `{sent}` or `{deleted}`.
 
 ```lua
 local crashlytics = require('firebase-crashlytics')
 
-crashlytics.sendUnsentReports()
+crashlytics.sendUnsentReportsAsync()
 ```
 
-### crashlytics.crash()
+### crashlytics.crashAsync()
 
 Crashes the app half a second after the answer, so a project checks that its crashes reach Crashlytics. Never call it in a build that people play.
 
 ```lua
 local crashlytics = require('firebase-crashlytics')
 
-crashlytics.crash()
+crashlytics.crashAsync()
 ```
 
 ## Native API

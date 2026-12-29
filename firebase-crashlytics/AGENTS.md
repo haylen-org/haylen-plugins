@@ -15,4 +15,4 @@ This folder is the Firebase Crashlytics plugin of Haylen: the reports of native 
 
 - Lua: `luac -p source/init.lua`.
 - The test app that the `AGENTS.md` of the plugin `firebase` describes, on the iOS simulator and the Android emulator, where every call answers and the Lua error at its end reaches Crashlytics, which the log of Crashlytics shows with its debug output on, `-FIRDebugEnabled` on iOS and `adb shell setprop log.tag.FirebaseCrashlytics DEBUG` on Android, and `haylen app build` of each target, and the C++ app on the iOS simulator.
-- A real Firebase project shows the crash of `crashlytics.crash()` and the Lua errors in its console after the next start of the app.
+- A real Firebase project shows the crash of `crashlytics.crashAsync()` and the Lua errors in its console after the next start of the app.
