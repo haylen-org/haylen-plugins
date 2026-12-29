@@ -45,7 +45,7 @@ Google serves gtag.js only from `https://www.googletagmanager.com/gtag/js?id=<me
 ## Setup
 
 1. Create a property in [Google Analytics](https://analytics.google.com) with a web data stream for the site of the app, and copy the measurement ID of the stream into `measurementId`.
-2. Where the law asks for consent, start with `consentDefault` set to `denied` and call `setConsent` once the person chose.
+2. Where the law asks for consent, start with `consentDefault` set to `denied` and call `setConsentAsync` once the person chose.
 3. Check the events in the Realtime report or in the DebugView of the property.
 
 The plugin loads gtag.js while the app starts and does not wait for it. A page that cannot load it, such as one whose browser blocks trackers, starts anyway, logs `The page could not load gtag.js of Google Analytics, so it sends no events.` on the console, and fails every call with the code `unavailable`.
@@ -64,7 +64,7 @@ Apps on iOS and Android send their events through the plugin [`firebase-analytic
 | --- | --- |
 | iOS, iPadOS, Mac Catalyst, tvOS, visionOS, macOS, Android, Windows, Linux | gtag.js runs in browsers alone. Apps send their events through the plugin `firebase-analytics`. |
 
-On these platforms the plugin has no native part, so `analytics.available` is `false` and every call fails with the code `noHandler`.
+On these platforms the plugin has no native part, so `analytics.supported()` is `false` and every call fails with the code `noHandler`.
 
 ## Lua API
 
@@ -72,47 +72,47 @@ On these platforms the plugin has no native part, so `analytics.available` is `f
 local analytics = require('google-analytics')
 ```
 
-### analytics.available
+### analytics.supported()
 
 Whether the native part of the plugin runs on this platform, `true` on the web. Without it every call fails with the code `noHandler`.
 
-### analytics.logEvent(name, params)
+### analytics.logEventAsync(name, params)
 
 Sends an event with an optional table of parameters, and returns a promise whose `await` gives `nil` once gtag.js took it. Use the [recommended events](https://support.google.com/analytics/answer/9267735) of Google Analytics where they fit. A name that is not a string with at least one character raises `The name of an event of Google Analytics is a string with at least one character, such as "level_up".`, and parameters that are not a table raise `The parameters of an event of Google Analytics are a table, such as {level = 3}.`.
 
 ```lua
 local analytics = require('google-analytics')
 
-analytics.logEvent('level_up', {level = 3})
+analytics.logEventAsync('level_up', {level = 3})
 ```
 
-### analytics.setUserId(id)
+### analytics.setUserIdAsync(id)
 
 Names the user of the events that follow with a string, or clears the name with `nil`. Another value raises `The user ID of Google Analytics is a string, or nil to clear it.`.
 
-### analytics.setUserProperties(properties)
+### analytics.setUserPropertiesAsync(properties)
 
 Sets user properties from a table of texts and numbers, which the events that follow carry. Another value raises `The user properties of Google Analytics are a table of texts and numbers, such as {plan = "free"}.`.
 
 ```lua
 local analytics = require('google-analytics')
 
-analytics.setUserId('player-1')
-analytics.setUserProperties({plan = 'free'})
-analytics.logEvent('select_content', {content_type = 'chapter', content_id = 'two'})
+analytics.setUserIdAsync('player-1')
+analytics.setUserPropertiesAsync({plan = 'free'})
+analytics.logEventAsync('select_content', {content_type = 'chapter', content_id = 'two'})
 ```
 
-### analytics.setConsent(consent)
+### analytics.setConsentAsync(consent)
 
 Updates the consent of the person, a table whose keys `analyticsStorage`, `adStorage`, `adUserData` and `adPersonalization` take `'granted'` or `'denied'`. A key or a value outside these fails the call with the code `invalidParams`, and a value that is not a table raises `The consent of Google Analytics is a table, such as {analyticsStorage = "granted"}.`.
 
 ```lua
 local analytics = require('google-analytics')
 
-analytics.setConsent({analyticsStorage = 'granted', adStorage = 'denied', adUserData = 'denied', adPersonalization = 'denied'})
+analytics.setConsentAsync({analyticsStorage = 'granted', adStorage = 'denied', adUserData = 'denied', adPersonalization = 'denied'})
 ```
 
-### analytics.clientId()
+### analytics.clientIdAsync()
 
 Returns a promise whose `await` gives `{id}`, the client ID that Google Analytics gave the browser.
 
@@ -121,7 +121,7 @@ local async = require('async')
 local analytics = require('google-analytics')
 
 async.spawn(function()
-    local client, message = analytics.clientId():await()
+    local client, message = analytics.clientIdAsync():await()
     print(client and client.id or message)
 end)
 ```

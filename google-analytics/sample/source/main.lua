@@ -44,26 +44,26 @@ end
 
 function Sample:levelUp()
     self.level = self.level + 1
-    return analytics.logEvent('level_up', {level = self.level})
+    return analytics.logEventAsync('level_up', {level = self.level})
 end
 
 function Sample:enter()
     local actions = {
         {'Level up', function() return self:levelUp() end},
-        {'Select content', function() return analytics.logEvent('select_content', {content_type = 'chapter', content_id = 'two'}) end},
-        {'Sign in', function() return analytics.setUserId('player-1') end},
-        {'Sign out', function() return analytics.setUserId(nil) end},
-        {'Free plan', function() return analytics.setUserProperties({plan = 'free'}) end},
-        {'Allow all', function() return analytics.setConsent({analyticsStorage = 'granted', adStorage = 'granted', adUserData = 'granted', adPersonalization = 'granted'}) end},
-        {'Deny ads', function() return analytics.setConsent({adStorage = 'denied', adUserData = 'denied', adPersonalization = 'denied'}) end},
-        {'Client ID', analytics.clientId},
+        {'Select content', function() return analytics.logEventAsync('select_content', {content_type = 'chapter', content_id = 'two'}) end},
+        {'Sign in', function() return analytics.setUserIdAsync('player-1') end},
+        {'Sign out', function() return analytics.setUserIdAsync(nil) end},
+        {'Free plan', function() return analytics.setUserPropertiesAsync({plan = 'free'}) end},
+        {'Allow all', function() return analytics.setConsentAsync({analyticsStorage = 'granted', adStorage = 'granted', adUserData = 'granted', adPersonalization = 'granted'}) end},
+        {'Deny ads', function() return analytics.setConsentAsync({adStorage = 'denied', adUserData = 'denied', adPersonalization = 'denied'}) end},
+        {'Client ID', analytics.clientIdAsync},
     }
     local buttons = {}
     for index, action in ipairs(actions) do
         buttons[index] = ui.button{id = 'action' .. index, text = action[1], onClick = function() self:run(action[1], action[2]) end}
     end
 
-    local available = analytics.available and 'Google Analytics runs here.' or ('The plugin has no native part on "' .. haylen.platform .. '", so its calls fail with "noHandler".')
+    local available = analytics.supported() and 'Google Analytics runs here.' or ('The plugin has no native part on "' .. haylen.platform .. '", so its calls fail with "noHandler".')
     self.gui = ui.mount(ui.safeArea{ui.column{
         gap = 24,
         padding = 32,

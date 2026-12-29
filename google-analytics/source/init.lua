@@ -5,10 +5,12 @@ local handle = bridge.plugin('google-analytics')
 local analytics = {}
 
 -- Whether the native part runs on this platform: the web.
-analytics.available = handle.native
+function analytics.supported()
+    return handle.native
+end
 
--- Sends an event with an optional table of parameters, such as `analytics.logEvent('level_up', {level = 3})`.
-function analytics.logEvent(name, params)
+-- Sends an event with an optional table of parameters, such as `analytics.logEventAsync('level_up', {level = 3})`.
+function analytics.logEventAsync(name, params)
     if type(name) ~= 'string' or name == '' then
         error('The name of an event of Google Analytics is a string with at least one character, such as "level_up".', 2)
     end
@@ -19,7 +21,7 @@ function analytics.logEvent(name, params)
 end
 
 -- Names the user of the events that follow, or clears the name with `nil`.
-function analytics.setUserId(id)
+function analytics.setUserIdAsync(id)
     if id ~= nil and type(id) ~= 'string' then
         error('The user ID of Google Analytics is a string, or nil to clear it.', 2)
     end
@@ -27,7 +29,7 @@ function analytics.setUserId(id)
 end
 
 -- Sets user properties from a table of texts and numbers.
-function analytics.setUserProperties(properties)
+function analytics.setUserPropertiesAsync(properties)
     if type(properties) ~= 'table' then
         error('The user properties of Google Analytics are a table of texts and numbers, such as {plan = "free"}.', 2)
     end
@@ -35,7 +37,7 @@ function analytics.setUserProperties(properties)
 end
 
 -- Updates the consent of the person, a table whose keys `analyticsStorage`, `adStorage`, `adUserData` and `adPersonalization` take `'granted'` or `'denied'`.
-function analytics.setConsent(consent)
+function analytics.setConsentAsync(consent)
     if type(consent) ~= 'table' then
         error('The consent of Google Analytics is a table, such as {analyticsStorage = "granted"}.', 2)
     end
@@ -43,7 +45,7 @@ function analytics.setConsent(consent)
 end
 
 -- Returns a promise whose `await` gives `{id}`, the client ID that Google Analytics gave the browser.
-function analytics.clientId()
+function analytics.clientIdAsync()
     return handle:callAsync('clientId')
 end
 

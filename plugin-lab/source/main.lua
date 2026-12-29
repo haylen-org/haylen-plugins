@@ -127,9 +127,9 @@ function Lab:enter()
             {'Save', function() return playgama.storageSet('lab', 'saved') end},
             {'Load', function() return playgama.storageGet('lab') end},
         }),
-        self:section('Google Analytics', googleAnalytics.available, {
-            {'Log event', function() return googleAnalytics.logEvent('lab_opened', {screen = 'lab'}) end},
-            {'Client ID', googleAnalytics.clientId},
+        self:section('Google Analytics', googleAnalytics.supported(), {
+            {'Log event', function() return googleAnalytics.logEventAsync('lab_opened', {screen = 'lab'}) end},
+            {'Client ID', googleAnalytics.clientIdAsync},
         }),
     }
 
@@ -178,8 +178,8 @@ function Lab:runChecks(units)
         {'Playgama platform', playgama.platform},
         {'Playgama save', function() return playgama.storageSet('lab', 'saved') end},
         {'Playgama load', function() return playgama.storageGet('lab') end},
-        {'Google Analytics event', function() return googleAnalytics.logEvent('lab_checked') end},
-        {'Google Analytics client', googleAnalytics.clientId},
+        {'Google Analytics event', function() return googleAnalytics.logEventAsync('lab_checked') end},
+        {'Google Analytics client', googleAnalytics.clientIdAsync},
     }
     haylen.spawn(function()
         for _, check in ipairs(checks) do
