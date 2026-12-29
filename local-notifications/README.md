@@ -57,14 +57,14 @@ The plugin declares `UserNotifications.framework`, which the app then links. As 
 
 ### Apple TV
 
-Apple TV shows no banners, lists or sounds of notifications, only a number on the icon of the app. So the plugin asks the person there for the permission of that number alone, and a notification is its `badge`: `schedule` sets the number at the moment that it names, and fails with the code `unsupported` for a notification without a `badge`. The system gives the texts and the data of a notification back to no app there, so `pending` lists each one as `{id, date}`, `delivered` fails with `unsupported` and `onOpened` hears nothing.
+Apple TV shows no banners, lists or sounds of notifications, only a number on the icon of the app. So the plugin asks the person there for the permission of that number alone, and a notification is its `badge`: `scheduleAsync` sets the number at the moment that it names, and fails with the code `unsupported` for a notification without a `badge`. The system gives the texts and the data of a notification back to no app there, so `pendingAsync` lists each one as `{id, date}`, `deliveredAsync` fails with `unsupported` and the event `opened` hears nothing.
 
 ```lua
 local async = require('async')
 local localNotifications = require('local-notifications')
 
 async.spawn(function()
-    local scheduled, message = localNotifications.schedule({id = 'episode', title = 'A new episode', seconds = 3600, badge = 1}):await()
+    local scheduled, message = localNotifications.scheduleAsync({id = 'episode', title = 'A new episode', seconds = 3600, badge = 1}):await()
     print(scheduled and 'The icon shows a 1 in an hour.' or message)
 end)
 ```
@@ -80,12 +80,12 @@ The small icon of the notifications is the bell of `res/drawable/notifications_i
 The page must be a secure context, served over HTTPS or from `localhost`. The page of a Haylen app has no service worker, so:
 
 - a notification waits in a timer of the page and shows only while the page stays open, and a hidden tab may show it late, since browsers slow down the timers of hidden pages;
-- `delivered` fails with the code `unsupported`, since only a service worker lists the notifications that the browser shows;
+- `deliveredAsync` fails with the code `unsupported`, since only a service worker lists the notifications that the browser shows;
 - browsers on phones, such as Chrome on Android, show notifications only through a service worker, so there a notification does not show and the console says why.
 
 ### Windows
 
-The engine part calls the Windows Runtime through C++/WinRT, whose headers come with the Windows SDK. Windows keeps the toasts that wait while the app is closed, as Apple platforms and Android do. Windows shows the toasts of a desktop app only under the AppUserModelID of a shortcut of the Start menu, and it hands the tap on a toast to the COM class that the shortcut names as its toast activator, which it starts the app for when the app is closed. So the installer of the app creates that shortcut, with the identifier of `haylen.json` as its AppUserModelID, and registers the class as a local server of the executable. The plugin looks for both as the app starts, so an app that the tap on a toast started hears the tap in `onOpened` without any other call. Work that the app asked for right before it ended, such as a schedule or a cancel, still reaches Windows. An app that another app embeds takes no taps, since a tap on its toasts starts the app that its installer put on the computer. Without them every call fails with the code `unsupported` and the sentence that names the shortcut, `localNotifications.permissionAsync()` among them, whose `data.missing` names it, and the log says once what is missing. An app that `haylen app run --target windows` starts has no such shortcut until its installer ran on the computer.
+The engine part calls the Windows Runtime through C++/WinRT, whose headers come with the Windows SDK. Windows keeps the toasts that wait while the app is closed, as Apple platforms and Android do. Windows shows the toasts of a desktop app only under the AppUserModelID of a shortcut of the Start menu, and it hands the tap on a toast to the COM class that the shortcut names as its toast activator, which it starts the app for when the app is closed. So the installer of the app creates that shortcut, with the identifier of `haylen.json` as its AppUserModelID, and registers the class as a local server of the executable. The plugin looks for both as the app starts, so an app that the tap on a toast started hears the tap in the event `opened` without any other call. Work that the app asked for right before it ended, such as a schedule or a cancel, still reaches Windows. An app that another app embeds takes no taps, since a tap on its toasts starts the app that its installer put on the computer. Without them every call fails with the code `unsupported` and the sentence that names the shortcut, `localNotifications.permissionAsync()` among them, whose `data.missing` names it, and the log says once what is missing. An app that `haylen app run --target windows` starts has no such shortcut until its installer ran on the computer.
 
 The installer that `haylen app package --target windows --format installer` makes with Inno Setup through CPack gives its shortcuts no AppUserModelID and registers no toast activator, and neither `haylen.json` nor `plugin.json` has a key that adds them. So an app that this installer puts on the computer shows no toasts of the plugin, and the plugin answers `unsupported` with `data.missing` as above. This is a gap of the Windows project that the tooling generates. An installer that shows the toasts holds the shortcuts, the class and the run at the end of the setup, with the name, the executable and the identifier of the app and a class id of its own that never changes, such as one that the command `uuidgen` makes, as in this Inno Setup script:
 
@@ -112,14 +112,14 @@ The engine part links libdbus, whose headers come with the package `libdbus-1-de
 
 ## What each platform answers
 
-| Platform | `localNotifications.permissionAsync()` | `delivered` | The tap that launched the app |
+| Platform | `localNotifications.permissionAsync()` | `deliveredAsync` | The tap that launched the app |
 | --- | --- | --- | --- |
-| iOS, iPadOS, Mac Catalyst, visionOS, macOS | `prompt` until the person answers, then `granted` or `denied`. A provisional or an ephemeral authorization counts as `granted`. | The notifications in the Notification Center. | Reaches `onOpened`. |
+| iOS, iPadOS, Mac Catalyst, visionOS, macOS | `prompt` until the person answers, then `granted` or `denied`. A provisional or an ephemeral authorization counts as `granted`. | The notifications in the Notification Center. | Reaches the event `opened`. |
 | tvOS | `prompt` until the person answers, then `granted` or `denied`, for the number on the icon alone. | Fails with `unsupported`. | Apple TV has no notification to tap. |
-| Android 13 and later | `prompt` until the person answers, then `granted` or `denied`, and `denied` once Android no longer asks. | The notifications that the notification shade shows. | Reaches `onOpened`. |
-| Android 12 and earlier | `granted`, or `denied` when the person turned the notifications of the app off in the settings, which no prompt turns on again. | The notifications that the notification shade shows. | Reaches `onOpened`. |
+| Android 13 and later | `prompt` until the person answers, then `granted` or `denied`, and `denied` once Android no longer asks. | The notifications that the notification shade shows. | Reaches the event `opened`. |
+| Android 12 and earlier | `granted`, or `denied` when the person turned the notifications of the app off in the settings, which no prompt turns on again. | The notifications that the notification shade shows. | Reaches the event `opened`. |
 | Web | `prompt` until the person answers, then `granted` or `denied`. | Fails with `unsupported`. | The page shows notifications only while it is open, so a tap reaches the page that runs. |
-| Windows | A failure with the code `unsupported`, the sentence that names the shortcut of the installer and `data.missing` without it, `unknown` until the app showed its first toast, then `granted`, or `denied` once the person turned the notifications of the app off. | The toasts of the plugin in the notification center of Windows. | Windows starts the app through its toast activator, and the tap reaches `onOpened`. |
+| Windows | A failure with the code `unsupported`, the sentence that names the shortcut of the installer and `data.missing` without it, `unknown` until the app showed its first toast, then `granted`, or `denied` once the person turned the notifications of the app off. | The toasts of the plugin in the notification center of Windows. | Windows starts the app through its toast activator, and the tap reaches the listeners of the event `opened`. |
 | Linux | `granted` while a notification server runs on the session bus, and a failure with the code `unsupported` and the reason otherwise. | The notifications that the server shows, until the person closes them. | The server reports taps only to the app that runs. |
 
 ## Platforms without the plugin
@@ -128,7 +128,7 @@ The engine part links libdbus, whose headers come with the package `libdbus-1-de
 | --- | --- |
 | macOS in the desktop player | The player of `haylen app run` runs without an app bundle, and the system keeps notifications only for an app with one. The macOS app, `haylen app run --target macos`, runs the Apple part. |
 
-There the plugin has no native part, so `localNotifications.available` is `false` and every call fails with the code `noHandler`, `localNotifications.permissionAsync()` and `localNotifications.requestPermissionAsync()` among them.
+There the plugin has no native part, so `localNotifications.supported()` is `false` and every call fails with the code `noHandler`, `localNotifications.permissionAsync()` and `localNotifications.requestPermissionAsync()` among them.
 
 ## Lua API
 
@@ -136,7 +136,9 @@ There the plugin has no native part, so `localNotifications.available` is `false
 local localNotifications = require('local-notifications')
 ```
 
-### localNotifications.available
+The events of the plugin reach `localNotifications.on(event, listener, options)`, which raises `The plugin "local-notifications" has no event "<event>". Its only event is "opened".` for any other name.
+
+### localNotifications.supported()
 
 Whether the native part of the plugin runs on this platform. Without it every call fails with the code `noHandler`.
 
@@ -174,46 +176,46 @@ async.spawn(function()
 end)
 ```
 
-### localNotifications.schedule(options)
+### localNotifications.scheduleAsync(options)
 
 Schedules a notification and returns a promise whose `await` gives `{id, date}`, with the Unix time in seconds when the notification shows. A notification with the id of another notification of the app replaces it. The table `options` takes these keys:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `id` | string | Required | The id of the notification, which `cancel`, the lists and `onOpened` give back. |
+| `id` | string | Required | The id of the notification, which `cancelAsync`, the lists and the event `opened` give back. |
 | `title` | string | Required | The title of the notification. |
 | `body` | string | `''` | The text under the title. |
 | `seconds` | number | | The seconds from now after which the notification shows, above `0`. Apple platforms wait at least one second. |
 | `date` | number | | The Unix time in seconds when the notification shows, such as `os.time() + 3600`, which must not have passed. A notification takes either `seconds` or `date`. On Apple platforms a date follows a change of the clock or of the time zone. |
 | `sound` | boolean | `true` | Whether the notification plays the sound of the system. |
 | `badge` | integer | | The number on the icon of the app, `0` to clear it, on Apple platforms and on the launchers of Android that show numbers. |
-| `data` | any JSON value | | Data of the app that `onOpened` and the lists give back. |
+| `data` | any JSON value | | Data of the app that the event `opened` and the lists give back. |
 
-The call fails with the code `denied` when the person refused the permission, and with `unsupported` where the platform cannot show notifications. Options that are not valid raise an error at once: `The function "localNotifications.schedule" takes a table of options.`, `Unknown option "<key>".`, `A notification needs an "id" that is a string with at least one character.`, `The notification "<id>" needs a "title" that is a string.`, `The "body" of the notification "<id>" is a string.`, `The "sound" of the notification "<id>" is a boolean.`, `The "badge" of the notification "<id>" is an integer of 0 or more.`, `The notification "<id>" needs either "seconds" or "date".`, `The "seconds" of the notification "<id>" are a number above 0.` and `The "date" of the notification "<id>" is a Unix time in seconds that has not passed yet.`.
+The call fails with the code `denied` when the person refused the permission, and with `unsupported` where the platform cannot show notifications. Options that are not valid raise an error at once: `The function "localNotifications.scheduleAsync" takes a table of options.`, `Unknown option "<key>".`, `A notification needs an "id" that is a string with at least one character.`, `The notification "<id>" needs a "title" that is a string.`, `The "body" of the notification "<id>" is a string.`, `The "sound" of the notification "<id>" is a boolean.`, `The "badge" of the notification "<id>" is an integer of 0 or more.`, `The notification "<id>" needs either "seconds" or "date".`, `The "seconds" of the notification "<id>" are a number above 0.` and `The "date" of the notification "<id>" is a Unix time in seconds that has not passed yet.`.
 
 ```lua
 local async = require('async')
 local localNotifications = require('local-notifications')
 
 async.spawn(function()
-    local scheduled, message = localNotifications.schedule({id = 'energy', title = 'Energy is full', body = 'Come back and play.', seconds = 3600, data = {screen = 'map'}}):await()
+    local scheduled, message = localNotifications.scheduleAsync({id = 'energy', title = 'Energy is full', body = 'Come back and play.', seconds = 3600, data = {screen = 'map'}}):await()
     print(scheduled and ('It shows at ' .. os.date('%H:%M', math.floor(scheduled.date)) .. '.') or message)
 end)
 ```
 
-### localNotifications.cancel(id)
+### localNotifications.cancelAsync(id)
 
-Cancels the notification `id`, whether it still waits or already shows. Returns a promise whose `await` gives `{}`. An id that names no notification changes nothing. An id that is not a string raises `The function "localNotifications.cancel" takes the id of a notification, a string with at least one character.`.
+Cancels the notification `id`, whether it still waits or already shows. Returns a promise whose `await` gives `{}`. An id that names no notification changes nothing. An id that is not a string raises `The function "localNotifications.cancelAsync" takes the id of a notification, a string with at least one character.`.
 
 ```lua
-require('local-notifications').cancel('energy')
+require('local-notifications').cancelAsync('energy')
 ```
 
-### localNotifications.cancelAll()
+### localNotifications.cancelAllAsync()
 
 Cancels every notification of the plugin, those that wait and those that show. Notifications that other plugins post stay. Returns a promise whose `await` gives `{}`.
 
-### localNotifications.pending()
+### localNotifications.pendingAsync()
 
 Returns a promise whose `await` gives the list of the notifications that wait, in the order of their dates, each `{id, title, body, date, data}` with the Unix time in seconds when it shows.
 
@@ -222,24 +224,24 @@ local async = require('async')
 local localNotifications = require('local-notifications')
 
 async.spawn(function()
-    for _, notification in ipairs(localNotifications.pending():await()) do
+    for _, notification in ipairs(localNotifications.pendingAsync():await()) do
         print(notification.id .. ' shows at ' .. os.date('%c', math.floor(notification.date)) .. '.')
     end
 end)
 ```
 
-### localNotifications.delivered()
+### localNotifications.deliveredAsync()
 
 Returns a promise whose `await` gives the list of the notifications of the plugin that the system shows, in the order they showed, each `{id, title, body, date, data}` with the Unix time in seconds when it showed. It fails with the code `unsupported` on the web and on Apple TV.
 
-### localNotifications.onOpened(listener, options)
+### localNotifications.on('opened', listener, options)
 
 Calls `listener({id, data})` when the person taps a notification of the plugin, and returns the connection of the listener, whose `disconnect()` stops it. The event is retained, so the tap that launched the app reaches the first listener, such as one that `source/main.lua` adds. The table `options` takes the `owner` of the listener, which ends it with its owner.
 
 ```lua
 local localNotifications = require('local-notifications')
 
-localNotifications.onOpened(function(event)
+localNotifications.on('opened', function(event)
     print('The person opened ' .. event.id .. '.')
     if event.data and event.data.screen == 'map' then
         print('Show the map.')
@@ -303,7 +305,7 @@ haylen app run sample --target web
 haylen app run sample --target windows
 ```
 
-The UI tests in `sample/ui-tests` allow the notifications in the prompt or the dialog of the system, schedule one, and tap it while the sample shows, from the home screen and after the sample ended or left the recent apps, so the tap reaches `onOpened` each time, and they check the lists of what waits and what showed. They run on the iOS simulator and the Android emulator, and on devices:
+The UI tests in `sample/ui-tests` allow the notifications in the prompt or the dialog of the system, schedule one, and tap it while the sample shows, from the home screen and after the sample ended or left the recent apps, so the tap reaches the listeners of the event `opened` each time, and they check the lists of what waits and what showed. They run on the iOS simulator and the Android emulator, and on devices:
 
 ```sh
 haylen app test sample --target ios-simulator

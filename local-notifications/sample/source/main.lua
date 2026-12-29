@@ -48,25 +48,25 @@ function Sample:enter()
         {'Ask', function() self:try('Ask', localNotifications.requestPermissionAsync) end},
         {'In 5 seconds', function()
             self:try('In 5 seconds', function()
-                return localNotifications.schedule({id = 'soon', title = 'Five seconds passed', body = 'Tap to open the sample.', seconds = 5, data = {from = 'soon'}})
+                return localNotifications.scheduleAsync({id = 'soon', title = 'Five seconds passed', body = 'Tap to open the sample.', seconds = 5, data = {from = 'soon'}})
             end)
         end},
         {'In a minute, silent', function()
             self:try('In a minute', function()
-                return localNotifications.schedule({id = 'minute', title = 'A minute passed', body = 'This one came at a date, without a sound.', date = os.time() + 60, sound = false, badge = 1, data = {from = 'minute'}})
+                return localNotifications.scheduleAsync({id = 'minute', title = 'A minute passed', body = 'This one came at a date, without a sound.', date = os.time() + 60, sound = false, badge = 1, data = {from = 'minute'}})
             end)
         end},
-        {'Pending', function() self:try('Pending', localNotifications.pending) end},
-        {'Delivered', function() self:try('Delivered', localNotifications.delivered) end},
-        {'Cancel the minute', function() self:try('Cancel', function() return localNotifications.cancel('minute') end) end},
-        {'Cancel all', function() self:try('Cancel all', localNotifications.cancelAll) end},
+        {'Pending', function() self:try('Pending', localNotifications.pendingAsync) end},
+        {'Delivered', function() self:try('Delivered', localNotifications.deliveredAsync) end},
+        {'Cancel the minute', function() self:try('Cancel', function() return localNotifications.cancelAsync('minute') end) end},
+        {'Cancel all', function() self:try('Cancel all', localNotifications.cancelAllAsync) end},
     }
     local buttons = {}
     for index, action in ipairs(actions) do
         buttons[index] = ui.button{id = 'action' .. index, text = action[1], onClick = action[2]}
     end
 
-    local available = localNotifications.available and 'The native part runs here.' or ('The plugin has no native part on "' .. haylen.platform .. '", so its calls fail with "noHandler".')
+    local available = localNotifications.supported() and 'The native part runs here.' or ('The plugin has no native part on "' .. haylen.platform .. '", so its calls fail with "noHandler".')
     self.gui = ui.mount(ui.safeArea{ui.column{
         gap = 24,
         padding = 32,
@@ -80,7 +80,7 @@ function Sample:enter()
     self.gui:command('action1', 'focus')
 
     -- The tap that launched the app waited for this listener.
-    localNotifications.onOpened(function(event)
+    localNotifications.on('opened', function(event)
         self:log('Opened: ' .. json.encode(event))
     end, {owner = self})
     self:log('Schedule a notification, then leave the app or stay, and tap it when it shows.')

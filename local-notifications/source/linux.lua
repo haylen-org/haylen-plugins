@@ -33,7 +33,7 @@ local function answer(value)
     return async.promise(function() return value end)
 end
 
--- Returns the Lua API of the plugin on Linux, whose state belongs to the app that loaded the module, and turns the events of the engine part into the taps of `onOpened`.
+-- Returns the Lua API of the plugin on Linux, whose state belongs to the app that loaded the module, and turns the events of the engine part into the taps of the event `opened`.
 function linux.new(handle)
     local api = {}
     local waiting = {}
@@ -126,7 +126,7 @@ function linux.new(handle)
     -- The first listener receives the taps that waited on the next pass of the event loop, in their order, before any newer tap.
     function api.onOpened(listener, options)
         if options ~= nil and type(options) ~= 'table' then
-            error('The options of "localNotifications.onOpened" are a table.', 3)
+            error('The options of "localNotifications.on" are a table.', 3)
         end
         for key in pairs(options or {}) do
             if key ~= 'owner' then

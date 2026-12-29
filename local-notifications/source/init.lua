@@ -7,6 +7,8 @@ local systemPermissions = require('system-permissions')
 local handle = bridge.plugin('local-notifications')
 local localNotifications = {}
 
+local kEvents = {opened = true}
+
 local permission = systemPermissions.declare('local-notifications', {'notifications'})
 
 -- Linux keeps no notification that waits, so the engine part of `engine/` only shows them, and `localNotifications.linux` serves the Lua API and waits for them with the event loop of the app. The engine part belongs to the process, while the state of `localNotifications.linux` belongs to the app, so every app that the process runs makes it again.
@@ -21,7 +23,9 @@ if haylen.platform == 'windows' then
 end
 
 -- Whether the native part runs on this platform. Without it every call fails with the code `noHandler`.
-localNotifications.available = handle.native
+function localNotifications.supported()
+    return handle.native
+end
 
 -- Returns a promise whose `await` gives the state of the permission `notifications`, without asking the person, or `nil`, the message and a failure with the code `unsupported` and `data.missing` for a requirement that the project lacks.
 localNotifications.permissionAsync = permission.stateAsync
@@ -33,7 +37,7 @@ local kScheduleKeys = {id = true, title = true, body = true, seconds = true, dat
 
 local function scheduleParams(options)
     if type(options) ~= 'table' then
-        error('The function "localNotifications.schedule" takes a table of options.', 3)
+        error('The function "localNotifications.scheduleAsync" takes a table of options.', 3)
     end
     for key in pairs(options) do
         if not kScheduleKeys[key] then
@@ -78,7 +82,7 @@ local function checkId(id, name)
 end
 
 -- Schedules a notification, which replaces a notification of the app with the same id. Returns a promise whose `await` gives `{id, date}`, with the Unix time in seconds when the notification shows.
-function localNotifications.schedule(options)
+function localNotifications.scheduleAsync(options)
     local params = scheduleParams(options)
     if linux then
         return linux.schedule(params)
@@ -87,8 +91,8 @@ function localNotifications.schedule(options)
 end
 
 -- Cancels the notification `id`, whether it still waits or the system already shows it. Returns a promise whose `await` gives `{}`.
-function localNotifications.cancel(id)
-    checkId(id, 'cancel')
+function localNotifications.cancelAsync(id)
+    checkId(id, 'cancelAsync')
     if linux then
         return linux.cancel(id)
     end
@@ -96,7 +100,7 @@ function localNotifications.cancel(id)
 end
 
 -- Cancels every notification of the app, those that wait and those the system shows. Returns a promise whose `await` gives `{}`.
-function localNotifications.cancelAll()
+function localNotifications.cancelAllAsync()
     if linux then
         return linux.cancelAll()
     end
@@ -104,7 +108,7 @@ function localNotifications.cancelAll()
 end
 
 -- Returns a promise whose `await` gives the list of the notifications that wait, each `{id, title, body, date, data}`, in the order of their dates.
-function localNotifications.pending()
+function localNotifications.pendingAsync()
     if linux then
         return linux.pending()
     end
@@ -112,19 +116,22 @@ function localNotifications.pending()
 end
 
 -- Returns a promise whose `await` gives the list of the notifications that the system shows, each `{id, title, body, date, data}` with the date when it showed, in the order of their dates.
-function localNotifications.delivered()
+function localNotifications.deliveredAsync()
     if linux then
         return linux.delivered()
     end
     return handle:callAsync('delivered', {})
 end
 
--- Calls `listener({id, data})` when the person taps a notification of the app, and returns the connection that stops it. The event is retained, so the tap that launched the app reaches the first listener. The table `options` takes the `owner` of the listener.
-function localNotifications.onOpened(listener, options)
+-- Calls `listener` with every event named `event` until `options.owner` ends, and returns the connection that stops it. The README lists the events with what each one hands over.
+function localNotifications.on(event, listener, options)
+    if not kEvents[event] then
+        error(string.format('The plugin "local-notifications" has no event "%s". Its only event is "opened".', tostring(event)), 2)
+    end
     if linux then
         return linux.onOpened(listener, options)
     end
-    return handle:on('opened', listener, options)
+    return handle:on(event, listener, options)
 end
 
 return localNotifications
