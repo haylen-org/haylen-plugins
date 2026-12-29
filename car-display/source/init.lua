@@ -29,7 +29,7 @@ State.kEvents = {
     regionChanged = true,
     zoom = true,
 }
-State.kEventNames = 'connectionChanged, drivingStateChanged, limitsChanged, selected, action, tabSelected, searchChanged, searchSubmitted, popped, regionChanged and zoom'
+State.kEventNames = '"connectionChanged", "drivingStateChanged", "limitsChanged", "selected", "action", "tabSelected", "searchChanged", "searchSubmitted", "popped", "regionChanged" and "zoom"'
 State.kCallOptions = {owner = true, cancel = true}
 State.kImages = {image = true, tabImage = true}
 
@@ -236,7 +236,7 @@ end
 -- Calls `listener` with the payload of each event of the car, as the README lists, and returns a `Connection` that ends with `owner`.
 function carDisplay.on(event, listener, options)
     if not State.kEvents[event] then
-        error(string.format('The plugin "car-display" sends no event "%s". Its events are %s.', tostring(event), State.kEventNames), 2)
+        error(string.format('The plugin "car-display" has no event "%s". Its events are %s.', tostring(event), State.kEventNames), 2)
     end
     if type(listener) ~= 'function' then
         error('The listener of an event of the plugin "car-display" is a function.', 2)

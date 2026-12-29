@@ -650,7 +650,7 @@ end
 function audioPlayer.on(event, listener, options)
     local channel = Player.signals[event]
     if not channel then
-        error(string.format('The plugin "audio-player" sends no event "%s". Its events are %s.', tostring(event), table.concat(Player.kEvents, ', ')), 2)
+        error(string.format('The plugin "audio-player" has no event "%s". Its events are "stateChanged", "bufferingChanged", "itemChanged", "queueChanged", "progress", "failed" and "command".', tostring(event)), 2)
     end
     options = options or {}
     for key in pairs(options) do
