@@ -9,7 +9,7 @@ The Web View plugin for [Haylen](https://github.com/haylen-org/haylen) apps show
 | Web | `web/` | An `iframe` of the page, with the files of the package served by a service worker of the site. |
 | Windows | The engine part in `engine/` | WebView2, which runs on the WebView2 Runtime of the computer. |
 | Linux | The engine part in `engine/` | WebKitGTK 4.1 on X11. |
-| tvOS | None | None, since tvOS has no web view. The module loads, `webview.available()` is `false` and `webview.clearDataAsync` rejects with the code `unsupported`, so one app runs everywhere. |
+| tvOS | None | None, since tvOS has no web view. The module loads, `webview.supported()` is `false` and `webview.clearDataAsync` rejects with the code `unsupported`, so one app runs everywhere. |
 
 ## Installation
 
@@ -68,7 +68,7 @@ self.gui = ui.mount(ui.safeArea{ui.column{
 
 | Function | Returns | Meaning |
 | --- | --- | --- |
-| `webview.available()` | Boolean | Whether a web view shows on this platform, which is every platform but tvOS. |
+| `webview.supported()` | Boolean | Whether a web view shows on this platform, which is every platform but tvOS. |
 | `webview.new(options)` | `WebView` | Makes a web view with its page, which shows once `view:node` or `view:show` gives it a place. |
 | `webview.clearDataAsync(options)` | Promise of `true` | Clears the cookies, the cache and the storage of the pages of every web view of the app. The options `cookies`, `cache` and `storage` are `true` by default, and `false` keeps what they name. The options `owner`, `cancel` and `timeout` are those of every call. |
 

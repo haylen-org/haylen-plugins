@@ -430,7 +430,7 @@ function WebView:serve(request, path)
 end
 
 -- Whether a native part of the plugin shows web views on this platform, which every platform but tvOS has.
-function webview.available()
+function webview.supported()
     return handle.native
 end
 

@@ -161,7 +161,7 @@ function Sample:listen()
 end
 
 function Sample:enter()
-    local available = webview.available()
+    local available = webview.supported()
     local page
     if available then
         self.view = webview.new({file = Sample.kPage, allow = {Sample.kSite}, owner = self})
