@@ -32,8 +32,8 @@ void SteamAccount::listen() {
         HaylenNetAuthenticatorSignIn result{};
         result.header.type = HAYLEN_NET_AUTHENTICATOR_SIGN_IN_TYPE;
         result.outcome = signedIn ? HAYLEN_NET_AUTHENTICATOR_OUTCOME_SIGNED_IN : HAYLEN_NET_AUTHENTICATOR_OUTCOME_FAILED;
-        result.account = Contract::text(signedIn ? account : "");
-        result.name = Contract::text(signedIn ? name : "");
+        result.account = Contract::text(signedIn ? std::string_view(account) : std::string_view());
+        result.name = Contract::text(signedIn ? std::string_view(name) : std::string_view());
         result.ticket = signedIn ? HaylenBytes{response.m_rgubTicket, static_cast<std::size_t>(response.m_cubTicket)} : HaylenBytes{};
         result.message = Contract::text(signedIn ? "" : "Steam gave no ticket for the account. Check that the user is online in Steam.");
         done->invoke(result.header);
