@@ -49,7 +49,7 @@ LobbyData LobbyData::load(ISteamMatchmaking& matchmaking, CSteamID lobby) {
     const nlohmann::json kinds = kindsText == texts.end() ? nlohmann::json::object() : nlohmann::json::parse(kindsText->second, nullptr, false);
     LobbyData data;
     for (const auto& [name, text] : texts) {
-        if (name == kKindsKey) {
+        if (name.starts_with(kPrefix)) {
             continue;
         }
 
@@ -60,7 +60,13 @@ LobbyData LobbyData::load(ISteamMatchmaking& matchmaking, CSteamID lobby) {
     return data;
 }
 
-void LobbyData::write(ISteamMatchmaking& matchmaking, CSteamID lobby) const {
+void LobbyData::write(ISteamMatchmaking& matchmaking, CSteamID lobby, const LobbyData& previous) const {
+    for (const auto& [name, value] : previous.entries) {
+        if (!entries.contains(name)) {
+            matchmaking.DeleteLobbyData(lobby, name.c_str());
+        }
+    }
+
     nlohmann::json kinds = nlohmann::json::object();
     for (const auto& [name, value] : entries) {
         matchmaking.SetLobbyData(lobby, name.c_str(), encode(value).c_str());
@@ -79,6 +85,40 @@ void LobbyData::filter(ISteamMatchmaking& matchmaking) const {
             matchmaking.AddRequestLobbyListStringFilter(name.c_str(), encode(value).c_str(), k_ELobbyComparisonEqual);
         }
     }
+}
+
+std::string LobbyData::toText() const {
+    nlohmann::json object = nlohmann::json::object();
+    for (const auto& [name, value] : entries) {
+        // clang-format off
+        std::visit([&object, &name](const auto& held) { object[name] = held; }, value);
+        // clang-format on
+    }
+
+    return object.dump();
+}
+
+// A text that no player of the plugin wrote holds no data.
+LobbyData LobbyData::fromText(const std::string& text) {
+    LobbyData data;
+    const nlohmann::json object = nlohmann::json::parse(text, nullptr, false);
+    if (!object.is_object()) {
+        return data;
+    }
+
+    for (const auto& [name, value] : object.items()) {
+        if (value.is_boolean()) {
+            data.entries.insert_or_assign(name, value.get<bool>());
+        } else if (value.is_number_integer()) {
+            data.entries.insert_or_assign(name, value.get<std::int64_t>());
+        } else if (value.is_number()) {
+            data.entries.insert_or_assign(name, value.get<double>());
+        } else if (value.is_string()) {
+            data.entries.insert_or_assign(name, value.get<std::string>());
+        }
+    }
+
+    return data;
 }
 
 // The keys of a map run in ascending byte order, which the order of the entries already keeps.

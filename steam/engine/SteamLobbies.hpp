@@ -1,8 +1,10 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 #include "SteamClient.hpp"
+#include "SteamLobby.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNet.h"
 
@@ -17,10 +19,12 @@ class SteamLobbies final {
 
   private:
     [[nodiscard]] static ELobbyType readVisibility(std::uint32_t visibility);
+    [[nodiscard]] static std::optional<SteamLobby::Hosting> readHosting(const HaylenNetMatchmakerLobbyOptions& options);
 
     static HaylenResult hostLobby(void* self, HaylenCallback events, const HaylenNetMatchmakerLobbyOptions* options, HaylenObject* result, HaylenError* error);
-    static HaylenResult joinLobby(void* self, HaylenString lobby, HaylenCallback events, HaylenObject* result, HaylenError* error);
-    static HaylenResult findLobbies(void* self, HaylenVariant filter, HaylenCallback done, HaylenError* error);
+    static HaylenResult joinLobby(void* self, HaylenString lobby, HaylenCallback events, const HaylenNetMatchmakerJoinOptions* options, HaylenObject* result, HaylenError* error);
+    static HaylenResult joinOrHostLobby(void* self, HaylenVariant filter, HaylenCallback events, const HaylenNetMatchmakerLobbyOptions* options, HaylenObject* result, HaylenError* error);
+    static HaylenResult findLobbies(void* self, const HaylenNetMatchmakerSearchOptions* options, HaylenCallback done, HaylenError* error);
 
     SteamClient& client;
     std::uint64_t group = 0;

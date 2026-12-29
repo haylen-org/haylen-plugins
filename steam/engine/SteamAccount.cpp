@@ -31,14 +31,31 @@ void SteamAccount::listen() {
         const bool signedIn = response.m_eResult == k_EResultOK;
         HaylenNetAuthenticatorSignIn result{};
         result.header.type = HAYLEN_NET_AUTHENTICATOR_SIGN_IN_TYPE;
-        result.outcome = signedIn ? HAYLEN_NET_AUTHENTICATOR_OUTCOME_SIGNED_IN : HAYLEN_NET_AUTHENTICATOR_OUTCOME_FAILED;
         result.account = Contract::text(signedIn ? std::string_view(account) : std::string_view());
         result.name = Contract::text(signedIn ? std::string_view(name) : std::string_view());
         result.ticket = signedIn ? HaylenBytes{response.m_rgubTicket, static_cast<std::size_t>(response.m_cubTicket)} : HaylenBytes{};
+        result.code = Contract::text(signedIn ? "" : getCode(response.m_eResult));
         result.message = Contract::text(signedIn ? "" : "Steam gave no ticket for the account. Check that the user is online in Steam.");
         done->invoke(result.header);
     });
     // clang-format on
+}
+
+// What an app does about a sign-in that failed follows the code of the engine.
+std::string_view SteamAccount::getCode(EResult result) {
+    switch (result) {
+    case k_EResultNoConnection:
+    case k_EResultServiceUnavailable:
+    case k_EResultTimeout:
+        return "offline";
+    case k_EResultBanned:
+    case k_EResultAccessDenied:
+        return "refused";
+    case k_EResultExpired:
+        return "sessionExpired";
+    default:
+        return "failed";
+    }
 }
 
 HaylenResult SteamAccount::signIn(void* self, HaylenVariant options, HaylenCallback done, HaylenError* error) {
@@ -82,7 +99,7 @@ HaylenResult SteamAccount::signOut(void* self, HaylenError*) {
     account->tickets.clear();
     HaylenNetAuthenticatorSignIn cancelled{};
     cancelled.header.type = HAYLEN_NET_AUTHENTICATOR_SIGN_IN_TYPE;
-    cancelled.outcome = HAYLEN_NET_AUTHENTICATOR_OUTCOME_CANCELLED;
+    cancelled.code = Contract::text("cancelled");
     const auto pending = std::exchange(account->waiting, {});
     for (const auto& [ticket, done] : pending) {
         account->client.protect("The listener of a sign-in", [&]() { done->invoke(cancelled.header); });

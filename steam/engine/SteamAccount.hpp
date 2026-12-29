@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <string_view>
 #include <vector>
 
 #include "SteamClient.hpp"
@@ -21,6 +22,7 @@ class SteamAccount final {
 
   private:
     void listen();
+    [[nodiscard]] static std::string_view getCode(EResult result);
 
     static HaylenResult signIn(void* self, HaylenVariant options, HaylenCallback done, HaylenError* error);
     static HaylenResult signOut(void* self, HaylenError* error);
