@@ -424,6 +424,8 @@ void WebViewPage::clearData(const Kinds& kinds, const std::string&, std::uint64_
     types |= kinds.cache ? WEBKIT_WEBSITE_DATA_MEMORY_CACHE | WEBKIT_WEBSITE_DATA_DISK_CACHE : 0;
     types |= kinds.storage ? WEBKIT_WEBSITE_DATA_LOCAL_STORAGE | WEBKIT_WEBSITE_DATA_SESSION_STORAGE | WEBKIT_WEBSITE_DATA_INDEXEDDB_DATABASES | WEBKIT_WEBSITE_DATA_SERVICE_WORKER_REGISTRATIONS : 0;
     WebKitWebsiteDataManager* manager = webkit_web_context_get_website_data_manager(webkit_web_context_get_default());
+    // The manager makes its store with the first page or the first setting read from it, and clearing it before that ends the process.
+    static_cast<void>(webkit_website_data_manager_get_itp_enabled(manager));
     webkit_website_data_manager_clear(manager, static_cast<WebKitWebsiteDataTypes>(types), 0, nullptr, &State::cleared, new Done(std::move(done)));
 }
 
