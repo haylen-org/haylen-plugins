@@ -170,7 +170,7 @@ TEST_F(AugmentedRealityEngineTest, AnswersTheSupportOnceTheSystemKnowsIt) {
     std::string reason;
     EXPECT_TRUE(askSupport(Runtime::Mode::ImmersiveVr, reason).size() == 1 && reason == "The plugin \"augmented-reality\" opens only sessions of the mode \"immersiveAr\".");
 
-    std::vector<Runtime::SupportState> answers;
+    std::vector<haylen::platform::AnswerState> answers;
     // clang-format off
     runtime.getSupport(Runtime::Mode::ImmersiveAr, haylen::core::ContractCallback::make<Runtime::Support>([&](const Runtime::Support& support) { answers.push_back(support.state); }));
     // clang-format on
@@ -179,7 +179,7 @@ TEST_F(AugmentedRealityEngineTest, AnswersTheSupportOnceTheSystemKnowsIt) {
 
     system.support.state = ArInquiry::State::Prompt;
     step(2);
-    EXPECT_EQ(answers, std::vector{Runtime::SupportState::Prompt});
+    EXPECT_EQ(answers, std::vector{haylen::platform::AnswerState::Prompt});
 }
 
 TEST_F(AugmentedRealityEngineTest, TellsWhyADeviceRunsNoAugmentedReality) {
