@@ -28,7 +28,7 @@
             "kind": "extensionKit",
             "point": "com.apple.background-asset-downloader-extension",
             "sources": "apple-extension",
-            "minimumVersion": "26.0",
+            "minimumSystemVersion": "26.0",
             "frameworks": ["BackgroundAssets.framework", "StoreKit.framework"],
             "entitlements": {"com.apple.security.application-groups": ["group.$(HAYLEN_BUNDLE_IDENTIFIER)"]}
         },

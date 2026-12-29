@@ -34,8 +34,8 @@
     "contributions": [
         {"type": "apple.swiftPackage", "platforms": ["ios"], "name": "Firebase", "url": "https://github.com/firebase/firebase-ios-sdk.git", "exactVersion": "13.1.1", "products": ["FirebaseCore"]},
         {"type": "apple.infoPlist", "platforms": ["ios"], "values": {"FirebaseAppDelegateProxyEnabled": false}},
-        {"type": "apple.resource", "platforms": ["ios"], "path": "${servicesPlist}"},
+        {"type": "apple.resource", "platforms": ["ios"], "file": "${servicesPlist}"},
         {"type": "android.gradlePlugin", "platforms": ["android"], "id": "com.google.gms.google-services", "version": "4.5.0"},
-        {"type": "android.projectFile", "platforms": ["android"], "from": "${servicesJson}", "to": "app/google-services.json"}
+        {"type": "android.projectFile", "platforms": ["android"], "file": "${servicesJson}", "destination": "app/google-services.json"}
     ]
 }

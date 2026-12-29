@@ -63,7 +63,7 @@
             "values": {"NSPrivacyAccessedAPITypes": [{"NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults", "NSPrivacyAccessedAPITypeReasons": ["CA92.1"]}]}
         },
         {"type": "android.gradlePlugin", "platforms": ["android"], "id": "com.google.gms.google-services", "version": "4.5.0"},
-        {"type": "android.projectFile", "platforms": ["android"], "from": "${servicesJson}", "to": "app/google-services.json"},
+        {"type": "android.projectFile", "platforms": ["android"], "file": "${servicesJson}", "destination": "app/google-services.json"},
         {"type": "web.serviceWorker", "platforms": ["web"], "file": "web/push-notifications-worker.js"},
         {"type": "urlScheme", "platforms": ["windows"], "scheme": "${windowsScheme}", "when": {"parameter": "windowsScheme"}}
     ]
