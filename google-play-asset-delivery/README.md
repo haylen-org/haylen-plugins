@@ -133,7 +133,7 @@ Returns the name of the asset pack of Google Play that holds a named pack, such 
 
 | Method, screen or event | Params or payload | Answer |
 | --- | --- | --- |
-| `google-play-asset-delivery.fetch` | `{pack}`, the name in Play | `{folder}`, with no `folder` when Play does not deliver the pack, `{confirm = true}` while Play waits for the person, or the failures `networkError`, `insufficientStorage`, `cancelled` and `fetchFailed` with `data.errorCode` |
+| `google-play-asset-delivery.fetch` | `{pack}`, the name in Play | `{folder}`, with no `folder` when Play does not deliver the pack, `{confirm = true}` while Play waits for the person, or the failures `offline`, `diskFull`, `cancelled` and `fetchFailed` with `data.errorCode` |
 | `google-play-asset-delivery.state` | `{pack}` | `{pack, status, receivedBytes, totalBytes}` |
 | `google-play-asset-delivery.cancel` | `{pack}` | `null` |
 | The screen `google-play-asset-delivery.confirm` | | `{confirmed}`, or the failure `notRequired` when no pack waits |

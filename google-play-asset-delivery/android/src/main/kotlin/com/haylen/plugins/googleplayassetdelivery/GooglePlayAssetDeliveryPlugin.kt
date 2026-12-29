@@ -109,8 +109,8 @@ class GooglePlayAssetDeliveryPlugin : HaylenPlugin() {
     private fun fail(reply: HaylenReply, code: Int, message: String?) {
         when (code) {
             AssetPackErrorCode.APP_UNAVAILABLE, AssetPackErrorCode.PACK_UNAVAILABLE, AssetPackErrorCode.API_NOT_AVAILABLE, AssetPackErrorCode.APP_NOT_OWNED, AssetPackErrorCode.UNRECOGNIZED_INSTALLATION -> reply.success(JSONObject().put("folder", JSONObject.NULL))
-            AssetPackErrorCode.NETWORK_ERROR -> reply.failure("Google Play could not download the asset pack, since the device is offline.", "networkError", null)
-            AssetPackErrorCode.INSUFFICIENT_STORAGE -> reply.failure("The device has no room for the asset pack.", "insufficientStorage", null)
+            AssetPackErrorCode.NETWORK_ERROR -> reply.failure("Google Play could not download the asset pack, since the device is offline.", "offline", null)
+            AssetPackErrorCode.INSUFFICIENT_STORAGE -> reply.failure("The device has no room for the asset pack.", "diskFull", null)
             else -> reply.failure("Google Play failed to deliver the asset pack with the error $code. ${message ?: ""}".trim(), "fetchFailed", JSONObject().put("errorCode", code))
         }
     }
