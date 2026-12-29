@@ -13,15 +13,15 @@ local kAllSensors = {'accelerometer', 'gyroscope', 'attitude'}
 
 -- Each button runs one call with the Lua that it calls. A start answers once the sensors run, and the last one passes a rate that raises.
 Sample.actions = {
-    {id = 'accelerometer', text = 'Start the accelerometer', code = "motionSensors.start({sensors = {'accelerometer'}, owner = self})", run = function(self) return motionSensors.start({sensors = {'accelerometer'}, owner = self}) end},
-    {id = 'all', text = 'Start every sensor', code = "motionSensors.start({sensors = {'accelerometer', 'gyroscope', 'attitude'}, rate = 100, owner = self})", run = function(self) return motionSensors.start({sensors = kAllSensors, rate = 100, owner = self}) end},
-    {id = 'slow', text = 'Start every sensor at 10 per second', code = "motionSensors.start({sensors = {'accelerometer', 'gyroscope', 'attitude'}, rate = 10, owner = self})", run = function(self) return motionSensors.start({sensors = kAllSensors, rate = 10, owner = self}) end},
+    {id = 'accelerometer', text = 'Start the accelerometer', code = "motionSensors.startAsync({sensors = {'accelerometer'}, owner = self})", run = function(self) return motionSensors.startAsync({sensors = {'accelerometer'}, owner = self}) end},
+    {id = 'all', text = 'Start every sensor', code = "motionSensors.startAsync({sensors = {'accelerometer', 'gyroscope', 'attitude'}, rate = 100, owner = self})", run = function(self) return motionSensors.startAsync({sensors = kAllSensors, rate = 100, owner = self}) end},
+    {id = 'slow', text = 'Start every sensor at 10 per second', code = "motionSensors.startAsync({sensors = {'accelerometer', 'gyroscope', 'attitude'}, rate = 10, owner = self})", run = function(self) return motionSensors.startAsync({sensors = kAllSensors, rate = 10, owner = self}) end},
     {id = 'stop', text = 'Stop the sensors', code = 'motionSensors.stop()', run = function() motionSensors.stop() end},
     {id = 'state', text = 'Check the permission', code = 'motionSensors.permissionAsync()', run = function() return motionSensors.permissionAsync() end},
     {id = 'ask', text = 'Ask for the permission', code = 'motionSensors.requestPermissionAsync()', run = function() return motionSensors.requestPermissionAsync() end},
     {id = 'calibrate', text = 'Take this angle as level', code = 'motionSensors.calibrateTilt()', run = function() return motionSensors.calibrateTilt() end},
     {id = 'reset', text = 'Level is face up', code = 'motionSensors.resetTilt()', run = function() motionSensors.resetTilt() end},
-    {id = 'invalid', text = 'Start at 500 per second', code = 'motionSensors.start({rate = 500})', run = function() return motionSensors.start({rate = 500}) end},
+    {id = 'invalid', text = 'Start at 500 per second', code = 'motionSensors.startAsync({rate = 500})', run = function() return motionSensors.startAsync({rate = 500}) end},
 }
 
 function Sample.new()
@@ -101,7 +101,7 @@ function Sample:enter()
 
     -- Gamepads and TV remotes move the focus, so the first button starts with it.
     self.gui:command('accelerometer', 'focus')
-    self:log(motionSensors.available and 'Press a button to start the sensors.' or 'The plugin has no native part on this platform, so its calls fail.')
+    self:log(motionSensors.supported() and 'Press a button to start the sensors.' or 'The plugin has no native part on this platform, so its calls fail.')
 end
 
 function Sample:update()

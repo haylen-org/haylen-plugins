@@ -129,7 +129,7 @@ local function keep(current, owner)
 end
 
 -- Starts the sensors of `options.sensors`, `{'accelerometer'}` by default, at `options.rate` readings per second, 60 by default, and stops what an earlier start ran. Returns a promise, whose `await` gives `{sensors}` once they run, or `nil`, the message and the failure, with the code `unsupported` for a device or a platform without the sensors, `denied` for a person who refused the permission `motion`, which `motionSensors.requestPermissionAsync()` asks for, `failed` for a browser that asks only during a tap and `cancelled` for a start that `stop` or the end of its owner gave up. The sensors stop in the background, and with `options.owner` when it ends.
-function motionSensors.start(options)
+function motionSensors.startAsync(options)
     options = options or {}
     if type(options) ~= 'table' then
         error('The options of the motion sensors must be a table.', 2)
@@ -240,6 +240,8 @@ function motionSensors.resetTilt()
 end
 
 -- Whether the native part of the plugin runs on this platform.
-motionSensors.available = handle.native
+function motionSensors.supported()
+    return handle.native
+end
 
 return motionSensors

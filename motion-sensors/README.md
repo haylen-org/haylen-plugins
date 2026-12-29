@@ -50,7 +50,7 @@ Without `--reference`, the command copies the plugin into `plugins/motion-sensor
 
 - **iOS, iPadOS and visionOS.** From version 27.2 the system asks the person the first time the app starts the sensors, with the text of `NSMotionUsageDescription`, which the plugin fills from its parameter `motionUsage`. An `Info.plist` of the project that holds its own text keeps it. The plugin reaches Core Motion through the `import` of its Swift, so it declares no framework that the other Apple platforms lack.
 - **Android.** The plugin needs no permission of the manifest. Android gives an app at most 200 readings per second without `HIGH_SAMPLING_RATE_SENSORS`, which is the highest rate that the plugin takes.
-- **Web.** Browsers fire the events only in pages served over https or from localhost, and a page in a frame needs `accelerometer` and `gyroscope` in the `allow` attribute of its frame. Without them `motionSensors.permissionAsync()` and `motionSensors.start` fail with the code `unsupported` and `data.missing`.
+- **Web.** Browsers fire the events only in pages served over https or from localhost, and a page in a frame needs `accelerometer` and `gyroscope` in the `allow` attribute of its frame. Without them `motionSensors.permissionAsync()` and `motionSensors.startAsync` fail with the code `unsupported` and `data.missing`.
 - **Windows, Linux and the desktop player.** The `engine` part of `plugin.json` names the CMake project of `engine/` for macOS, Windows and Linux, a plugin of the plugin contract of the engine, which the tooling builds with CMake against the installed SDK of the engine, whose target `haylen::native` gives it the C headers of the plugin contract and nlohmann/json. Every app of the plugin on those platforms links it in, and the desktop player loads it as a library. It joins every engine of the app and answers the methods of the plugin wherever no Swift part answers them, so it serves the desktop player, Windows and Linux. On Windows it calls the Windows Runtime through C++/WinRT, whose headers come with the Windows SDK, and Windows asks the person for none of the sensors. Windows measures the acceleration in units of gravity as the pull toward the ground, so the plugin turns it into meters per second squared of the push that holds the device up, as the other platforms measure it, and the rotation from degrees into radians. The attitude comes from the relative orientation sensor, which fuses the accelerometer and the gyrometer without the compass. A desktop app is in the background while its window is minimized, and the plugin sends no readings then.
 
 ## Lua API
@@ -67,7 +67,7 @@ Every reading follows the screen as the app shows it: x points to the right, y t
 | `'gyroscope'` | The rotation rate around each axis, counterclockwise as seen from the end of the axis. | Radians per second. |
 | `'attitude'` | The unit quaternion `x, y, z, w` that turns the axes of the screen into a frame whose z points up. The direction it faces around z is the one the device faced when the sensor started. | None. |
 
-### motionSensors.start(options)
+### motionSensors.startAsync(options)
 
 Starts the sensors and stops what an earlier start ran. Returns a promise of a call of `haylen.bridge`, whose `await` gives `{sensors}` once the sensors run, or `nil`, the message and the failure of the call. The native part asks for the permission `motion` first where the platform gates it. The sensors stop while the app is in the background and start again when it comes back, and they stop with `motionSensors.stop`, with the owner and with the app. The table `options` is optional.
 
@@ -95,7 +95,7 @@ local scene = require('haylen.scene')
 scene.push({
     enter = function(self)
         async.spawn(function()
-            local started, message, failure = motionSensors.start({sensors = {'accelerometer', 'gyroscope'}, rate = 60, owner = self}):await()
+            local started, message, failure = motionSensors.startAsync({sensors = {'accelerometer', 'gyroscope'}, rate = 60, owner = self}):await()
             print(started and 'The sensors run.' or failure.code .. ': ' .. message)
         end)
     end,
@@ -230,12 +230,12 @@ async.spawn(function()
     if failure then
         print(failure.code .. ': ' .. failure.message)
     elseif state == 'granted' then
-        motionSensors.start({sensors = {'accelerometer'}})
+        motionSensors.startAsync({sensors = {'accelerometer'}})
     end
 end)
 ```
 
-### motionSensors.available
+### motionSensors.supported()
 
 Whether the native part of the plugin runs on this platform, which is `false` on the headless player of the tests.
 
@@ -252,7 +252,7 @@ The Lua API holds a session for each start. The native part holds its `watch` ca
 
 ## What each platform answers
 
-| Platform | `motionSensors.permissionAsync()` | `motionSensors.start` |
+| Platform | `motionSensors.permissionAsync()` | `motionSensors.startAsync` |
 | --- | --- | --- |
 | iOS, iPadOS and visionOS | The authorization of Core Motion from version 27.2, `'prompt'` before the person answered, and `'granted'` on earlier versions. A failure with `unsupported` and `This device has no motion sensors.` on a simulator. | `{sensors}` once Core Motion runs them, `unsupported` for a sensor that the device lacks, such as `The device has no motion sensor "gyroscope".`, and `denied` after a refusal. |
 | Mac Catalyst and macOS | A failure with `unsupported` and `A Mac gives apps no readings of motion sensors.` | `unsupported` with the same reason. |
@@ -264,7 +264,7 @@ The Lua API holds a session for each start. The native part holds its `watch` ca
 
 ## Platforms without the plugin
 
-Every platform of Haylen runs a native part of the plugin, but some systems give apps no readings of motion sensors, so there `motionSensors.start` and `motionSensors.permissionAsync()` fail with the code `unsupported` and the reasons of the table above.
+Every platform of Haylen runs a native part of the plugin, but some systems give apps no readings of motion sensors, so there `motionSensors.startAsync` and `motionSensors.permissionAsync()` fail with the code `unsupported` and the reasons of the table above.
 
 | Platform | Reason |
 | --- | --- |

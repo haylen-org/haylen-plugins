@@ -6,8 +6,8 @@ class MotionSensorsTests: HaylenUiTestCase {
     static let gravity = 9.81
     // How far from the gravity of the Earth a device at rest may read, for the noise of its sensor and the tilt of the surface it rests on.
     static let gravityTolerance = 1.0
-    static let all = "motionSensors.start({sensors = {'accelerometer', 'gyroscope', 'attitude'}, rate = 100, owner = self})"
-    static let slow = "motionSensors.start({sensors = {'accelerometer', 'gyroscope', 'attitude'}, rate = 10, owner = self})"
+    static let all = "motionSensors.startAsync({sensors = {'accelerometer', 'gyroscope', 'attitude'}, rate = 100, owner = self})"
+    static let slow = "motionSensors.startAsync({sensors = {'accelerometer', 'gyroscope', 'attitude'}, rate = 10, owner = self})"
 
     func testTheSensorsAnswerAndReadTheGravityAtRest() throws {
 #if targetEnvironment(simulator)
@@ -36,7 +36,7 @@ class MotionSensorsTests: HaylenUiTestCase {
         tap("Stop the sensors")
 #endif
         tap("Start at 500 per second")
-        waitFor(element(startingWith: "The call \"motionSensors.start({rate = 500})\" raised: "))
+        waitFor(element(startingWith: "The call \"motionSensors.startAsync({rate = 500})\" raised: "))
     }
 
     // Waits until the acceleration that the sample shows has the length of the gravity of the Earth, as a device at rest reads.

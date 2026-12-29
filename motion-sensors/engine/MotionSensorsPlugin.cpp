@@ -40,7 +40,7 @@ void MotionSensorsPlugin::start(std::uint64_t call, const Json& params) {
     const std::optional<double> rate = readNumber(params, "rate");
     std::vector<std::string> sensors = readNames(params, "sensors");
     if (!session || !rate || *rate <= 0 || sensors.empty()) {
-        bridge.fail(call, "The call \"motionSensors.start\" needs the \"session\", a \"rate\" above 0 and the \"sensors\" that the Lua API of the plugin sends.", "invalidParams");
+        bridge.fail(call, "The call \"motionSensors.startAsync\" needs the \"session\", a \"rate\" above 0 and the \"sensors\" that the Lua API of the plugin sends.", "invalidParams");
         return;
     }
     device.start(call, *session, *rate, std::move(sensors), bridge.getHandles().window);

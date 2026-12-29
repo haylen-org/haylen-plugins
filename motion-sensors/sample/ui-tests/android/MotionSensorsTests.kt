@@ -11,8 +11,8 @@ class MotionSensorsTests : HaylenUiTestCase() {
         const val GRAVITY = 9.81
         // How far from the gravity of the Earth a device at rest may read, for the noise of its sensor and the tilt of the surface it rests on.
         const val GRAVITY_TOLERANCE = 1.0
-        const val ALL = "motionSensors.start({sensors = {'accelerometer', 'gyroscope', 'attitude'}, rate = 100, owner = self})"
-        const val SLOW = "motionSensors.start({sensors = {'accelerometer', 'gyroscope', 'attitude'}, rate = 10, owner = self})"
+        const val ALL = "motionSensors.startAsync({sensors = {'accelerometer', 'gyroscope', 'attitude'}, rate = 100, owner = self})"
+        const val SLOW = "motionSensors.startAsync({sensors = {'accelerometer', 'gyroscope', 'attitude'}, rate = 10, owner = self})"
         val NUMBER = Regex("-?[0-9]+\\.[0-9]+")
     }
 
@@ -31,7 +31,7 @@ class MotionSensorsTests : HaylenUiTestCase() {
         saveScreenshot("motion")
         tap("Stop the sensors")
         tap("Start at 500 per second")
-        waitForStart("The call \"motionSensors.start({rate = 500})\" raised: ")
+        waitForStart("The call \"motionSensors.startAsync({rate = 500})\" raised: ")
     }
 
     // Waits until the acceleration that the sample shows has the length of the gravity of the Earth, as a device at rest reads.
