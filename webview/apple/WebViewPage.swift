@@ -69,7 +69,7 @@ final class WebViewPage: NSObject, HaylenView, WKNavigationDelegate, WKUIDelegat
         settings = WebViewSettings(params)
     }
 
-    func release() {
+    func releaseView() {
         observations.removeAll()
         web.configuration.userContentController.removeScriptMessageHandler(forName: Self.channel)
         web.stopLoading()
