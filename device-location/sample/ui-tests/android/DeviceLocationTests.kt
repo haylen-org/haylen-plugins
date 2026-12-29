@@ -18,7 +18,7 @@ class DeviceLocationTests : HaylenUiTestCase() {
         answerPermission("permission_allow_foreground_only_button")
         waitFor("The call \"deviceLocation.requestPermissionAsync('location')\" answered \"granted\".")
         tap("Read the location")
-        val fix = waitForStart("The call \"deviceLocation.current()\" answered {")
+        val fix = waitForStart("The call \"deviceLocation.currentAsync()\" answered {")
         assertTrue("The fix \"$fix\" is not the simulated place.", fix.contains("48.858") && fix.contains("2.294"))
 
         // Android 11 and later ask for the location in the background on a page of the settings, which the back button leaves, and Android 10 in a dialog.
@@ -32,9 +32,9 @@ class DeviceLocationTests : HaylenUiTestCase() {
         }
         waitFor("The call \"deviceLocation.requestPermissionAsync('backgroundLocation')\" answered \"granted\".")
         tap("Watch in the background too")
-        waitForStart("The call \"deviceLocation.watch({background = true, owner = self})\" answered ")
+        waitForStart("The call \"deviceLocation.watchAsync({background = true, owner = self})\" answered ")
         saveScreenshot("location")
         tap("Stop watching")
-        waitForStart("The call \"deviceLocation.stop()\" answered ")
+        waitForStart("The call \"deviceLocation.stopAsync()\" answered ")
     }
 }

@@ -12,18 +12,18 @@ class DeviceLocationTests: HaylenUiTestCase {
         answerAlert(.allowWhileUsing)
         waitFor(element("The call \"deviceLocation.requestPermissionAsync('location')\" answered \"granted\"."))
         tap("Read the location")
-        waitFor(element(startingWith: "The call \"deviceLocation.current()\" answered {"))
-        let fix = element(startingWith: "The call \"deviceLocation.current()\" answered {").label
+        waitFor(element(startingWith: "The call \"deviceLocation.currentAsync()\" answered {"))
+        let fix = element(startingWith: "The call \"deviceLocation.currentAsync()\" answered {").label
         XCTAssertTrue(fix.contains("48.858") && fix.contains("2.294"), "The fix \"\(fix)\" is not the simulated place.")
 
         tap("Ask for the location in the background")
         answerAlert(.allow)
         waitFor(element("The call \"deviceLocation.requestPermissionAsync('backgroundLocation')\" answered \"granted\"."))
         tap("Watch in the background too")
-        waitFor(element(startingWith: "The call \"deviceLocation.watch({background = true, owner = self})\" answered "))
+        waitFor(element(startingWith: "The call \"deviceLocation.watchAsync({background = true, owner = self})\" answered "))
         try saveScreenshot("location")
         tap("Stop watching")
-        waitFor(element(startingWith: "The call \"deviceLocation.stop()\" answered "))
+        waitFor(element(startingWith: "The call \"deviceLocation.stopAsync()\" answered "))
     }
 }
 #endif

@@ -66,7 +66,7 @@ void WindowsLocation::current(std::uint64_t call, const Json& params) {
     const std::optional<bool> precise = DeviceLocationBridge::readBool(params, "precise");
     const std::optional<double> timeout = DeviceLocationBridge::readNumber(params, "timeout");
     if (!precise || !timeout || *timeout <= 0) {
-        bridge.fail(call, "The call \"deviceLocation.current\" needs \"precise\" and a \"timeout\" of seconds above 0, which the Lua API of the plugin sends.", "invalidParams");
+        bridge.fail(call, "The call \"deviceLocation.currentAsync\" needs \"precise\" and a \"timeout\" of seconds above 0, which the Lua API of the plugin sends.", "invalidParams");
         return;
     }
 
@@ -89,7 +89,7 @@ void WindowsLocation::watch(std::uint64_t call, const Json& params) {
     const std::optional<bool> background = DeviceLocationBridge::readBool(params, "background");
     const std::optional<double> distance = DeviceLocationBridge::readNumber(params, "distance");
     if (!precise || !background || !distance || *distance < 0) {
-        bridge.fail(call, "The call \"deviceLocation.watch\" needs \"precise\", \"background\" and a \"distance\" of meters, 0 or more, which the Lua API of the plugin sends.", "invalidParams");
+        bridge.fail(call, "The call \"deviceLocation.watchAsync\" needs \"precise\", \"background\" and a \"distance\" of meters, 0 or more, which the Lua API of the plugin sends.", "invalidParams");
         return;
     }
 

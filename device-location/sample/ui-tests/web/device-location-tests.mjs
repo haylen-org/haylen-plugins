@@ -1,7 +1,7 @@
 // The place that the browser simulates reaches one fix and the updates of the app, and a location that the person refused fails with its reason.
 export default class DeviceLocationTests {
     static kPlace = { latitude: 48.85837, longitude: 2.29448, accuracy: 5 };
-    static kFix = 'The call "deviceLocation.current()" answered {';
+    static kFix = 'The call "deviceLocation.currentAsync()" answered {';
 
     // The settings of the site hold the answer of the person, which the test gives through the debugging protocol.
     static answer(page, setting) {
@@ -18,14 +18,14 @@ export default class DeviceLocationTests {
         }
 
         await page.click("Watch every 10 meters");
-        await page.waitFor('Update 1 of "deviceLocation.watch".');
+        await page.waitFor('Update 1 of "deviceLocation.watchAsync".');
         await page.session.send("Emulation.setGeolocationOverride", { ...DeviceLocationTests.kPlace, latitude: 48.86 });
-        await page.waitFor('Update 2 of "deviceLocation.watch".');
+        await page.waitFor('Update 2 of "deviceLocation.watchAsync".');
     }
 
     async testARefusedLocationFails(page) {
         await DeviceLocationTests.answer(page, "denied");
         await page.click("Read the location");
-        await page.waitForStart('The call "deviceLocation.current()" failed with "denied": ');
+        await page.waitForStart('The call "deviceLocation.currentAsync()" failed with "denied": ');
     }
 }

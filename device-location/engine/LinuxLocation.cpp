@@ -55,7 +55,7 @@ void LinuxLocation::cancel(std::uint64_t call) {
 void LinuxLocation::current(std::uint64_t call, const Json& params) {
     const std::optional<double> timeout = DeviceLocationBridge::readNumber(params, "timeout");
     if (!timeout || *timeout <= 0) {
-        bridge.fail(call, "The call \"deviceLocation.current\" needs a \"timeout\" of seconds above 0, which the Lua API of the plugin sends.", "invalidParams");
+        bridge.fail(call, "The call \"deviceLocation.currentAsync\" needs a \"timeout\" of seconds above 0, which the Lua API of the plugin sends.", "invalidParams");
         return;
     }
 
@@ -77,7 +77,7 @@ void LinuxLocation::forget(std::uint64_t call) {
 void LinuxLocation::watch(std::uint64_t call, const Json& params) {
     const std::optional<double> distance = DeviceLocationBridge::readNumber(params, "distance");
     if (!distance || *distance < 0) {
-        bridge.fail(call, "The call \"deviceLocation.watch\" needs a \"distance\" of meters, 0 or more, which the Lua API of the plugin sends.", "invalidParams");
+        bridge.fail(call, "The call \"deviceLocation.watchAsync\" needs a \"distance\" of meters, 0 or more, which the Lua API of the plugin sends.", "invalidParams");
         return;
     }
 

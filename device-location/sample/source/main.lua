@@ -16,11 +16,11 @@ Sample.actions = {
     {id = 'request', text = 'Ask for the location', code = "deviceLocation.requestPermissionAsync('location')", run = function() return deviceLocation.requestPermissionAsync('location') end},
     {id = 'precise', text = 'Ask for the precise location', code = "deviceLocation.requestPermissionAsync('preciseLocation')", run = function() return deviceLocation.requestPermissionAsync('preciseLocation') end},
     {id = 'background', text = 'Ask for the location in the background', code = "deviceLocation.requestPermissionAsync('backgroundLocation')", run = function() return deviceLocation.requestPermissionAsync('backgroundLocation') end},
-    {id = 'current', text = 'Read the location', code = 'deviceLocation.current()', run = function() return deviceLocation.current() end, place = true},
-    {id = 'currentPrecise', text = 'Read the precise location', code = 'deviceLocation.current({precise = true, timeout = 15})', run = function() return deviceLocation.current({precise = true, timeout = 15}) end, place = true},
-    {id = 'watch', text = 'Watch every 10 meters', code = 'deviceLocation.watch({distance = 10, owner = self})', run = function(self) return deviceLocation.watch({distance = 10, owner = self}) end},
-    {id = 'watchBackground', text = 'Watch in the background too', code = 'deviceLocation.watch({background = true, owner = self})', run = function(self) return deviceLocation.watch({background = true, owner = self}) end},
-    {id = 'stop', text = 'Stop watching', code = 'deviceLocation.stop()', run = function() return deviceLocation.stop() end},
+    {id = 'current', text = 'Read the location', code = 'deviceLocation.currentAsync()', run = function() return deviceLocation.currentAsync() end, place = true},
+    {id = 'currentPrecise', text = 'Read the precise location', code = 'deviceLocation.currentAsync({precise = true, timeout = 15})', run = function() return deviceLocation.currentAsync({precise = true, timeout = 15}) end, place = true},
+    {id = 'watch', text = 'Watch every 10 meters', code = 'deviceLocation.watchAsync({distance = 10, owner = self})', run = function(self) return deviceLocation.watchAsync({distance = 10, owner = self}) end},
+    {id = 'watchBackground', text = 'Watch in the background too', code = 'deviceLocation.watchAsync({background = true, owner = self})', run = function(self) return deviceLocation.watchAsync({background = true, owner = self}) end},
+    {id = 'stop', text = 'Stop watching', code = 'deviceLocation.stopAsync()', run = function() return deviceLocation.stopAsync() end},
 }
 
 function Sample.new()
@@ -99,7 +99,7 @@ function Sample:run(action)
         end
         self:log(string.format('The call "%s" answered %s.', action.code, json.encode(result)))
         if action.place then
-            self:showPlace(result, 'One fix of "deviceLocation.current".')
+            self:showPlace(result, 'One fix of "deviceLocation.currentAsync".')
         end
     end, {owner = self})
 end
@@ -129,12 +129,12 @@ function Sample:enter()
     }})
 
     -- The updates of a frame arrive as one list, oldest first, so the newest place is the last one.
-    deviceLocation.onChanged(function(places)
+    deviceLocation.on('changed', function(places)
         self.updates = self.updates + #places
-        self:showPlace(places[#places], string.format('Update %d of "deviceLocation.watch".', self.updates))
+        self:showPlace(places[#places], string.format('Update %d of "deviceLocation.watchAsync".', self.updates))
     end, {owner = self})
 
-    deviceLocation.onStopped(function(stopped)
+    deviceLocation.on('stopped', function(stopped)
         self:log(string.format('The updates stopped with "%s": %s', stopped.code, stopped.message))
     end, {owner = self})
 

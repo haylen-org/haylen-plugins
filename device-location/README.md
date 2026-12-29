@@ -57,7 +57,7 @@ Without `--reference`, the command copies the plugin into `plugins/device-locati
 ## Setup
 
 - **Apple platforms.** The plugin gives the `Info.plist` its `NSLocationWhenInUseUsageDescription` and `NSLocationUsageDescription` from `locationUsage`, and the key `preciseLocation` of `NSLocationTemporaryUsageDescriptionDictionary` from `preciseLocationUsage`. The macOS app signs with the entitlement `com.apple.security.personal-information.location` while `macEntitlement` is `true`. It links `CoreLocation.framework`.
-- **The location in the background on iPhones and iPads.** The app gives the parameter `backgroundLocationUsage` a text, which becomes `NSLocationAlwaysAndWhenInUseUsageDescription`, and adds the mode `location` to `UIBackgroundModes` in `platforms.ios.infoPlist` of its `haylen.json`, which `watch` with `background` checks. Without them the permission and the watch answer `unsupported` with `data.missing`.
+- **The location in the background on iPhones and iPads.** The app gives the parameter `backgroundLocationUsage` a text, which becomes `NSLocationAlwaysAndWhenInUseUsageDescription`, and adds the mode `location` to `UIBackgroundModes` in `platforms.ios.infoPlist` of its `haylen.json`, which `watchAsync` with `background` checks. Without them the permission and the watch answer `unsupported` with `data.missing`.
 - **Android.** The manifest of the module declares `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION`, so the prompt offers the precise location next to the approximate one, the location features as not required, and the foreground service `LocationWatchService` of type `location`. An app that watches in the background adds the permissions below to `platforms.android.manifest.permissions` of its `haylen.json`, which no other app needs and which Google Play asks about, and the plugin answers `unsupported` with `data.missing` without them.
 
 ```json
@@ -95,7 +95,9 @@ A place is a table with these fields, where a field that the device does not kno
 | `heading` | number or `nil` | Degrees from true north, clockwise, of the way the device moves. |
 | `timestamp` | number | Seconds since 1970 of the moment of the fix. |
 
-### deviceLocation.current(options)
+The events of the plugin reach `deviceLocation.on(event, listener, options)`, which raises `The plugin "device-location" has no event "<event>". Its events are "changed" and "stopped".` for any other name.
+
+### deviceLocation.currentAsync(options)
 
 Asks for one fix and gives a place. The table `options` is optional:
 
@@ -104,30 +106,30 @@ Asks for one fix and gives a place. The table `options` is optional:
 | `precise` | boolean | `false` | Whether the app needs the precise location, which asks for the permission `preciseLocation` and the best accuracy of the device. Without it the fix has the precision that the person allows. |
 | `timeout` | number | `30` | Seconds after the permission without a fix, after which the call fails with the code `timeout`. |
 
-Options that are no table raise `The options of "deviceLocation.current" are a table.`, an unknown key raises `Unknown option "<key>".`, a `precise` that is no boolean raises `The option "precise" of "deviceLocation.current" is a boolean.`, and a timeout that is no positive number raises `The option "timeout" of "deviceLocation.current" is a positive number of seconds.`.
+Options that are no table raise `The options of "deviceLocation.currentAsync" are a table.`, an unknown key raises `Unknown option "<key>".`, a `precise` that is no boolean raises `The option "precise" of "deviceLocation.currentAsync" is a boolean.`, and a timeout that is no positive number raises `The option "timeout" of "deviceLocation.currentAsync" is a positive number of seconds.`.
 
 ```lua
 local async = require('async')
 local deviceLocation = require('device-location')
 
 async.spawn(function()
-    local place, message = deviceLocation.current({timeout = 10}):await()
+    local place, message = deviceLocation.currentAsync({timeout = 10}):await()
     print(place and string.format('%.5f, %.5f within %d m', place.latitude, place.longitude, place.accuracy) or message)
 end)
 ```
 
-### deviceLocation.watch(options)
+### deviceLocation.watchAsync(options)
 
-Starts the updates of the location and resolves once they run. The places reach the listeners of `deviceLocation.onChanged`. A watch that runs stops first, and the watch stops with the app that started it, also when the app restarts. The table `options` is optional:
+Starts the updates of the location and resolves once they run. The places reach the listeners of the event `changed`. A watch that runs stops first, and the watch stops with the app that started it, also when the app restarts. The table `options` is optional:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `distance` | number | `0` | The meters the device moves before the next update. The web, whose browsers have no such filter, sends a place only once it lies that far from the last one it sent. |
-| `precise` | boolean | `false` | Whether the app needs the precise location, as for `deviceLocation.current`. |
+| `precise` | boolean | `false` | Whether the app needs the precise location, as for `deviceLocation.currentAsync`. |
 | `background` | boolean | `false` | Whether the updates go on while the app is in the background, which asks for the permission `backgroundLocation` too. Android shows the notification of `backgroundNotification` while they do. The web, tvOS and visionOS fail it with `unsupported`. |
-| `owner` | table or userdata | none | The owner whose end stops the updates, such as a scene. Without it they run until `deviceLocation.stop()`. |
+| `owner` | table or userdata | none | The owner whose end stops the updates, such as a scene. Without it they run until `deviceLocation.stopAsync()`. |
 
-Options that are no table raise `The options of "deviceLocation.watch" are a table.`, an unknown key raises `Unknown option "<key>".`, a `precise` that is no boolean raises `The option "precise" of "deviceLocation.watch" is a boolean.`, a distance that is no number of 0 or more raises `The option "distance" of "deviceLocation.watch" is a number of meters, 0 or more.`, a `background` that is no boolean raises `The option "background" of "deviceLocation.watch" is a boolean.`, and an owner that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.`. Apple TV gives one fix and no updates, so a watch fails there with `unsupported`.
+Options that are no table raise `The options of "deviceLocation.watchAsync" are a table.`, an unknown key raises `Unknown option "<key>".`, a `precise` that is no boolean raises `The option "precise" of "deviceLocation.watchAsync" is a boolean.`, a distance that is no number of 0 or more raises `The option "distance" of "deviceLocation.watchAsync" is a number of meters, 0 or more.`, a `background` that is no boolean raises `The option "background" of "deviceLocation.watchAsync" is a boolean.`, and an owner that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.`. Apple TV gives one fix and no updates, so a watch fails there with `unsupported`.
 
 ```lua
 local deviceLocation = require('device-location')
@@ -136,11 +138,11 @@ local scene = require('haylen.scene')
 
 scene.push({
     enter = function(self)
-        deviceLocation.onChanged(function(places)
+        deviceLocation.on('changed', function(places)
             self.place = places[#places]
         end, {owner = self})
         haylen.spawn(function()
-            local _, message, failure = deviceLocation.watch({distance = 25, owner = self}):await()
+            local _, message, failure = deviceLocation.watchAsync({distance = 25, owner = self}):await()
             if failure then
                 print('No updates: ' .. message)
             end
@@ -149,15 +151,15 @@ scene.push({
 })
 ```
 
-### deviceLocation.stop()
+### deviceLocation.stopAsync()
 
 Stops the updates. Updates that do not run stop nothing, and the call still answers.
 
-### deviceLocation.onChanged(listener, options)
+### deviceLocation.on('changed', listener, options)
 
 Calls `listener(places)` once per frame with the list of the places that arrived since the frame before, oldest first, so the newest place is `places[#places]`, and returns the connection of the listener, whose `disconnect()` stops it. The table `options` takes `owner`. An app that the engine halts in the background receives the places of that time in one list when it runs again.
 
-### deviceLocation.onStopped(listener, options)
+### deviceLocation.on('stopped', listener, options)
 
 Calls `listener({message, code})` when the updates stop by themselves, such as with the code `denied` when the person takes the permission back or `locationOff` when the location of the device is turned off, and returns the connection of the listener. The table `options` takes `owner`.
 
@@ -206,8 +208,8 @@ end)
 | `unsupported` | The reason, such as `Apple TV gives one fix of the location but no updates.` or `A page reads the location only while it shows.`, with `data.missing` for a requirement that the project lacks. | The platform has no such capability for the app. |
 | `locationOff` | `The location of the device is turned off. The person turns it on in the settings of the system.` | The person turned the location of the device off. |
 | `locationUnknown` | `The location is unknown: <reason>` | The device found no fix. |
-| `timeout` | `No fix of the location came within <seconds> seconds.` | No fix came within the timeout of `deviceLocation.current`. |
-| `cancelled` | A sentence such as `The watch of the location stopped or started again before this one began.` | A `deviceLocation.stop()` or another `deviceLocation.watch()` came while a watch still waited for the permission, or on Linux for GeoClue. |
+| `timeout` | `No fix of the location came within <seconds> seconds.` | No fix came within the timeout of `deviceLocation.currentAsync`. |
+| `cancelled` | A sentence such as `The watch of the location stopped or started again before this one began.` | A `deviceLocation.stopAsync()` or another `deviceLocation.watchAsync()` came while a watch still waited for the permission, or on Linux for GeoClue. |
 | `invalidParams` | A sentence that names the parameters that the call lacks. | On Windows and Linux, a call of the native API without the parameters that the Lua API sends. |
 
 ## Native API

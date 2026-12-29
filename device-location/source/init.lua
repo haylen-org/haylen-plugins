@@ -7,6 +7,8 @@ local systemPermissions = require('system-permissions')
 local handle = bridge.plugin('device-location')
 local deviceLocation = {}
 
+local kEvents = {changed = true, stopped = true}
+
 local permission = systemPermissions.declare('device-location', {'location', 'preciseLocation', 'backgroundLocation'})
 
 local kDefaultTimeout = 30
@@ -63,30 +65,30 @@ local function checkOptions(options, allowed, name)
 end
 
 -- Asks for one fix of the location, precise when `options.precise` is true, which fails with the code `timeout` once `options.timeout` seconds pass without one, 30 by default. Returns a promise whose `await` gives a place, `{latitude, longitude, accuracy, altitude, speed, heading, timestamp}`.
-function deviceLocation.current(options)
+function deviceLocation.currentAsync(options)
     options = options or {}
-    checkOptions(options, {precise = true, timeout = true}, 'deviceLocation.current')
+    checkOptions(options, {precise = true, timeout = true}, 'deviceLocation.currentAsync')
 
     local timeout = options.timeout or kDefaultTimeout
     if type(timeout) ~= 'number' or timeout <= 0 then
-        error('The option "timeout" of "deviceLocation.current" is a positive number of seconds.', 2)
+        error('The option "timeout" of "deviceLocation.currentAsync" is a positive number of seconds.', 2)
     end
 
     return handle:callAsync('current', {precise = options.precise == true, timeout = timeout, desktopId = kDesktopId})
 end
 
--- Starts the updates of the location, which reach the listeners of `deviceLocation.onChanged` once the device moved `options.distance` meters, 0 by default, precise when `options.precise` is true and also while the app is in the background when `options.background` is true. The table `options` takes `owner`, whose end stops the updates. Returns a promise that resolves once the updates run.
-function deviceLocation.watch(options)
+-- Starts the updates of the location, which reach the listeners of the event `changed` once the device moved `options.distance` meters, 0 by default, precise when `options.precise` is true and also while the app is in the background when `options.background` is true. The table `options` takes `owner`, whose end stops the updates. Returns a promise that resolves once the updates run.
+function deviceLocation.watchAsync(options)
     options = options or {}
-    checkOptions(options, {distance = true, precise = true, background = true, owner = true}, 'deviceLocation.watch')
+    checkOptions(options, {distance = true, precise = true, background = true, owner = true}, 'deviceLocation.watchAsync')
 
     local distance = options.distance or 0
     if type(distance) ~= 'number' or distance < 0 then
-        error('The option "distance" of "deviceLocation.watch" is a number of meters, 0 or more.', 2)
+        error('The option "distance" of "deviceLocation.watchAsync" is a number of meters, 0 or more.', 2)
     end
 
     if options.background ~= nil and type(options.background) ~= 'boolean' then
-        error('The option "background" of "deviceLocation.watch" is a boolean.', 2)
+        error('The option "background" of "deviceLocation.watchAsync" is a boolean.', 2)
     end
 
     if options.owner ~= nil and type(options.owner) ~= 'table' and type(options.owner) ~= 'userdata' then
@@ -99,7 +101,7 @@ function deviceLocation.watch(options)
 end
 
 -- Stops the updates of the location. Returns a promise.
-function deviceLocation.stop()
+function deviceLocation.stopAsync()
     release()
     return handle:callAsync('stop', {})
 end
@@ -110,14 +112,12 @@ deviceLocation.permissionAsync = permission.stateAsync
 -- Returns a promise whose `await` gives the state of the permission `name`, `location`, `preciseLocation` or `backgroundLocation`, that the person left after the prompt of the system, or `nil`, the message and a failure with the code `unsupported` and `data.missing`.
 deviceLocation.requestPermissionAsync = permission.requestAsync
 
--- Calls `listener(places)` once per frame with the list of the places that arrived since the frame before, oldest first, and returns the connection of the listener. The table `options` takes `owner`.
-function deviceLocation.onChanged(listener, options)
-    return handle:on('changed', listener, options)
-end
-
--- Calls `listener({message, code})` when the updates stop by themselves, such as when the person takes the permission back or turns the location off, and returns the connection of the listener. The table `options` takes `owner`.
-function deviceLocation.onStopped(listener, options)
-    return handle:on('stopped', listener, options)
+-- Calls `listener` with every event named `event` until `options.owner` ends, and returns the connection that stops it. The README lists the events with what each one hands over.
+function deviceLocation.on(event, listener, options)
+    if not kEvents[event] then
+        error(string.format('The plugin "device-location" has no event "%s". Its events are "changed" and "stopped".', tostring(event)), 2)
+    end
+    return handle:on(event, listener, options)
 end
 
 return deviceLocation
