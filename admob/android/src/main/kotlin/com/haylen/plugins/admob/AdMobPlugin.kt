@@ -37,7 +37,7 @@ import org.json.JSONObject
 class AdMobPlugin : HaylenPlugin() {
     private lateinit var context: HaylenPluginContext
     private var banner: AdView? = null
-    private var bannerPanel: HaylenOverlay.Panel? = null
+    private var bannerItem: HaylenOverlay.Item? = null
     private var bannerRequest: JSONObject? = null
     private var interstitial: InterstitialAd? = null
     private var rewarded: RewardedAd? = null
@@ -238,10 +238,10 @@ class AdMobPlugin : HaylenPlugin() {
 
         val placement = HaylenPlacement(anchor)
         placement.reserve = true
-        placement.widthDp = size.width
-        placement.heightDp = size.height
+        placement.width = size.width
+        placement.height = size.height
         banner = view
-        bannerPanel = context.overlay().add(view, placement)
+        bannerItem = context.overlay().add(view, placement)
         view.loadAd(AdRequest.Builder().build())
     }
 
@@ -278,8 +278,8 @@ class AdMobPlugin : HaylenPlugin() {
     }
 
     private fun removeBanner() {
-        bannerPanel?.remove()
-        bannerPanel = null
+        bannerItem?.remove()
+        bannerItem = null
         banner?.destroy()
         banner = null
     }

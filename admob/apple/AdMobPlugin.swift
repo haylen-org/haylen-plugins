@@ -90,11 +90,11 @@ final class AdMobPlugin: NSObject, HaylenPlugin, BannerViewDelegate {
     private func addConsentHandlers() {
         context.addScreen("consent") { [unowned self] (params: Consent, screen: HaylenScreen) in
             let parameters = try Self.consentParameters(params)
-            screen.cancelHandler = {}
+            screen.onCancel {}
             Task { await self.presentConsent(parameters, screen: screen) }
         }
         context.addScreen("privacyOptions") { [unowned self] (_: Empty, screen: HaylenScreen) in
-            screen.cancelHandler = {}
+            screen.onCancel {}
             Task { await self.presentPrivacyOptions(screen) }
         }
     }
@@ -130,7 +130,7 @@ final class AdMobPlugin: NSObject, HaylenPlugin, BannerViewDelegate {
             }
             self.interstitial = nil
             ad.fullScreenContentDelegate = self.endsScreen(screen)
-            screen.cancelHandler = {}
+            screen.onCancel {}
             ad.present(from: screen.presenter)
         }
         context.addScreen("rewarded") { [unowned self] (_: Empty, screen: HaylenScreen) in
@@ -140,7 +140,7 @@ final class AdMobPlugin: NSObject, HaylenPlugin, BannerViewDelegate {
             self.rewarded = nil
             let end = self.endsScreen(screen)
             ad.fullScreenContentDelegate = end
-            screen.cancelHandler = {}
+            screen.onCancel {}
             ad.present(from: screen.presenter) {
                 end.reward = ad.adReward
             }

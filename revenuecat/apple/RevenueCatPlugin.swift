@@ -126,7 +126,7 @@ final class RevenueCatPlugin: NSObject, HaylenPlugin, @MainActor PurchasesDelega
     // The sheet of the App Store presents itself, and the app cannot close it, so a cancel of the app waits for the person to answer the sheet.
     private func addPurchaseHandlers() {
         context.addScreen("purchase") { [unowned self] (params: Purchase, screen: HaylenScreen) in
-            screen.cancelHandler = {}
+            screen.onCancel {}
             Task { await self.purchase(params, screen: screen) }
         }
     }

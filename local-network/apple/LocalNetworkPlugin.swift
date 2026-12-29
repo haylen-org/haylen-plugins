@@ -63,7 +63,7 @@ final class LocalNetworkPlugin: NSObject, HaylenPlugin {
                 browser.stop()
                 screen.fail("The person closed the picker of services.", code: "cancelled", data: nil)
             }
-            screen.cancelHandler = { browser.stop() }
+            screen.onCancel { browser.stop() }
             browser.start()
             #if os(macOS)
             let hosting = NSHostingController(rootView: view)
