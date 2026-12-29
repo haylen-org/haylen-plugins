@@ -25,7 +25,7 @@ class DeviceMicrophoneBridge final {
     };
 
     // The failure of a use of the microphone that the person or the system refused.
-    static constexpr std::string_view kRefusal = "The person has not allowed the microphone. Ask for it with \"deviceMicrophone.requestPermission('microphone')\", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.";
+    static constexpr std::string_view kRefusal = "The person has not allowed the microphone. Ask for it with \"deviceMicrophone.requestPermissionAsync('microphone')\", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.";
 
     DeviceMicrophoneBridge(std::shared_ptr<DeviceMicrophoneReplies> engine, const Services& value);
 

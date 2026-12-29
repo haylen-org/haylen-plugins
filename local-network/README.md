@@ -58,12 +58,12 @@ The picker suits an app that needs one device or one other app on the network at
 local localNetwork = require('local-network')
 ```
 
-### localNetwork.permission() and localNetwork.requestPermission()
+### localNetwork.permissionAsync() and localNetwork.requestPermissionAsync()
 
-Return a promise whose `await` gives the state of the permission `localNetwork`: `'granted'`, `'prompt'`, `'denied'` or `'unknown'`, as the table at the top says for each platform. `requestPermission` shows the prompt of the system while the state is `prompt`. A project that lacks the text of the prompt fails with the code `unsupported` and `data.missing`. The functions `systemPermissions.state('localNetwork')` and `systemPermissions.request('localNetwork')` of the System Permissions plugin give the same.
+Return a promise whose `await` gives the state of the permission `localNetwork`: `'granted'`, `'prompt'`, `'denied'` or `'unknown'`, as the table at the top says for each platform. `requestPermission` shows the prompt of the system while the state is `prompt`. A project that lacks the text of the prompt fails with the code `unsupported` and `data.missing`. The functions `systemPermissions.stateAsync('localNetwork')` and `systemPermissions.requestAsync('localNetwork')` of the System Permissions plugin give the same.
 
 ```lua
-local state = localNetwork.requestPermission():await()
+local state = localNetwork.requestPermissionAsync():await()
 if state == 'denied' then
     print('The person keeps the app off the local network.')
 end

@@ -105,10 +105,10 @@ function deviceLocation.stop()
 end
 
 -- Returns a promise whose `await` gives the state of the permission `name`, `location`, `preciseLocation` or `backgroundLocation`, without asking the person, or `nil`, the message and a failure with the code `unsupported` and `data.missing`.
-deviceLocation.permission = permission.state
+deviceLocation.permissionAsync = permission.stateAsync
 
 -- Returns a promise whose `await` gives the state of the permission `name`, `location`, `preciseLocation` or `backgroundLocation`, that the person left after the prompt of the system, or `nil`, the message and a failure with the code `unsupported` and `data.missing`.
-deviceLocation.requestPermission = permission.request
+deviceLocation.requestPermissionAsync = permission.requestAsync
 
 -- Calls `listener(places)` once per frame with the list of the places that arrived since the frame before, oldest first, and returns the connection of the listener. The table `options` takes `owner`.
 function deviceLocation.onChanged(listener, options)

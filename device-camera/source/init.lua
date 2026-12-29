@@ -1,4 +1,4 @@
--- Lua API of the Device Camera plugin, which an app loads with `require('device-camera')`. The native part of each platform captures the camera into the video stream `camera` and answers the permission `camera`, which the app checks and asks for with `deviceCamera.permission()` and `deviceCamera.requestPermission()` through the System Permissions plugin.
+-- Lua API of the Device Camera plugin, which an app loads with `require('device-camera')`. The native part of each platform captures the camera into the video stream `camera` and answers the permission `camera`, which the app checks and asks for with `deviceCamera.permissionAsync()` and `deviceCamera.requestPermissionAsync()` through the System Permissions plugin.
 local async = require('async')
 local bridge = require('haylen.bridge')
 local haylen = require('haylen')
@@ -114,9 +114,9 @@ function deviceCamera.onStopped(listener, options)
 end
 
 -- Returns a promise whose `await` gives the state of the permission `camera`, without asking the person, or `nil`, the message and a failure with the code `unsupported` and `data.missing`. The name is optional, since the plugin owns one permission.
-deviceCamera.permission = permission.state
+deviceCamera.permissionAsync = permission.stateAsync
 
 -- Returns a promise whose `await` gives the state of the permission `camera` that the person left, after the prompt of the system while the state is `prompt`, or `nil`, the message and a failure with the code `unsupported` and `data.missing`. The name is optional, since the plugin owns one permission.
-deviceCamera.requestPermission = permission.request
+deviceCamera.requestPermissionAsync = permission.requestAsync
 
 return deviceCamera

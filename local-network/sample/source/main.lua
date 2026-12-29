@@ -117,8 +117,8 @@ function Sample:enter()
         ui.label{text = 'Local network on "' .. haylen.platform .. '"', font = 'title'},
         ui.label{text = 'Advertise the sample, then pick its service and connect to it. The picker of Android hands the app the service without the permission "localNetwork", and Apple platforms show a list of the services that the plugin finds.', color = 'textMuted', wrap = true},
         ui.row{gap = 16, wrap = true,
-            ui.button{id = 'check', text = 'Check the permission', onClick = function() self:state('localNetwork.permission', localNetwork.permission) end},
-            ui.button{id = 'ask', text = 'Ask for the permission', onClick = function() self:state('localNetwork.requestPermission', localNetwork.requestPermission) end},
+            ui.button{id = 'check', text = 'Check the permission', onClick = function() self:state('localNetwork.permissionAsync', localNetwork.permissionAsync) end},
+            ui.button{id = 'ask', text = 'Ask for the permission', onClick = function() self:state('localNetwork.requestPermissionAsync', localNetwork.requestPermissionAsync) end},
             ui.button{id = 'advertise', text = 'Advertise the sample', onClick = function() self:advertise() end},
             ui.button{id = 'pick', text = 'Pick a service', onClick = function() self:pick() end},
             ui.button{id = 'stop', text = 'Stop advertising', onClick = function()

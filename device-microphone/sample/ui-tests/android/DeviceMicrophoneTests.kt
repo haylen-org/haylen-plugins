@@ -10,7 +10,7 @@ class DeviceMicrophoneTests : HaylenUiTestCase() {
         tap("Ask for the microphone")
         // Android 11 and later offer the permission while the app is in use, and Android 10 with a plain "Allow".
         answerPermission("permission_allow_foreground_only_button", "permission_allow_button")
-        waitFor("The call \"deviceMicrophone.requestPermission()\" answered \"granted\".")
+        waitFor("The call \"deviceMicrophone.requestPermissionAsync()\" answered \"granted\".")
         tap("Start at 16000 Hz")
         waitForStart("The call \"deviceMicrophone.start({sampleRate = 16000, owner = self})\" answered {")
         tap("Start at 48000 Hz")

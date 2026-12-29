@@ -1,6 +1,6 @@
 # 📷 Device Camera
 
-The Device Camera plugin for [Haylen](https://github.com/haylen-org/haylen) apps shows the cameras of the device in a video stream, whose texture the app draws like any other, and takes photos as JPEG bytes. It owns the permission `camera`, which the app checks and asks for with `deviceCamera.permission()` and `deviceCamera.requestPermission()` of the plugin, which the [Permissions plugin](../system-permissions) answers. Its Lua API is the same on every platform, and a platform that cannot serve a call answers why.
+The Device Camera plugin for [Haylen](https://github.com/haylen-org/haylen) apps shows the cameras of the device in a video stream, whose texture the app draws like any other, and takes photos as JPEG bytes. It owns the permission `camera`, which the app checks and asks for with `deviceCamera.permissionAsync()` and `deviceCamera.requestPermissionAsync()` of the plugin, which the [Permissions plugin](../system-permissions) answers. Its Lua API is the same on every platform, and a platform that cannot serve a call answers why.
 
 | Platform | Native part | Cameras |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ Without `--reference`, the commands copy the plugins into `plugins/system-permis
 local deviceCamera = require('device-camera')
 ```
 
-Every function that talks to the native part returns a promise of a call of `haylen.bridge`, whose `await` inside a coroutine gives the answer, or `nil`, the message and a failure with `code`, `message` and `data`. A call that needs the camera asks for the permission `camera` where the app does not hold it yet, the way `deviceCamera.requestPermission()` does, so an app that wants to explain the camera first checks `deviceCamera.permission()` and asks with `deviceCamera.requestPermission()` itself. The Lua API of every app that starts stops a capture that an earlier app left running, and on the desktops a capture ends with its app, while its stream stays for the next one.
+Every function that talks to the native part returns a promise of a call of `haylen.bridge`, whose `await` inside a coroutine gives the answer, or `nil`, the message and a failure with `code`, `message` and `data`. A call that needs the camera asks for the permission `camera` where the app does not hold it yet, the way `deviceCamera.requestPermissionAsync()` does, so an app that wants to explain the camera first checks `deviceCamera.permissionAsync()` and asks with `deviceCamera.requestPermissionAsync()` itself. The Lua API of every app that starts stops a capture that an earlier app left running, and on the desktops a capture ends with its app, while its stream stays for the next one.
 
 ### deviceCamera.cameras()
 
@@ -169,16 +169,16 @@ deviceCamera.onStopped(function(stopped)
 end)
 ```
 
-### deviceCamera.permission()
+### deviceCamera.permissionAsync()
 
-Returns a promise of a call of `haylen.bridge` whose `await` gives the state of the permission `camera`, as far as the platform tells it, without asking the person: `'granted'`, `'prompt'`, `'denied'` or `'unknown'`. The [Permissions plugin](../system-permissions) asks the native part of the plugin for it through the method `deviceCamera.permission`. A platform without the capability fails the call with the code `unsupported` and the reason, a project that lacks a requirement adds `data.missing`, and a platform without the native part fails it with `noHandler`, as every call of the plugin. Like every bridge call, a failure that nothing awaits stops the app. The name is optional, since the plugin owns one permission, and another name raises `The plugin "device-camera" owns no permission "<name>". It owns "camera".`. The table [What each platform answers](#what-each-platform-answers) lists the states of each platform.
+Returns a promise of a call of `haylen.bridge` whose `await` gives the state of the permission `camera`, as far as the platform tells it, without asking the person: `'granted'`, `'prompt'`, `'denied'` or `'unknown'`. The [Permissions plugin](../system-permissions) asks the native part of the plugin for it through the method `device-camera.permission`. A platform without the capability fails the call with the code `unsupported` and the reason, a project that lacks a requirement adds `data.missing`, and a platform without the native part fails it with `noHandler`, as every call of the plugin. Like every bridge call, a failure that nothing awaits stops the app. The name is optional, since the plugin owns one permission, and another name raises `The plugin "device-camera" owns no permission "<name>". It owns "camera".`. The table [What each platform answers](#what-each-platform-answers) lists the states of each platform.
 
 ```lua
 local async = require('async')
 local deviceCamera = require('device-camera')
 
 async.spawn(function()
-    local state, _, failure = deviceCamera.permission():await()
+    local state, _, failure = deviceCamera.permissionAsync():await()
     if state == 'prompt' then
         print('The app explains why it wants the camera before it asks.')
     elseif not state then
@@ -187,18 +187,18 @@ async.spawn(function()
 end)
 ```
 
-### deviceCamera.requestPermission()
+### deviceCamera.requestPermissionAsync()
 
 Asks the person for the permission `camera` with the prompt of the system and returns a promise of a call of `haylen.bridge` whose `await` gives the state that the person left. The prompt shows only while the state is `'prompt'`, so a permission that the app holds answers `'granted'` at once and one that the person refused answers `'denied'` without a prompt. A project that lacks what the prompt needs, such as the usage description of the `Info.plist` or the permission of the Android manifest, and a platform without the capability fail the call with the code `unsupported` and the reason, with `data.missing` for what the project lacks, which the log tells once with how to add it. Like every bridge call, a failure that nothing awaits stops the app.
 
-A call of the plugin that needs the camera asks for the permission the same way first. A call that the person refused fails with the code `denied` and the sentence `The person has not allowed the camera. Ask for it with "deviceCamera.requestPermission('camera')", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.`, and a call whose request ended without the prompt of the system fails with the code `denied` and the sentence `The system did not show its prompt for the camera, so the app does not hold it yet. Ask for it again later with "deviceCamera.requestPermission('camera')".`.
+A call of the plugin that needs the camera asks for the permission the same way first. A call that the person refused fails with the code `denied` and the sentence `The person has not allowed the camera. Ask for it with "deviceCamera.requestPermissionAsync('camera')", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.`, and a call whose request ended without the prompt of the system fails with the code `denied` and the sentence `The system did not show its prompt for the camera, so the app does not hold it yet. Ask for it again later with "deviceCamera.requestPermissionAsync('camera')".`.
 
 ```lua
 local async = require('async')
 local deviceCamera = require('device-camera')
 
 async.spawn(function()
-    local state, _, failure = deviceCamera.requestPermission():await()
+    local state, _, failure = deviceCamera.requestPermissionAsync():await()
     print(state and 'The camera is ' .. state .. '.' or failure.code .. ': ' .. failure.message)
 end)
 ```
@@ -207,7 +207,7 @@ end)
 
 | Code | Message | When |
 | --- | --- | --- |
-| `denied` | One of the two refusal sentences of [`deviceCamera.requestPermission()`](#devicecamerarequestpermission). | The person refused the camera. |
+| `denied` | One of the two refusal sentences of [`deviceCamera.requestPermissionAsync()`](#devicecamerarequestpermissionasync). | The person refused the camera. |
 | `unsupported` | The reason, such as `Apple TV gives apps a camera from tvOS 17 on.` or `This device has no camera.`, with `data.missing` for a requirement that the project lacks. | The platform or the device has no camera for the app. |
 | `noCamera` | `This device has no camera with the id "<id>". The function "deviceCamera.cameras" lists the cameras.`, `This device has no camera that faces "<facing>".` or `This device has no camera.` | No camera matches the options. |
 | `cameraFailed` | The reason of the system, such as `The camera "<name>" did not open: <reason>`, or `The frame of the camera did not encode as a JPEG file.` | The camera did not start, stopped while it ran, or gave a photo that did not encode. |
@@ -230,7 +230,7 @@ The video stream is `camera`, in BGRA on Apple platforms and Windows and in RGBA
 
 ## What each platform answers
 
-| Platform | `deviceCamera.permission()` | Notes |
+| Platform | `deviceCamera.permissionAsync()` | Notes |
 | --- | --- | --- |
 | iPhone, iPad, Mac Catalyst, macOS app, visionOS | The authorization of AVFoundation: `prompt` before the first prompt, then `granted` or `denied`. | Before visionOS 2.1 the calls fail with `unsupported`. |
 | tvOS | The authorization of AVFoundation from tvOS 17, and `unsupported` before. | The simulator of tvOS takes no Continuity Camera, so a start there fails with `unsupported`. |

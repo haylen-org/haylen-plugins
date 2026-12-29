@@ -1,6 +1,6 @@
 # 📨 Firebase Cloud Messaging
 
-The Firebase Cloud Messaging plugin gives [Haylen](https://github.com/haylen-org/haylen) apps push notifications and data messages: the app registers its app instance with Cloud Messaging by its Firebase installation ID, which its server sends messages to, subscribes to topics, hears every message that arrives while it runs and hears the tap on the notification of a message, also the tap that launched it. It receives through the default Firebase app that the plugin [`firebase`](../firebase) configures. The permission `notifications`, which notifications need, belongs to the plugin [`local-notifications`](../local-notifications), so the app lists both and asks with `localNotifications.requestPermission()`.
+The Firebase Cloud Messaging plugin gives [Haylen](https://github.com/haylen-org/haylen) apps push notifications and data messages: the app registers its app instance with Cloud Messaging by its Firebase installation ID, which its server sends messages to, subscribes to topics, hears every message that arrives while it runs and hears the tap on the notification of a message, also the tap that launched it. It receives through the default Firebase app that the plugin [`firebase`](../firebase) configures. The permission `notifications`, which notifications need, belongs to the plugin [`local-notifications`](../local-notifications), so the app lists both and asks with `localNotifications.requestPermissionAsync()`.
 
 | Platform | Native part | What it uses |
 | --- | --- | --- |
@@ -75,7 +75,7 @@ Without `--reference`, the commands copy the plugins into `plugins/firebase/`, `
 
 ## The permission
 
-The plugin declares no permission of its own. The plugin `local-notifications` owns the permission `notifications`, which the app checks and asks for with `localNotifications.permission()` and `localNotifications.requestPermission()` of that plugin:
+The plugin declares no permission of its own. The plugin `local-notifications` owns the permission `notifications`, which the app checks and asks for with `localNotifications.permissionAsync()` and `localNotifications.requestPermissionAsync()` of that plugin:
 
 ```lua
 local async = require('async')
@@ -83,7 +83,7 @@ local messaging = require('firebase-messaging')
 local localNotifications = require('local-notifications')
 
 async.spawn(function()
-    local state = localNotifications.requestPermission():await()
+    local state = localNotifications.requestPermissionAsync():await()
     if state == 'granted' then
         local registration, message = messaging.register():await()
         print(registration and registration.installationId or message)

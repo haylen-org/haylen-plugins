@@ -254,7 +254,7 @@ WindowsNotifications::ToastNotifier WindowsNotifications::ready() {
         throw Failure{"unsupported", std::string(kRefused), nullptr};
     }
     if (answer == "denied") {
-        throw Failure{"denied", "The person has not allowed notifications. Ask for it with \"localNotifications.requestPermission('notifications')\", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.", nullptr};
+        throw Failure{"denied", "The person has not allowed notifications. Ask for it with \"localNotifications.requestPermissionAsync('notifications')\", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.", nullptr};
     }
     return notifier;
 }

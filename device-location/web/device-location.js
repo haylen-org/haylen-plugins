@@ -4,7 +4,7 @@ import Permissions from "haylen-plugin:system-permissions";
 export default class DeviceLocationPlugin {
     static kRequestMilliseconds = 30000;
     static kForegroundOnly = "A page reads the location only while it shows.";
-    static kRefusal = "The person has not allowed the location. Ask for it with \"deviceLocation.requestPermission('location')\", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.";
+    static kRefusal = "The person has not allowed the location. Ask for it with \"deviceLocation.requestPermissionAsync('location')\", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.";
     static kEarthRadius = 6371000;
 
     static failure(message, code) {

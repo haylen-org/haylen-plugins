@@ -21,7 +21,7 @@ end
 
 function Meadow:load()
     -- The server of a sample runs on this machine or on the local network, which Android 17 opens only to an app that the person allowed. A platform without this permission answers with a failure and needs none.
-    local permission = localNetwork.requestPermission():await()
+    local permission = localNetwork.requestPermissionAsync():await()
     if permission == 'denied' then
         error('The meadow needs the local network, which the person keeps from this app.', 0)
     end

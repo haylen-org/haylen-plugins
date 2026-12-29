@@ -3,14 +3,14 @@ import XCTest
 #if os(iOS)
 // The sample checks, asks for and uses a permission of every state of its local plugin "permission-states" through the System Permissions plugin, and logs each answer. The permission "asked" is the authorization of notifications. The system answers the notifications of an app that installs again within a day the way the person answered them before, so their prompt shows only on the first run of a day, and later runs find the answer that the run before left in the Settings app.
 class SystemPermissionsTests: HaylenUiTestCase {
-    static let refused = "The call \"states.requestPermission('asked')\" answered \"denied\"."
+    static let refused = "The call \"states.requestPermissionAsync('asked')\" answered \"denied\"."
 
     func testEveryFixedStateAnswersTheSameToACheckARequestAndAUse() throws {
         for (name, state) in [("held", "granted"), ("refused", "denied"), ("untold", "unknown")] {
             tap("Check \(name)")
-            expectLine("The call \"states.permission('\(name)')\" answered \"\(state)\".")
+            expectLine("The call \"states.permissionAsync('\(name)')\" answered \"\(state)\".")
             tap("Ask for \(name)")
-            expectLine("The call \"states.requestPermission('\(name)')\" answered \"\(state)\".")
+            expectLine("The call \"states.requestPermissionAsync('\(name)')\" answered \"\(state)\".")
         }
 
         // A permission that the system tells nothing of until the app tries counts as allowed, so only the refused one fails its use.
@@ -23,19 +23,19 @@ class SystemPermissionsTests: HaylenUiTestCase {
 
         let absent = "failed with \"unsupported\": The sample has the permission \"absent\" on no device."
         tap("Check absent")
-        expectLine("The call \"states.permission('absent')\" \(absent)")
+        expectLine("The call \"states.permissionAsync('absent')\" \(absent)")
         tap("Ask for absent")
-        expectLine("The call \"states.requestPermission('absent')\" \(absent)")
+        expectLine("The call \"states.requestPermissionAsync('absent')\" \(absent)")
         tap("Use absent")
         expectLine("The call \"states.use('absent')\" \(absent)")
 
-        tap("Check systemPermissions.state('nobody')")
+        tap("Check systemPermissions.stateAsync('nobody')")
         waitFor(element(matching: "The call \"systemPermissions\\.state\\('nobody'\\)\" raised: .*The permission \"nobody\" belongs to no plugin that the app loaded\\..*"))
         try saveScreenshot("fixed-states")
     }
 
     func testAskedIsRefusedAndThenAllowedInTheSettings() throws {
-        tap("Check systemPermissions.state('asked')")
+        tap("Check systemPermissions.stateAsync('asked')")
         let first = element(matching: "The call \"systemPermissions\\.state\\('asked'\\)\" answered \"(prompt|denied|granted)\"\\.")
         waitFor(first)
 
@@ -50,7 +50,7 @@ class SystemPermissionsTests: HaylenUiTestCase {
         }
 
         tap("Check asked")
-        expectLine("The call \"states.permission('asked')\" answered \"denied\".")
+        expectLine("The call \"states.permissionAsync('asked')\" answered \"denied\".")
         tap("Use asked")
         waitFor(element(startingWith: "The call \"states.use('asked')\" failed with \"denied\": The person has not allowed notifications."))
 
@@ -63,7 +63,7 @@ class SystemPermissionsTests: HaylenUiTestCase {
         setNotificationsInSettings(allowed: true)
         app.activate()
         tap("Check asked")
-        expectLine("The call \"states.permission('asked')\" answered \"granted\".")
+        expectLine("The call \"states.permissionAsync('asked')\" answered \"granted\".")
         tap("Use asked")
         expectLine("The call \"states.use('asked')\" answered: The plugin used the permission \"asked\".")
         try saveScreenshot("asked-allowed")

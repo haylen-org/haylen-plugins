@@ -1,6 +1,6 @@
 # 📍 Device Location
 
-The Device Location plugin for [Haylen](https://github.com/haylen-org/haylen) apps reads the location of the device, one fix at a time or as updates while the device moves, also in the background where the platform allows it. It owns the permissions `location`, `preciseLocation` and `backgroundLocation`, which the app checks and asks for with `deviceLocation.permission(name)` and `deviceLocation.requestPermission(name)` of the plugin, which the [System Permissions](../system-permissions) plugin answers. Its Lua API is the same on every platform, and a platform that cannot serve a call answers why.
+The Device Location plugin for [Haylen](https://github.com/haylen-org/haylen) apps reads the location of the device, one fix at a time or as updates while the device moves, also in the background where the platform allows it. It owns the permissions `location`, `preciseLocation` and `backgroundLocation`, which the app checks and asks for with `deviceLocation.permissionAsync(name)` and `deviceLocation.requestPermissionAsync(name)` of the plugin, which the [System Permissions](../system-permissions) plugin answers. Its Lua API is the same on every platform, and a platform that cannot serve a call answers why.
 
 | Platform | Native part | Location |
 | --- | --- | --- |
@@ -82,7 +82,7 @@ Without `--reference`, the command copies the plugin into `plugins/device-locati
 local deviceLocation = require('device-location')
 ```
 
-Every function that talks to the native part returns a promise of a call of `haylen.bridge`, whose `await` inside a coroutine gives the answer, or `nil`, the message and a failure with `code`, `message` and `data`. A call asks for the permission it needs where the app does not hold it yet, the way `deviceLocation.requestPermission(name)` does: `location`, or `preciseLocation` for a precise call, and `backgroundLocation` too for a watch in the background. The Lua API of every app that starts stops the updates that an earlier app left running, and on the desktops the updates belong to the engine of the app and end with it, so an embedded app never touches those of the app around it.
+Every function that talks to the native part returns a promise of a call of `haylen.bridge`, whose `await` inside a coroutine gives the answer, or `nil`, the message and a failure with `code`, `message` and `data`. A call asks for the permission it needs where the app does not hold it yet, the way `deviceLocation.requestPermissionAsync(name)` does: `location`, or `preciseLocation` for a precise call, and `backgroundLocation` too for a watch in the background. The Lua API of every app that starts stops the updates that an earlier app left running, and on the desktops the updates belong to the engine of the app and end with it, so an embedded app never touches those of the app around it.
 
 A place is a table with these fields, where a field that the device does not know is `nil`:
 
@@ -161,16 +161,16 @@ Calls `listener(places)` once per frame with the list of the places that arrived
 
 Calls `listener({message, code})` when the updates stop by themselves, such as with the code `denied` when the person takes the permission back or `locationOff` when the location of the device is turned off, and returns the connection of the listener. The table `options` takes `owner`.
 
-### deviceLocation.permission(name)
+### deviceLocation.permissionAsync(name)
 
-Reads the state of the permission `name`, which is `'location'`, `'preciseLocation'` or `'backgroundLocation'`, as far as the platform tells it, without asking the person. It returns a promise of a call of `haylen.bridge` whose `await` gives `'granted'`, `'prompt'`, `'denied'` or `'unknown'`. A platform without the capability fails the call with the code `unsupported` and the reason, such as `A page reads the location only while it shows.` for `backgroundLocation` on the web, and a platform without the native part of the plugin fails it with `noHandler`, as every call of the plugin. A missing name raises `The plugin "device-location" owns the permissions "location", "preciseLocation" and "backgroundLocation", so "deviceLocation.permission" takes the name of one of them.`, and a name of another plugin raises `The plugin "device-location" owns no permission "<name>". It owns "location", "preciseLocation" and "backgroundLocation".`. Like every bridge call, a failure that nothing awaits stops the app. [What each platform answers](#what-each-platform-answers) lists the states.
+Reads the state of the permission `name`, which is `'location'`, `'preciseLocation'` or `'backgroundLocation'`, as far as the platform tells it, without asking the person. It returns a promise of a call of `haylen.bridge` whose `await` gives `'granted'`, `'prompt'`, `'denied'` or `'unknown'`. A platform without the capability fails the call with the code `unsupported` and the reason, such as `A page reads the location only while it shows.` for `backgroundLocation` on the web, and a platform without the native part of the plugin fails it with `noHandler`, as every call of the plugin. A missing name raises `The plugin "device-location" owns the permissions "location", "preciseLocation" and "backgroundLocation", so "deviceLocation.permissionAsync" takes the name of one of them.`, and a name of another plugin raises `The plugin "device-location" owns no permission "<name>". It owns "location", "preciseLocation" and "backgroundLocation".`. Like every bridge call, a failure that nothing awaits stops the app. [What each platform answers](#what-each-platform-answers) lists the states.
 
 ```lua
 local async = require('async')
 local deviceLocation = require('device-location')
 
 async.spawn(function()
-    local state, _, failure = deviceLocation.permission('location'):await()
+    local state, _, failure = deviceLocation.permissionAsync('location'):await()
     if state == 'prompt' then
         print('The app explains why it wants the location before it asks.')
     elseif not state then
@@ -179,20 +179,20 @@ async.spawn(function()
 end)
 ```
 
-### deviceLocation.requestPermission(name)
+### deviceLocation.requestPermissionAsync(name)
 
-Asks the person for the permission `name` with the prompt of the system while its state is `'prompt'`, and returns a promise of a call of `haylen.bridge` whose `await` gives the state that the person left: `'granted'`, `'denied'`, `'unknown'`, or `'prompt'` when the system did not ask. A permission that the app holds, or that the person refused, answers at once without a prompt. Where the platform asks for the location in the background only after the location, as Android does, `'backgroundLocation'` asks for `'location'` first. A project that lacks what the prompt needs, such as the usage description of the `Info.plist` or the permission of the Android manifest, fails the call with the code `unsupported`, the sentence that names what is missing and `data.missing`, which lists each requirement as `{kind, name, file, snippet}`, and so does a platform without the capability, with its reason. The names and the errors are those of `deviceLocation.permission`.
+Asks the person for the permission `name` with the prompt of the system while its state is `'prompt'`, and returns a promise of a call of `haylen.bridge` whose `await` gives the state that the person left: `'granted'`, `'denied'`, `'unknown'`, or `'prompt'` when the system did not ask. A permission that the app holds, or that the person refused, answers at once without a prompt. Where the platform asks for the location in the background only after the location, as Android does, `'backgroundLocation'` asks for `'location'` first. A project that lacks what the prompt needs, such as the usage description of the `Info.plist` or the permission of the Android manifest, fails the call with the code `unsupported`, the sentence that names what is missing and `data.missing`, which lists each requirement as `{kind, name, file, snippet}`, and so does a platform without the capability, with its reason. The names and the errors are those of `deviceLocation.permissionAsync`.
 
-Once a request did not allow a permission, the calls that need it fail with the code `denied` and the sentence `The person has not allowed the location. Ask for it with "deviceLocation.requestPermission('location')", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.`, which names `the precise location` with `'preciseLocation'` and `the location in the background` with `'backgroundLocation'` for the other two. Where the system did not show its prompt, the sentence is `The system did not show its prompt for the location, so the app does not hold it yet. Ask for it again later with "deviceLocation.requestPermission('location')".`.
+Once a request did not allow a permission, the calls that need it fail with the code `denied` and the sentence `The person has not allowed the location. Ask for it with "deviceLocation.requestPermissionAsync('location')", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.`, which names `the precise location` with `'preciseLocation'` and `the location in the background` with `'backgroundLocation'` for the other two. Where the system did not show its prompt, the sentence is `The system did not show its prompt for the location, so the app does not hold it yet. Ask for it again later with "deviceLocation.requestPermissionAsync('location')".`.
 
 ```lua
 local async = require('async')
 local deviceLocation = require('device-location')
 
 async.spawn(function()
-    local state, _, failure = deviceLocation.requestPermission('location'):await()
+    local state, _, failure = deviceLocation.requestPermissionAsync('location'):await()
     if state == 'granted' then
-        state, failure = deviceLocation.requestPermission('backgroundLocation'):await()
+        state, failure = deviceLocation.requestPermissionAsync('backgroundLocation'):await()
     end
     print(state and 'The location in the background is ' .. state .. '.' or failure.code .. ': ' .. failure.message)
 end)
@@ -225,7 +225,7 @@ The Lua API sends `desktopId`, the identifier of the app, on Linux alone, where 
 
 ## What each platform answers
 
-| Platform | `deviceLocation.permission('location')` | `deviceLocation.permission('preciseLocation')` | `deviceLocation.permission('backgroundLocation')` |
+| Platform | `deviceLocation.permissionAsync('location')` | `deviceLocation.permissionAsync('preciseLocation')` | `deviceLocation.permissionAsync('backgroundLocation')` |
 | --- | --- | --- | --- |
 | iPhone and iPad | The authorization of Core Location: `prompt`, then `granted` for the location while in use or always, or `denied`. | `granted` with the full accuracy, and `prompt` while the person allows only the approximate location, whose request shows the prompt of the temporary precise location with the text of `preciseLocationUsage`. A person who keeps the approximate location in the first prompt answers `denied`. | `granted` for the location always, and `prompt` while the person allows it only in use, until iOS showed its prompt once, after which it answers `denied`, since iOS asks once. |
 | Mac Catalyst and macOS app | The authorization of Core Location. | As on iPhones. | The same as `location`, since a Mac gives the location of an app in the background as in front. |
@@ -236,7 +236,7 @@ The Lua API sends `desktopId`, the identifier of the app, on Linux alone, where 
 | Windows | The setting of the privacy of the location through `AppCapability`: `granted`, `prompt`, `denied`, or `unknown` on a Windows without that API. | The same as `location`, since Windows gives the precision that its settings allow. | The same as `location`, since a desktop app runs in the background as in front. |
 | Linux | `unknown`, since GeoClue asks through the agent of the desktop when the app reads the location and tells nothing before, and `unsupported` without GeoClue on the system bus. A desktop without an agent that answers GeoClue within 10 seconds fails the calls with `unsupported`. | The same as `location`. | The same as `location`. |
 
-A state of `unsupported` fails the call of `deviceLocation.permission` and `deviceLocation.requestPermission` with the code `unsupported` and its reason.
+A state of `unsupported` fails the call of `deviceLocation.permissionAsync` and `deviceLocation.requestPermissionAsync` with the code `unsupported` and its reason.
 
 ## Platforms without the plugin
 

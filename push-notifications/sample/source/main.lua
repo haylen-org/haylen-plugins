@@ -51,8 +51,8 @@ end
 
 function Sample:enter()
     local actions = {
-        {'Permission', function() self:try('Permission', localNotifications.permission) end},
-        {'Ask', function() self:try('Ask', localNotifications.requestPermission) end},
+        {'Permission', function() self:try('Permission', localNotifications.permissionAsync) end},
+        {'Ask', function() self:try('Ask', localNotifications.requestPermissionAsync) end},
         {'Subscribe', function()
             self:try('Subscribe', function() return pushNotifications.subscribe({timeout = kTimeout}) end)
         end},

@@ -20,9 +20,9 @@ class SystemPermissionsTests : HaylenUiTestCase() {
     fun everyFixedStateAnswersTheSameToACheckARequestAndAUse() {
         for ((name, state) in listOf("held" to "granted", "refused" to "denied", "untold" to "unknown")) {
             tap("Check $name")
-            expectLine("The call \"states.permission('$name')\" answered \"$state\".")
+            expectLine("The call \"states.permissionAsync('$name')\" answered \"$state\".")
             tap("Ask for $name")
-            expectLine("The call \"states.requestPermission('$name')\" answered \"$state\".")
+            expectLine("The call \"states.requestPermissionAsync('$name')\" answered \"$state\".")
         }
 
         // A permission that the system tells nothing of until the app tries counts as allowed, so only the refused one fails its use.
@@ -35,13 +35,13 @@ class SystemPermissionsTests : HaylenUiTestCase() {
 
         val absent = "failed with \"unsupported\": The sample has the permission \"absent\" on no device."
         tap("Check absent")
-        expectLine("The call \"states.permission('absent')\" $absent")
+        expectLine("The call \"states.permissionAsync('absent')\" $absent")
         tap("Ask for absent")
-        expectLine("The call \"states.requestPermission('absent')\" $absent")
+        expectLine("The call \"states.requestPermissionAsync('absent')\" $absent")
         tap("Use absent")
         expectLine("The call \"states.use('absent')\" $absent")
 
-        tap("Check systemPermissions.state('nobody')")
+        tap("Check systemPermissions.stateAsync('nobody')")
         waitFor(Pattern.compile("The call \"systemPermissions\\.state\\('nobody'\\)\" raised: .*The permission \"nobody\" belongs to no plugin that the app loaded\\..*", Pattern.DOTALL))
         saveScreenshot("fixed-states")
     }
@@ -49,23 +49,23 @@ class SystemPermissionsTests : HaylenUiTestCase() {
     @Test
     fun askedIsRefusedOnceAndThenAllowedOnASecondRequest() {
         assumeTrue("Android asks for notifications from Android 13 on.", Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-        tap("Check systemPermissions.state('asked')")
-        expectLine("The call \"systemPermissions.state('asked')\" answered \"prompt\".")
+        tap("Check systemPermissions.stateAsync('asked')")
+        expectLine("The call \"systemPermissions.stateAsync('asked')\" answered \"prompt\".")
 
         tap("Ask for asked")
         answerPermission(*DENY)
-        expectLine("The call \"states.requestPermission('asked')\" answered \"denied\".")
+        expectLine("The call \"states.requestPermissionAsync('asked')\" answered \"denied\".")
 
         // Android shows its dialog again after one refusal, so the permission is still a prompt.
-        val prompt = "The call \"states.permission('asked')\" answered \"prompt\"."
+        val prompt = "The call \"states.permissionAsync('asked')\" answered \"prompt\"."
         tap("Check asked")
         expectLine(prompt)
 
         tap("Ask for asked")
         answerPermission(*ALLOW)
-        expectLine("The call \"states.requestPermission('asked')\" answered \"granted\".")
+        expectLine("The call \"states.requestPermissionAsync('asked')\" answered \"granted\".")
         tap("Check asked")
-        expectLine("The call \"states.permission('asked')\" answered \"granted\".")
+        expectLine("The call \"states.permissionAsync('asked')\" answered \"granted\".")
         tap("Use asked")
         expectLine("The call \"states.use('asked')\" answered: The plugin used the permission \"asked\".")
         saveScreenshot("asked-allowed")

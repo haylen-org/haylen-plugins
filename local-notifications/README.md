@@ -1,6 +1,6 @@
 # 🔔 Local Notifications
 
-The Local Notifications plugin gives [Haylen](https://github.com/haylen-org/haylen) apps local notifications: the app schedules a notification for a number of seconds from now or for a date, cancels it, lists the notifications that wait and the ones that show, and hears the tap of the person on one of them, also the tap that launched the app. It owns the permission `notifications`, which the app checks and asks for with `localNotifications.permission()` and `localNotifications.requestPermission()` of the plugin, which the [System Permissions](../system-permissions) plugin answers. It uses the APIs of each platform alone.
+The Local Notifications plugin gives [Haylen](https://github.com/haylen-org/haylen) apps local notifications: the app schedules a notification for a number of seconds from now or for a date, cancels it, lists the notifications that wait and the ones that show, and hears the tap of the person on one of them, also the tap that launched the app. It owns the permission `notifications`, which the app checks and asks for with `localNotifications.permissionAsync()` and `localNotifications.requestPermissionAsync()` of the plugin, which the [System Permissions](../system-permissions) plugin answers. It uses the APIs of each platform alone.
 
 | Platform | Native part | What it uses |
 | --- | --- | --- |
@@ -85,7 +85,7 @@ The page must be a secure context, served over HTTPS or from `localhost`. The pa
 
 ### Windows
 
-The engine part calls the Windows Runtime through C++/WinRT, whose headers come with the Windows SDK. Windows keeps the toasts that wait while the app is closed, as Apple platforms and Android do. Windows shows the toasts of a desktop app only under the AppUserModelID of a shortcut of the Start menu, and it hands the tap on a toast to the COM class that the shortcut names as its toast activator, which it starts the app for when the app is closed. So the installer of the app creates that shortcut, with the identifier of `haylen.json` as its AppUserModelID, and registers the class as a local server of the executable. The plugin looks for both as the app starts, so an app that the tap on a toast started hears the tap in `onOpened` without any other call. Work that the app asked for right before it ended, such as a schedule or a cancel, still reaches Windows. An app that another app embeds takes no taps, since a tap on its toasts starts the app that its installer put on the computer. Without them every call fails with the code `unsupported` and the sentence that names the shortcut, `localNotifications.permission()` among them, whose `data.missing` names it, and the log says once what is missing. An app that `haylen app run --target windows` starts has no such shortcut until its installer ran on the computer.
+The engine part calls the Windows Runtime through C++/WinRT, whose headers come with the Windows SDK. Windows keeps the toasts that wait while the app is closed, as Apple platforms and Android do. Windows shows the toasts of a desktop app only under the AppUserModelID of a shortcut of the Start menu, and it hands the tap on a toast to the COM class that the shortcut names as its toast activator, which it starts the app for when the app is closed. So the installer of the app creates that shortcut, with the identifier of `haylen.json` as its AppUserModelID, and registers the class as a local server of the executable. The plugin looks for both as the app starts, so an app that the tap on a toast started hears the tap in `onOpened` without any other call. Work that the app asked for right before it ended, such as a schedule or a cancel, still reaches Windows. An app that another app embeds takes no taps, since a tap on its toasts starts the app that its installer put on the computer. Without them every call fails with the code `unsupported` and the sentence that names the shortcut, `localNotifications.permissionAsync()` among them, whose `data.missing` names it, and the log says once what is missing. An app that `haylen app run --target windows` starts has no such shortcut until its installer ran on the computer.
 
 The installer that `haylen app package --target windows --format installer` makes with Inno Setup through CPack gives its shortcuts no AppUserModelID and registers no toast activator, and neither `haylen.json` nor `plugin.json` has a key that adds them. So an app that this installer puts on the computer shows no toasts of the plugin, and the plugin answers `unsupported` with `data.missing` as above. This is a gap of the Windows project that the tooling generates. An installer that shows the toasts holds the shortcuts, the class and the run at the end of the setup, with the name, the executable and the identifier of the app and a class id of its own that never changes, such as one that the command `uuidgen` makes, as in this Inno Setup script:
 
@@ -104,7 +104,7 @@ Root: HKA; Subkey: "Software\Classes\CLSID\{{8A3B1C2D-4E5F-4A6B-9C7D-0E1F2A3B4C5
 Filename: "{app}\my-app.exe"; Description: "{cm:LaunchProgram,My App}"; Flags: nowait postinstall skipifsilent
 ```
 
-Windows keeps no setting of the notifications of an app until the app showed its first toast, so until then `localNotifications.permission()` answers `unknown`, and a schedule goes on. The person turns the notifications of the app off in the settings of Windows, and then the permission answers `denied`. Windows takes ids of at most 64 characters, and it has no badge on the icon of a desktop app, so `badge` changes nothing there.
+Windows keeps no setting of the notifications of an app until the app showed its first toast, so until then `localNotifications.permissionAsync()` answers `unknown`, and a schedule goes on. The person turns the notifications of the app off in the settings of Windows, and then the permission answers `denied`. Windows takes ids of at most 64 characters, and it has no badge on the icon of a desktop app, so `badge` changes nothing there.
 
 ### Linux
 
@@ -112,7 +112,7 @@ The engine part links libdbus, whose headers come with the package `libdbus-1-de
 
 ## What each platform answers
 
-| Platform | `localNotifications.permission()` | `delivered` | The tap that launched the app |
+| Platform | `localNotifications.permissionAsync()` | `delivered` | The tap that launched the app |
 | --- | --- | --- | --- |
 | iOS, iPadOS, Mac Catalyst, visionOS, macOS | `prompt` until the person answers, then `granted` or `denied`. A provisional or an ephemeral authorization counts as `granted`. | The notifications in the Notification Center. | Reaches `onOpened`. |
 | tvOS | `prompt` until the person answers, then `granted` or `denied`, for the number on the icon alone. | Fails with `unsupported`. | Apple TV has no notification to tap. |
@@ -128,7 +128,7 @@ The engine part links libdbus, whose headers come with the package `libdbus-1-de
 | --- | --- |
 | macOS in the desktop player | The player of `haylen app run` runs without an app bundle, and the system keeps notifications only for an app with one. The macOS app, `haylen app run --target macos`, runs the Apple part. |
 
-There the plugin has no native part, so `localNotifications.available` is `false` and every call fails with the code `noHandler`, `localNotifications.permission()` and `localNotifications.requestPermission()` among them.
+There the plugin has no native part, so `localNotifications.available` is `false` and every call fails with the code `noHandler`, `localNotifications.permissionAsync()` and `localNotifications.requestPermissionAsync()` among them.
 
 ## Lua API
 
@@ -140,7 +140,7 @@ local localNotifications = require('local-notifications')
 
 Whether the native part of the plugin runs on this platform. Without it every call fails with the code `noHandler`.
 
-### localNotifications.permission()
+### localNotifications.permissionAsync()
 
 Reads the state of the permission `notifications`, which the plugin owns, without asking the person. It returns a promise of a call of `haylen.bridge` whose `await` gives `'granted'`, `'prompt'`, `'denied'` or `'unknown'`, as [what each platform answers](#what-each-platform-answers) lists. A platform without the capability fails the call with the code `unsupported` and the reason, with `data.missing` for a requirement that the project lacks, and a platform without the native part fails it with `noHandler`, as every call of the plugin. Like every bridge call, a failure that nothing awaits stops the app.
 
@@ -149,23 +149,23 @@ local async = require('async')
 local localNotifications = require('local-notifications')
 
 async.spawn(function()
-    local state, _, failure = localNotifications.permission():await()
+    local state, _, failure = localNotifications.permissionAsync():await()
     print(state and 'The notifications are ' .. state .. '.' or failure.code .. ': ' .. failure.message)
 end)
 ```
 
-### localNotifications.requestPermission()
+### localNotifications.requestPermissionAsync()
 
 Asks the person for the permission `notifications` with the prompt of the system, only while the state is `'prompt'`, and returns a promise of a call of `haylen.bridge` whose `await` gives the state that the person left. Any other state answers at once, without a prompt. A platform without the capability fails the call with the code `unsupported` and the reason, with `data.missing` for a requirement that the project lacks, and a platform without the native part fails it with `noHandler`. Like every bridge call, a failure that nothing awaits stops the app.
 
-Every call that posts a notification asks for the permission first where the app does not hold it yet, so an app may ask at a moment that it picks instead. A call that the person refused fails with the code `denied` and the sentence `The person has not allowed notifications. Ask for it with "localNotifications.requestPermission('notifications')", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.`.
+Every call that posts a notification asks for the permission first where the app does not hold it yet, so an app may ask at a moment that it picks instead. A call that the person refused fails with the code `denied` and the sentence `The person has not allowed notifications. Ask for it with "localNotifications.requestPermissionAsync('notifications')", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.`.
 
 ```lua
 local async = require('async')
 local localNotifications = require('local-notifications')
 
 async.spawn(function()
-    local state, _, failure = localNotifications.requestPermission():await()
+    local state, _, failure = localNotifications.requestPermissionAsync():await()
     if failure and failure.code == 'unsupported' then
         print('This device shows no notifications: ' .. failure.message)
     else

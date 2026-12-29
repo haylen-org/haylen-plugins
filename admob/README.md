@@ -51,7 +51,7 @@ The app IDs above are the ones of the test ads of Google, which serve test ads w
 1. Create an app for each platform in [AdMob](https://admob.google.com), and an ad unit for each kind of ad that the app shows. Give the app IDs to `iosAppId` and `androidAppId`, and the ad units to the calls of the Lua API.
 2. Keep test ads while you develop: use the ad units of `admob.testUnits`, or add your devices to `testDeviceIds`. Clicking real ads of your own app breaks the policies of AdMob.
 3. Create the consent message of your app in the Privacy and messaging section of AdMob, which `admob.requestConsent` shows where the law asks for it.
-4. On iOS, the ads use the advertising identifier only when the person allows tracking. A consent message of AdMob may hold an explainer of the tracking prompt, and then `admob.requestConsent` shows the explainer and the prompt of the system after it, as the test app of Google does. Without one, the app asks before it starts the SDK: the [App Tracking Transparency](../app-tracking-transparency) plugin owns the permission `tracking`, and the app asks with `tracking.requestPermission()` of that plugin. AdMob shows ads without the permission too, which are less relevant to the person.
+4. On iOS, the ads use the advertising identifier only when the person allows tracking. A consent message of AdMob may hold an explainer of the tracking prompt, and then `admob.requestConsent` shows the explainer and the prompt of the system after it, as the test app of Google does. Without one, the app asks before it starts the SDK: the [App Tracking Transparency](../app-tracking-transparency) plugin owns the permission `tracking`, and the app asks with `tracking.requestPermissionAsync()` of that plugin. AdMob shows ads without the permission too, which are less relevant to the person.
 
 | Platform | What the plugin adds to the project |
 | --- | --- |
@@ -124,7 +124,7 @@ local haylen = require('haylen')
 
 async.spawn(function()
     -- The App Tracking Transparency plugin shows the prompt of the tracking permission on iOS, and Android, which has no such prompt, answers "granted".
-    tracking.requestPermission():await()
+    tracking.requestPermissionAsync():await()
 
     local consent = admob.requestConsent():await()
     if not (consent and consent.canRequestAds) then

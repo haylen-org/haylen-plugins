@@ -1,4 +1,4 @@
--- Lua API of the Device Microphone plugin, which an app loads with `require('device-microphone')`. The native part of each platform records the microphone into an audio stream and answers the permission `microphone`, which the app checks and asks for with `deviceMicrophone.permission()` and `deviceMicrophone.requestPermission()` through the System Permissions plugin.
+-- Lua API of the Device Microphone plugin, which an app loads with `require('device-microphone')`. The native part of each platform records the microphone into an audio stream and answers the permission `microphone`, which the app checks and asks for with `deviceMicrophone.permissionAsync()` and `deviceMicrophone.requestPermissionAsync()` through the System Permissions plugin.
 local async = require('async')
 local bridge = require('haylen.bridge')
 local collections = require('haylen.collections')
@@ -114,9 +114,9 @@ function deviceMicrophone.onStopped(listener, options)
 end
 
 -- Returns a promise whose `await` gives the state of the permission `microphone`, without asking the person, or `nil`, the message and a failure with the code `unsupported` and `data.missing`. The name is optional, since the plugin owns one permission.
-deviceMicrophone.permission = permission.state
+deviceMicrophone.permissionAsync = permission.stateAsync
 
 -- Returns a promise whose `await` gives the state of the permission `microphone` that the person left, after the prompt of the system while the state is `prompt`, or `nil`, the message and a failure with the code `unsupported` and `data.missing`. The name is optional, since the plugin owns one permission.
-deviceMicrophone.requestPermission = permission.request
+deviceMicrophone.requestPermissionAsync = permission.requestAsync
 
 return deviceMicrophone

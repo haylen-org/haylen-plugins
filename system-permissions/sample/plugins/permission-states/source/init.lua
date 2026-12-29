@@ -10,10 +10,10 @@ local permission = systemPermissions.declare('permission-states', {'held', 'aske
 states.names = {'held', 'asked', 'refused', 'untold', 'absent'}
 
 -- Returns a promise whose `await` gives the state of the permission `name`, without asking, or `nil`, the message and a failure with the code `unsupported`.
-states.permission = permission.state
+states.permissionAsync = permission.stateAsync
 
 -- Returns a promise whose `await` gives the state of the permission `name` that the person left, after the prompt of the system while the state is `prompt`.
-states.requestPermission = permission.request
+states.requestPermissionAsync = permission.requestAsync
 
 -- Uses the permission `name`, which the native part asks for first. Returns a promise whose `await` gives a sentence, or `nil`, the message and a failure with the code `denied` or `unsupported`.
 function states.use(name)

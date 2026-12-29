@@ -1,6 +1,6 @@
 # 📡 Bluetooth
 
-The Bluetooth plugin makes a [Haylen](https://github.com/haylen-org/haylen) app a central of Bluetooth Low Energy: it scans for nearby devices, connects to them, finds their services and characteristics, reads and writes their values and hears the values that they notify, such as a heart rate monitor, a sensor, a light or a game controller of its own kind. Values cross as strings of bytes, never as text. It owns the permission `bluetooth`, which the app checks and asks for with `bluetooth.permission()` and `bluetooth.requestPermission()` of the plugin, which the [System Permissions](../system-permissions) plugin answers. It uses the APIs of each platform alone.
+The Bluetooth plugin makes a [Haylen](https://github.com/haylen-org/haylen) app a central of Bluetooth Low Energy: it scans for nearby devices, connects to them, finds their services and characteristics, reads and writes their values and hears the values that they notify, such as a heart rate monitor, a sensor, a light or a game controller of its own kind. Values cross as strings of bytes, never as text. It owns the permission `bluetooth`, which the app checks and asks for with `bluetooth.permissionAsync()` and `bluetooth.requestPermissionAsync()` of the plugin, which the [System Permissions](../system-permissions) plugin answers. It uses the APIs of each platform alone.
 
 | Platform | Native part | What it uses |
 | --- | --- | --- |
@@ -75,7 +75,7 @@ The page must be a secure context, served over HTTPS or from `localhost`, in a b
 
 ### Windows
 
-The engine part calls the Windows Runtime through C++/WinRT, whose headers come with the Windows SDK, so the machine that builds the app needs nothing else. Windows asks the person nothing before a desktop app uses Bluetooth Low Energy, so the permission is `granted` on a computer whose adapter has Bluetooth Low Energy, and `bluetooth.permission()` fails with the code `unsupported` and the reason without one. Windows works differently from the other platforms in some ways:
+The engine part calls the Windows Runtime through C++/WinRT, whose headers come with the Windows SDK, so the machine that builds the app needs nothing else. Windows asks the person nothing before a desktop app uses Bluetooth Low Energy, so the permission is `granted` on a computer whose adapter has Bluetooth Low Energy, and `bluetooth.permissionAsync()` fails with the code `unsupported` and the reason without one. Windows works differently from the other platforms in some ways:
 
 - A scan listens actively, so the names that devices give in their scan responses reach the app. A device whose advertisement has no name reaches `onFound` once its scan response came, or a second after its first advertisement without one.
 - Windows has no call that connects. A connection is a session of GATT that asks Windows to keep the device connected, and it answers once Windows connected the device, or fails with the code `connectFailed` after 30 seconds.
@@ -95,7 +95,7 @@ The engine part links libdbus, whose headers come with the package `libdbus-1-de
 
 ## What each platform answers
 
-| Platform | `bluetooth.permission()` | The id of a device |
+| Platform | `bluetooth.permissionAsync()` | The id of a device |
 | --- | --- | --- |
 | iOS, iPadOS, Mac Catalyst, tvOS, visionOS, macOS | `prompt` until the person answers, then `granted` or `denied`. | A UUID that CoreBluetooth gives the device for this app, the same across launches. |
 | Android 12 and later | `prompt` until the person answers the prompt of nearby devices, then `granted` or `denied`, and `denied` once Android no longer asks. | The address of the device. |
@@ -110,7 +110,7 @@ The engine part links libdbus, whose headers come with the package `libdbus-1-de
 | --- | --- |
 | macOS in the desktop player | The desktop player, which `haylen app run` starts by default, has no `Info.plist` with the usage description of Bluetooth, and macOS ends a process that uses Bluetooth without it. The macOS app that `haylen app run --target macos` builds runs the Apple part. |
 
-On this platform the plugin has no native part, so `bluetooth.available` is `false` and every call fails with the code `noHandler`, `bluetooth.permission()` and `bluetooth.requestPermission()` among them.
+On this platform the plugin has no native part, so `bluetooth.available` is `false` and every call fails with the code `noHandler`, `bluetooth.permissionAsync()` and `bluetooth.requestPermissionAsync()` among them.
 
 ## Lua API
 
@@ -128,7 +128,7 @@ Every call fails with the code `denied` when the person refused the permission, 
 
 Whether the native part of the plugin runs on this platform. Without it every call fails with the code `noHandler`.
 
-### bluetooth.permission()
+### bluetooth.permissionAsync()
 
 Reads the state of the permission `bluetooth`, as far as the platform tells it, without asking the person. It returns a promise of a call of `haylen.bridge`, whose `await` gives `'granted'`, `'prompt'`, `'denied'` or `'unknown'`, or `nil`, the reason and a failure with the code `unsupported` and `data.missing` for a requirement that the project lacks. A platform without the native part of the plugin fails it with the code `noHandler`, as every call of the plugin. Like every bridge call, a failure that nothing awaits stops the app.
 
@@ -137,23 +137,23 @@ local async = require('async')
 local bluetooth = require('bluetooth')
 
 async.spawn(function()
-    local state, _, failure = bluetooth.permission():await()
+    local state, _, failure = bluetooth.permissionAsync():await()
     print(state and 'The permission bluetooth is ' .. state .. '.' or failure.code .. ': ' .. failure.message)
 end)
 ```
 
-### bluetooth.requestPermission()
+### bluetooth.requestPermissionAsync()
 
 Asks the person for the permission `bluetooth` with the prompt of the system while the state is `'prompt'`, and returns a promise of a call of `haylen.bridge`, whose `await` gives the state that the person left. Any other state answers at once, without a prompt. A platform without the capability, or a project that lacks what the prompt needs, such as the `NSBluetoothAlwaysUsageDescription` of the `Info.plist`, fails it with the code `unsupported`, the reason and, for the project, `data.missing`.
 
-Every call but `stopScan` and `disconnect` asks for the permission first where the app does not hold it yet, so an app asks itself only to pick the moment. A call that the person refused fails with the code `denied` and the sentence `The person has not allowed Bluetooth. Ask for it with "bluetooth.requestPermission('bluetooth')", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.`, and a call whose project lacks a requirement fails with the code `unsupported` and `data.missing`.
+Every call but `stopScan` and `disconnect` asks for the permission first where the app does not hold it yet, so an app asks itself only to pick the moment. A call that the person refused fails with the code `denied` and the sentence `The person has not allowed Bluetooth. Ask for it with "bluetooth.requestPermissionAsync('bluetooth')", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.`, and a call whose project lacks a requirement fails with the code `unsupported` and `data.missing`.
 
 ```lua
 local async = require('async')
 local bluetooth = require('bluetooth')
 
 async.spawn(function()
-    local state, _, failure = bluetooth.requestPermission():await()
+    local state, _, failure = bluetooth.requestPermissionAsync():await()
     print(state and 'Bluetooth is ' .. state .. '.' or failure.code .. ': ' .. failure.message)
 end)
 ```

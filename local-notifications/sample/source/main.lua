@@ -44,8 +44,8 @@ end
 
 function Sample:enter()
     local actions = {
-        {'Permission', function() self:try('Permission', localNotifications.permission) end},
-        {'Ask', function() self:try('Ask', localNotifications.requestPermission) end},
+        {'Permission', function() self:try('Permission', localNotifications.permissionAsync) end},
+        {'Ask', function() self:try('Ask', localNotifications.requestPermissionAsync) end},
         {'In 5 seconds', function()
             self:try('In 5 seconds', function()
                 return localNotifications.schedule({id = 'soon', title = 'Five seconds passed', body = 'Tap to open the sample.', seconds = 5, data = {from = 'soon'}})

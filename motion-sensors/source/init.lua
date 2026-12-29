@@ -15,10 +15,10 @@ local kMaxRate = 200
 local permission = systemPermissions.declare('motion-sensors', {'motion'})
 
 -- Returns a promise whose `await` gives the state of the permission `motion`, without asking the person, or `nil`, the reason and a failure with the code `unsupported` and `data.missing` for a requirement that the project lacks.
-motionSensors.permission = permission.state
+motionSensors.permissionAsync = permission.stateAsync
 
 -- Returns a promise whose `await` gives the state of the permission `motion` that the person left, after the prompt of the system while the state is `prompt`, or `nil`, the reason and a failure with the code `unsupported` and `data.missing` for a requirement that the project lacks.
-motionSensors.requestPermission = permission.request
+motionSensors.requestPermissionAsync = permission.requestAsync
 
 -- The newest readings in the axes of the screen, the sensors that delivered them in this session, the level of the tilt, and the session that runs, whose `watch` call the native part holds while the sensors run and whose `cancellation` gives that call up.
 local readings = {acceleration = {0, 0, 0}, rotationRate = {0, 0, 0}, attitude = {0, 0, 0, 1}}
@@ -128,7 +128,7 @@ local function keep(current, owner)
     haylen.spawn(hold, {owner = owner})
 end
 
--- Starts the sensors of `options.sensors`, `{'accelerometer'}` by default, at `options.rate` readings per second, 60 by default, and stops what an earlier start ran. Returns a promise, whose `await` gives `{sensors}` once they run, or `nil`, the message and the failure, with the code `unsupported` for a device or a platform without the sensors, `denied` for a person who refused the permission `motion`, which `motionSensors.requestPermission()` asks for, `failed` for a browser that asks only during a tap and `cancelled` for a start that `stop` or the end of its owner gave up. The sensors stop in the background, and with `options.owner` when it ends.
+-- Starts the sensors of `options.sensors`, `{'accelerometer'}` by default, at `options.rate` readings per second, 60 by default, and stops what an earlier start ran. Returns a promise, whose `await` gives `{sensors}` once they run, or `nil`, the message and the failure, with the code `unsupported` for a device or a platform without the sensors, `denied` for a person who refused the permission `motion`, which `motionSensors.requestPermissionAsync()` asks for, `failed` for a browser that asks only during a tap and `cancelled` for a start that `stop` or the end of its owner gave up. The sensors stop in the background, and with `options.owner` when it ends.
 function motionSensors.start(options)
     options = options or {}
     if type(options) ~= 'table' then

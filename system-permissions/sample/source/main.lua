@@ -61,20 +61,20 @@ function Sample:enter()
     for index, name in ipairs(states.names) do
         rows[index] = ui.row{gap = 12, wrap = true, alignItems = 'center',
             ui.button{id = name .. 'State', text = 'Check ' .. name, onClick = function()
-                self:state(string.format("states.permission('%s')", name), function() return states.permission(name) end)
+                self:state(string.format("states.permissionAsync('%s')", name), function() return states.permissionAsync(name) end)
             end},
             ui.button{id = name .. 'Request', text = 'Ask for ' .. name, onClick = function()
-                self:state(string.format("states.requestPermission('%s')", name), function() return states.requestPermission(name) end)
+                self:state(string.format("states.requestPermissionAsync('%s')", name), function() return states.requestPermissionAsync(name) end)
             end},
             ui.button{id = name .. 'Use', text = 'Use ' .. name, onClick = function() self:use(name) end},
         }
     end
     rows[#rows + 1] = ui.row{gap = 12, wrap = true,
-        ui.button{id = 'byName', text = "Check systemPermissions.state('asked')", onClick = function()
-            self:state("systemPermissions.state('asked')", function() return systemPermissions.state('asked') end)
+        ui.button{id = 'byName', text = "Check systemPermissions.stateAsync('asked')", onClick = function()
+            self:state("systemPermissions.stateAsync('asked')", function() return systemPermissions.stateAsync('asked') end)
         end},
-        ui.button{id = 'unknownName', text = "Check systemPermissions.state('nobody')", onClick = function()
-            self:state("systemPermissions.state('nobody')", function() return systemPermissions.state('nobody') end)
+        ui.button{id = 'unknownName', text = "Check systemPermissions.stateAsync('nobody')", onClick = function()
+            self:state("systemPermissions.stateAsync('nobody')", function() return systemPermissions.stateAsync('nobody') end)
         end},
     }
 

@@ -1,4 +1,4 @@
-// Web part of the Push Notifications plugin, built on the Push API. The browser keeps the subscription, and the script `push-notifications-worker.js` in the service worker of the site receives the messages and the taps, also while the page is closed, and hands them to this module. The plugin `local-notifications` owns the permission that a subscription needs, so the app asks for it with `localNotifications.requestPermission()`.
+// Web part of the Push Notifications plugin, built on the Push API. The browser keeps the subscription, and the script `push-notifications-worker.js` in the service worker of the site receives the messages and the taps, also while the page is closed, and hands them to this module. The plugin `local-notifications` owns the permission that a subscription needs, so the app asks for it with `localNotifications.requestPermissionAsync()`.
 export default class PushNotificationsPlugin {
     static kNeeds = { secureContext: true, api: ["Notification", "PushManager", "navigator.serviceWorker"] };
 
@@ -73,7 +73,7 @@ export default class PushNotificationsPlugin {
     async subscribe() {
         this.context.require(PushNotificationsPlugin.kNeeds);
         if (Notification.permission !== "granted") {
-            throw PushNotificationsPlugin.failure("The person has not allowed notifications, which a push subscription of the web needs. Ask for them with \"localNotifications.requestPermission()\", which shows the prompt of the browser while the browser still asks, or the person allows them in the settings of the site.", "denied");
+            throw PushNotificationsPlugin.failure("The person has not allowed notifications, which a push subscription of the web needs. Ask for them with \"localNotifications.requestPermissionAsync()\", which shows the prompt of the browser while the browser still asks, or the person allows them in the settings of the site.", "denied");
         }
 
         const registration = await this.context.serviceWorker();

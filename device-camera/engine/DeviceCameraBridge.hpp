@@ -26,7 +26,7 @@ class DeviceCameraBridge final {
         HaylenObject streams{};
     };
 
-    static constexpr std::string_view kRefusal = "The person has not allowed the camera. Ask for it with \"deviceCamera.requestPermission('camera')\", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.";
+    static constexpr std::string_view kRefusal = "The person has not allowed the camera. Ask for it with \"deviceCamera.requestPermissionAsync('camera')\", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.";
 
     DeviceCameraBridge(std::shared_ptr<DeviceCameraReplies> engine, const Services& value);
 

@@ -10,7 +10,7 @@ class DeviceCameraTests : HaylenUiTestCase() {
         tap("Ask for the camera")
         // Android 11 and later offer the permission while the app is in use, and Android 10 with a plain "Allow".
         answerPermission("permission_allow_foreground_only_button", "permission_allow_button")
-        waitFor("The call \"deviceCamera.requestPermission()\" answered \"granted\".")
+        waitFor("The call \"deviceCamera.requestPermissionAsync()\" answered \"granted\".")
         tap("List the cameras")
         waitForStart("The call \"deviceCamera.cameras()\" answered [{")
         tap("Start the back camera")

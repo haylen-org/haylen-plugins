@@ -12,18 +12,18 @@ class MotionSensorsTests: HaylenUiTestCase {
     func testTheSensorsAnswerAndReadTheGravityAtRest() throws {
 #if targetEnvironment(simulator)
         tap("Check the permission")
-        waitFor(element(startingWith: "The call \"motionSensors.permission()\" failed with \"unsupported\": "))
+        waitFor(element(startingWith: "The call \"motionSensors.permissionAsync()\" failed with \"unsupported\": "))
         tap("Start every sensor")
         waitFor(element(startingWith: "The call \"\(Self.all)\" failed with \"unsupported\": "))
 #else
         // The system shows its prompt only while the person has not decided, so the test answers it only while the state is "prompt".
         tap("Check the permission")
-        let state = waitFor(element(startingWith: "The call \"motionSensors.permission()\" answered ")).label
+        let state = waitFor(element(startingWith: "The call \"motionSensors.permissionAsync()\" answered ")).label
         tap("Ask for the permission")
         if state.hasSuffix("answered \"prompt\".") {
             answerAlert(.allow)
         }
-        waitFor(element("The call \"motionSensors.requestPermission()\" answered \"granted\"."))
+        waitFor(element("The call \"motionSensors.requestPermissionAsync()\" answered \"granted\"."))
         tap("Start every sensor")
         waitFor(element("The call \"\(Self.all)\" runs accelerometer, gyroscope, attitude."))
         expectGravity()

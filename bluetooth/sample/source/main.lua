@@ -168,8 +168,8 @@ end
 
 function Sample:enter()
     local actions = {
-        {'Permission', function() self:try('Permission', bluetooth.permission, function(state) self:log('Permission: ' .. state) end) end},
-        {'Ask', function() self:try('Ask', bluetooth.requestPermission, function(state) self:log('Ask: ' .. state) end) end},
+        {'Permission', function() self:try('Permission', bluetooth.permissionAsync, function(state) self:log('Permission: ' .. state) end) end},
+        {'Ask', function() self:try('Ask', bluetooth.requestPermissionAsync, function(state) self:log('Ask: ' .. state) end) end},
         {'Scan', function() self:scan() end},
         {'Stop the scan', function() self:try('Stop the scan', bluetooth.stopScan) end},
         {'Services', function() self:discover() end},

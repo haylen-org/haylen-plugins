@@ -1,4 +1,4 @@
--- Lua API of the Push Notifications plugin, which an app loads with `require('push-notifications')`. The native part of each platform subscribes the device to the push service of its system and sends the messages of the server of the app as the events `received` and `opened`. The plugin `local-notifications` owns the permission `notifications`, which the app asks for with `localNotifications.requestPermission()`.
+-- Lua API of the Push Notifications plugin, which an app loads with `require('push-notifications')`. The native part of each platform subscribes the device to the push service of its system and sends the messages of the server of the app as the events `received` and `opened`. The plugin `local-notifications` owns the permission `notifications`, which the app asks for with `localNotifications.requestPermissionAsync()`.
 local async = require('async')
 local bridge = require('haylen.bridge')
 local events = require('haylen.events')

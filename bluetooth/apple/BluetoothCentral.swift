@@ -78,7 +78,7 @@ final class BluetoothCentral: NSObject, @MainActor CBCentralManagerDelegate, @Ma
         case .poweredOff:
             throw HaylenFailure("Bluetooth is off. The person turns it on in the settings of the system.", code: "poweredOff")
         case .unauthorized:
-            throw HaylenFailure("The person has not allowed Bluetooth. Ask for it with \"bluetooth.requestPermission('bluetooth')\", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.", code: "denied")
+            throw HaylenFailure("The person has not allowed Bluetooth. Ask for it with \"bluetooth.requestPermissionAsync('bluetooth')\", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.", code: "denied")
         case .unsupported:
             throw HaylenFailure("This device has no Bluetooth Low Energy.", code: "unsupported")
         default:

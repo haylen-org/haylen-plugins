@@ -64,7 +64,7 @@ enum Permissions {
 
     // The sentence of a use of the capability that a request did not allow, the same on every platform: after `prompt`, where the system did not show its prompt, it says that the app may ask again later, and after `denied` it names how to ask for it again.
     static func refusal(_ answered: Permission.State, permission: Permission, plugin: String) -> String {
-        let call = "\(moduleName(plugin)).requestPermission('\(permission.name)')"
+        let call = "\(moduleName(plugin)).requestPermissionAsync('\(permission.name)')"
         if answered == .prompt {
             return "The system did not show its prompt for \(permission.capability), so the app does not hold it yet. Ask for it again later with \"\(call)\"."
         }

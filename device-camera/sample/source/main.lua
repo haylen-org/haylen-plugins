@@ -13,8 +13,8 @@ local kMaxLines = 40
 
 -- Each button runs one call with the Lua that it shows, and what the answer changes on the screen.
 Sample.actions = {
-    {id = 'state', text = 'Read the permission', code = 'deviceCamera.permission()', run = function() return deviceCamera.permission() end},
-    {id = 'request', text = 'Ask for the camera', code = 'deviceCamera.requestPermission()', run = function() return deviceCamera.requestPermission() end},
+    {id = 'state', text = 'Read the permission', code = 'deviceCamera.permissionAsync()', run = function() return deviceCamera.permissionAsync() end},
+    {id = 'request', text = 'Ask for the camera', code = 'deviceCamera.requestPermissionAsync()', run = function() return deviceCamera.requestPermissionAsync() end},
     {id = 'cameras', text = 'List the cameras', code = 'deviceCamera.cameras()', run = function() return deviceCamera.cameras() end},
     {id = 'default', text = 'Start the default camera', code = 'deviceCamera.start({owner = self})', run = function(self) return deviceCamera.start({owner = self}) end, started = true},
     {id = 'front', text = 'Start the front camera', code = "deviceCamera.start({facing = 'front', owner = self})", run = function(self) return deviceCamera.start({facing = 'front', owner = self}) end, started = true},

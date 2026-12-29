@@ -9,7 +9,7 @@ class DeviceMicrophoneTests: HaylenUiTestCase {
 #else
         tap("Ask for the microphone")
         answerAlert(.allow)
-        waitFor(element("The call \"deviceMicrophone.requestPermission()\" answered \"granted\"."))
+        waitFor(element("The call \"deviceMicrophone.requestPermissionAsync()\" answered \"granted\"."))
         tap("Start at 16000 Hz")
         waitFor(element(startingWith: "The call \"deviceMicrophone.start({sampleRate = 16000, owner = self})\" answered {"))
         tap("Start at 48000 Hz")

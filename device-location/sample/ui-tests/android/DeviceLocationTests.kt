@@ -16,7 +16,7 @@ class DeviceLocationTests : HaylenUiTestCase() {
         simulateLocation(LATITUDE, LONGITUDE)
         tap("Ask for the location")
         answerPermission("permission_allow_foreground_only_button")
-        waitFor("The call \"deviceLocation.requestPermission('location')\" answered \"granted\".")
+        waitFor("The call \"deviceLocation.requestPermissionAsync('location')\" answered \"granted\".")
         tap("Read the location")
         val fix = waitForStart("The call \"deviceLocation.current()\" answered {")
         assertTrue("The fix \"$fix\" is not the simulated place.", fix.contains("48.858") && fix.contains("2.294"))
@@ -30,7 +30,7 @@ class DeviceLocationTests : HaylenUiTestCase() {
         } else {
             answerPermission("permission_allow_button")
         }
-        waitFor("The call \"deviceLocation.requestPermission('backgroundLocation')\" answered \"granted\".")
+        waitFor("The call \"deviceLocation.requestPermissionAsync('backgroundLocation')\" answered \"granted\".")
         tap("Watch in the background too")
         waitForStart("The call \"deviceLocation.watch({background = true, owner = self})\" answered ")
         saveScreenshot("location")

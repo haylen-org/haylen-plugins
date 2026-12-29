@@ -64,7 +64,7 @@ std::optional<std::string_view> DeviceLocationBridge::describePermission(std::st
 
 std::string DeviceLocationBridge::refusal(std::string_view permission) {
     const std::string_view words = describePermission(permission).value_or("the location");
-    return "The person has not allowed " + std::string(words) + ". Ask for it with \"deviceLocation.requestPermission('" + std::string(permission) + "')\", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.";
+    return "The person has not allowed " + std::string(words) + ". Ask for it with \"deviceLocation.requestPermissionAsync('" + std::string(permission) + "')\", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.";
 }
 
 DeviceLocationBridge::Json DeviceLocationBridge::failure(std::string_view message, std::string_view code) {

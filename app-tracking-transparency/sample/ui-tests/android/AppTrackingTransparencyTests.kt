@@ -7,7 +7,7 @@ class AppTrackingTransparencyTests : HaylenUiTestCase() {
     @Test
     fun trackingIsGrantedWithoutAPrompt() {
         tap("Ask for tracking")
-        waitFor("The call \"tracking.requestPermission()\" answered \"granted\".")
+        waitFor("The call \"tracking.requestPermissionAsync()\" answered \"granted\".")
         tap("Read the advertising identifier")
         waitForStart("The call \"tracking.advertisingId()\" failed with \"unsupported\": Android gives the advertising identifier through Google Play services")
         saveScreenshot("tracking")

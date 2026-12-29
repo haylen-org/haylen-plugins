@@ -76,7 +76,7 @@ export default class Permissions {
 
     // The sentence of a use of a capability that a request did not allow, the same on every platform: after `prompt`, where the browser did not show its prompt, it says that the app may ask again later, and after `denied` it names how to ask for it again.
     static refusal(context, permission, answered) {
-        const call = Permissions.moduleName(context.id) + ".requestPermission('" + permission.name + "')";
+        const call = Permissions.moduleName(context.id) + ".requestPermissionAsync('" + permission.name + "')";
         if (answered === "prompt") {
             return "The system did not show its prompt for " + permission.capability + ", so the app does not hold it yet. Ask for it again later with \"" + call + "\".";
         }

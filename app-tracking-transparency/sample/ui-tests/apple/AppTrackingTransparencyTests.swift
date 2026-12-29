@@ -9,10 +9,10 @@ class AppTrackingTransparencyTests: HaylenUiTestCase {
 
     func testAllowingThePromptGivesTheIdentifier() throws {
         activate("Read the permission")
-        waitFor(element("The call \"tracking.permission()\" answered \"prompt\"."))
+        waitFor(element("The call \"tracking.permissionAsync()\" answered \"prompt\"."))
         activate("Ask for tracking")
         answerAlert(.allow)
-        waitFor(element("The call \"tracking.requestPermission()\" answered \"granted\"."))
+        waitFor(element("The call \"tracking.requestPermissionAsync()\" answered \"granted\"."))
         waitFor(element("Tracking is \"granted\"."))
 
         activate("Read the advertising identifier")
@@ -28,7 +28,7 @@ class AppTrackingTransparencyTests: HaylenUiTestCase {
 
         // The system shows its prompt once, so a request after a refusal answers it at once.
         activate("Ask for tracking")
-        waitFor(element("The call \"tracking.requestPermission()\" answered \"denied\"."))
+        waitFor(element("The call \"tracking.requestPermissionAsync()\" answered \"denied\"."))
         XCTAssertFalse(Self.system.alerts.firstMatch.exists, "The system shows its prompt again after the person refused it.")
         try saveScreenshot("tracking-refused")
     }

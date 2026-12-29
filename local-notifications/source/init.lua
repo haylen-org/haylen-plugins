@@ -1,4 +1,4 @@
--- Lua API of the Local Notifications plugin, which an app loads with `require('local-notifications')`. The native part of each platform schedules, lists and cancels the notifications of the app, and sends the tap on one of them as the event `opened`. The plugin owns the permission `notifications`, which the app checks and asks for with `localNotifications.permission()` and `localNotifications.requestPermission()` through the System Permissions plugin.
+-- Lua API of the Local Notifications plugin, which an app loads with `require('local-notifications')`. The native part of each platform schedules, lists and cancels the notifications of the app, and sends the tap on one of them as the event `opened`. The plugin owns the permission `notifications`, which the app checks and asks for with `localNotifications.permissionAsync()` and `localNotifications.requestPermissionAsync()` through the System Permissions plugin.
 local bridge = require('haylen.bridge')
 local haylen = require('haylen')
 local system = require('haylen.system')
@@ -24,10 +24,10 @@ end
 localNotifications.available = handle.native
 
 -- Returns a promise whose `await` gives the state of the permission `notifications`, without asking the person, or `nil`, the message and a failure with the code `unsupported` and `data.missing` for a requirement that the project lacks.
-localNotifications.permission = permission.state
+localNotifications.permissionAsync = permission.stateAsync
 
 -- Returns a promise whose `await` gives the state of the permission `notifications` that the person left, after the prompt of the system while the state is `prompt`, or `nil`, the message and a failure with the code `unsupported` and `data.missing` for a requirement that the project lacks.
-localNotifications.requestPermission = permission.request
+localNotifications.requestPermissionAsync = permission.requestAsync
 
 local kScheduleKeys = {id = true, title = true, body = true, seconds = true, date = true, sound = true, badge = true, data = true}
 

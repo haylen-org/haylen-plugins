@@ -56,10 +56,10 @@ local function checkType(serviceType, name)
 end
 
 -- Returns a promise whose `await` gives the state of the permission `localNetwork`, without asking the person, or `nil`, the message and a failure with the code `unsupported` and `data.missing`.
-localNetwork.permission = permission.state
+localNetwork.permissionAsync = permission.stateAsync
 
 -- Returns a promise whose `await` gives the state of the permission `localNetwork` that the person left, after the prompt of the system while the state is `prompt`, or `nil`, the message and a failure with the code `unsupported` and `data.missing`.
-localNetwork.requestPermission = permission.request
+localNetwork.requestPermissionAsync = permission.requestAsync
 
 -- Shows the picker of the services of the type `serviceType` on the local network, such as `_my-game._tcp`, and returns a promise whose `await` gives the service that the person picks, `{name, type, host, port, addresses}`. It fails with the code `cancelled` when the person closes the picker. On Android the picker of the system hands the app the service without the permission `localNetwork`, and on Apple platforms the plugin shows its own list of the services that it finds.
 function localNetwork.pickService(serviceType)

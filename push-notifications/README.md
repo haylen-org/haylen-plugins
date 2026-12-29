@@ -69,7 +69,7 @@ pushNotifications.onSubscribed(function(subscription)
 end)
 
 async.spawn(function()
-    if localNotifications.requestPermission():await() ~= 'granted' then
+    if localNotifications.requestPermissionAsync():await() ~= 'granted' then
         return
     end
     local subscription, message, failure = pushNotifications.subscribe({timeout = 30}):await()
@@ -146,7 +146,7 @@ Every app that sets `backgroundTask` finishes the task, or the system counts the
 
 The plugin adds the background mode `remote-notification` on every Apple platform but the Mac. It hears the notification center through the plugin `local-notifications` and answers only for the notifications of the server.
 
-Apple TV shows no banners, lists or sounds, only a badge on the icon of the app. A message whose `aps` holds a `badge` changes that number once the person allowed it with `localNotifications.requestPermission()`, and the app itself hears the silent messages alone.
+Apple TV shows no banners, lists or sounds, only a badge on the icon of the app. A message whose `aps` holds a `badge` changes that number once the person allowed it with `localNotifications.requestPermissionAsync()`, and the app itself hears the silent messages alone.
 
 ### Android
 

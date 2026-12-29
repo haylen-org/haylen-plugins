@@ -12,10 +12,10 @@ local kMaxLines = 40
 
 -- Each button runs one call with the Lua that it shows, and a place that it answers shows on the card of the place.
 Sample.actions = {
-    {id = 'state', text = 'Read the permissions', code = "deviceLocation.permission('location')", permissions = true},
-    {id = 'request', text = 'Ask for the location', code = "deviceLocation.requestPermission('location')", run = function() return deviceLocation.requestPermission('location') end},
-    {id = 'precise', text = 'Ask for the precise location', code = "deviceLocation.requestPermission('preciseLocation')", run = function() return deviceLocation.requestPermission('preciseLocation') end},
-    {id = 'background', text = 'Ask for the location in the background', code = "deviceLocation.requestPermission('backgroundLocation')", run = function() return deviceLocation.requestPermission('backgroundLocation') end},
+    {id = 'state', text = 'Read the permissions', code = "deviceLocation.permissionAsync('location')", permissions = true},
+    {id = 'request', text = 'Ask for the location', code = "deviceLocation.requestPermissionAsync('location')", run = function() return deviceLocation.requestPermissionAsync('location') end},
+    {id = 'precise', text = 'Ask for the precise location', code = "deviceLocation.requestPermissionAsync('preciseLocation')", run = function() return deviceLocation.requestPermissionAsync('preciseLocation') end},
+    {id = 'background', text = 'Ask for the location in the background', code = "deviceLocation.requestPermissionAsync('backgroundLocation')", run = function() return deviceLocation.requestPermissionAsync('backgroundLocation') end},
     {id = 'current', text = 'Read the location', code = 'deviceLocation.current()', run = function() return deviceLocation.current() end, place = true},
     {id = 'currentPrecise', text = 'Read the precise location', code = 'deviceLocation.current({precise = true, timeout = 15})', run = function() return deviceLocation.current({precise = true, timeout = 15}) end, place = true},
     {id = 'watch', text = 'Watch every 10 meters', code = 'deviceLocation.watch({distance = 10, owner = self})', run = function(self) return deviceLocation.watch({distance = 10, owner = self}) end},
@@ -69,7 +69,7 @@ end
 function Sample:readPermissions()
     haylen.spawn(function()
         for _, name in ipairs({'location', 'preciseLocation', 'backgroundLocation'}) do
-            local state, message, failure = deviceLocation.permission(name):await()
+            local state, message, failure = deviceLocation.permissionAsync(name):await()
             if state then
                 self:log(string.format('The permission "%s" is "%s".', name, state))
             else

@@ -7,7 +7,7 @@ local ar = {}
 ar.exposure = math.pi / 500
 
 -- The state of the permission `camera` that a session needs, and the request of the person for it, both answered by the plugin `device-camera`, which owns it.
-ar.permission = deviceCamera.permission
-ar.requestPermission = deviceCamera.requestPermission
+ar.permissionAsync = deviceCamera.permissionAsync
+ar.requestPermissionAsync = deviceCamera.requestPermissionAsync
 
 return ar

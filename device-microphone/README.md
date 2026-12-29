@@ -1,6 +1,6 @@
 # 🎙️ Device Microphone
 
-The Device Microphone plugin for [Haylen](https://github.com/haylen-org/haylen) apps records the microphone of the device as mono samples into an audio stream, which plays as a voice of `haylen.audio` and gives its newest samples to Lua, such as for a level meter or speech recognition. It owns the permission `microphone`, which the app checks and asks for with `deviceMicrophone.permission()` and `deviceMicrophone.requestPermission()` of the plugin, which the [Permissions plugin](../system-permissions) answers. Its Lua API is the same on every platform, and a platform that cannot serve a call answers why.
+The Device Microphone plugin for [Haylen](https://github.com/haylen-org/haylen) apps records the microphone of the device as mono samples into an audio stream, which plays as a voice of `haylen.audio` and gives its newest samples to Lua, such as for a level meter or speech recognition. It owns the permission `microphone`, which the app checks and asks for with `deviceMicrophone.permissionAsync()` and `deviceMicrophone.requestPermissionAsync()` of the plugin, which the [Permissions plugin](../system-permissions) answers. Its Lua API is the same on every platform, and a platform that cannot serve a call answers why.
 
 | Platform | Native part | Input |
 | --- | --- | --- |
@@ -62,7 +62,7 @@ Without `--reference`, the commands copy the plugins into `plugins/system-permis
 local deviceMicrophone = require('device-microphone')
 ```
 
-Every function that talks to the native part returns a promise of a call of `haylen.bridge`, whose `await` inside a coroutine gives the answer, or `nil`, the message and a failure with `code`, `message` and `data`. A start asks for the permission `microphone` where the app does not hold it yet, the way `deviceMicrophone.requestPermission()` does. The Lua API of every app that starts stops a recording that an earlier app left running, and on the desktops a recording ends with its app, while its stream stays for the next one.
+Every function that talks to the native part returns a promise of a call of `haylen.bridge`, whose `await` inside a coroutine gives the answer, or `nil`, the message and a failure with `code`, `message` and `data`. A start asks for the permission `microphone` where the app does not hold it yet, the way `deviceMicrophone.requestPermissionAsync()` does. The Lua API of every app that starts stops a recording that an earlier app left running, and on the desktops a recording ends with its app, while its stream stays for the next one.
 
 ### deviceMicrophone.start(options)
 
@@ -135,16 +135,16 @@ deviceMicrophone.onStopped(function(stopped)
 end)
 ```
 
-### deviceMicrophone.permission()
+### deviceMicrophone.permissionAsync()
 
-Returns a promise of a call of `haylen.bridge` whose `await` gives the state of the permission `microphone`, as far as the platform tells it, without asking the person: `'granted'`, `'prompt'`, `'denied'` or `'unknown'`. The [Permissions plugin](../system-permissions) asks the native part of the plugin for it through the method `deviceMicrophone.permission`. A platform without the capability fails the call with the code `unsupported` and the reason, a project that lacks a requirement adds `data.missing`, and a platform without the native part fails it with `noHandler`, as every call of the plugin. Like every bridge call, a failure that nothing awaits stops the app. The name is optional, since the plugin owns one permission, and another name raises `The plugin "device-microphone" owns no permission "<name>". It owns "microphone".`. The table [What each platform answers](#what-each-platform-answers) lists the states of each platform.
+Returns a promise of a call of `haylen.bridge` whose `await` gives the state of the permission `microphone`, as far as the platform tells it, without asking the person: `'granted'`, `'prompt'`, `'denied'` or `'unknown'`. The [Permissions plugin](../system-permissions) asks the native part of the plugin for it through the method `device-microphone.permission`. A platform without the capability fails the call with the code `unsupported` and the reason, a project that lacks a requirement adds `data.missing`, and a platform without the native part fails it with `noHandler`, as every call of the plugin. Like every bridge call, a failure that nothing awaits stops the app. The name is optional, since the plugin owns one permission, and another name raises `The plugin "device-microphone" owns no permission "<name>". It owns "microphone".`. The table [What each platform answers](#what-each-platform-answers) lists the states of each platform.
 
 ```lua
 local async = require('async')
 local deviceMicrophone = require('device-microphone')
 
 async.spawn(function()
-    local state, _, failure = deviceMicrophone.permission():await()
+    local state, _, failure = deviceMicrophone.permissionAsync():await()
     if state == 'prompt' then
         print('The app explains why it wants the microphone before it asks.')
     elseif not state then
@@ -153,18 +153,18 @@ async.spawn(function()
 end)
 ```
 
-### deviceMicrophone.requestPermission()
+### deviceMicrophone.requestPermissionAsync()
 
 Asks the person for the permission `microphone` with the prompt of the system and returns a promise of a call of `haylen.bridge` whose `await` gives the state that the person left. The prompt shows only while the state is `'prompt'`, so a permission that the app holds answers `'granted'` at once and one that the person refused answers `'denied'` without a prompt. A project that lacks what the prompt needs, such as the usage description of the `Info.plist` or the permission of the Android manifest, and a platform without the capability fail the call with the code `unsupported` and the reason, with `data.missing` for what the project lacks, which the log tells once with how to add it. Like every bridge call, a failure that nothing awaits stops the app.
 
-A call of the plugin that needs the microphone asks for the permission the same way first. A call that the person refused fails with the code `denied` and the sentence `The person has not allowed the microphone. Ask for it with "deviceMicrophone.requestPermission('microphone')", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.`, and a call whose request ended without the prompt of the system fails with the code `denied` and the sentence `The system did not show its prompt for the microphone, so the app does not hold it yet. Ask for it again later with "deviceMicrophone.requestPermission('microphone')".`.
+A call of the plugin that needs the microphone asks for the permission the same way first. A call that the person refused fails with the code `denied` and the sentence `The person has not allowed the microphone. Ask for it with "deviceMicrophone.requestPermissionAsync('microphone')", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.`, and a call whose request ended without the prompt of the system fails with the code `denied` and the sentence `The system did not show its prompt for the microphone, so the app does not hold it yet. Ask for it again later with "deviceMicrophone.requestPermissionAsync('microphone')".`.
 
 ```lua
 local async = require('async')
 local deviceMicrophone = require('device-microphone')
 
 async.spawn(function()
-    local state, _, failure = deviceMicrophone.requestPermission():await()
+    local state, _, failure = deviceMicrophone.requestPermissionAsync():await()
     print(state and 'The microphone is ' .. state .. '.' or failure.code .. ': ' .. failure.message)
 end)
 ```
@@ -173,7 +173,7 @@ end)
 
 | Code | Message | When |
 | --- | --- | --- |
-| `denied` | One of the two refusal sentences of [`deviceMicrophone.requestPermission()`](#devicemicrophonerequestpermission). | The person refused the microphone. |
+| `denied` | One of the two refusal sentences of [`deviceMicrophone.requestPermissionAsync()`](#devicemicrophonerequestpermissionasync). | The person refused the microphone. |
 | `unsupported` | The reason, such as `Apple TV gives apps a microphone from tvOS 17 on.` or `This device has no microphone.`, with `data.missing` for a requirement that the project lacks. | The platform or the device has no microphone for the app. |
 | `microphoneFailed` | The reason of the system, such as `The microphone cannot record mono samples at <rate> Hz.` | The microphone did not start, or stopped while it ran. |
 | `cancelled` | `The person closed the picker of the Continuity Camera without a device.` or `The microphone stopped or started again before this start ended.` | The person closed the picker of tvOS, or a `deviceMicrophone.stop()` or another `deviceMicrophone.start()` came while a start still waited for the permission or the microphone, on Apple platforms, Android and the web. |
@@ -191,7 +191,7 @@ The audio stream is `microphone-<sampleRate>`, with one channel of 32-bit floats
 
 ## What each platform answers
 
-| Platform | `deviceMicrophone.permission()` | Notes |
+| Platform | `deviceMicrophone.permissionAsync()` | Notes |
 | --- | --- | --- |
 | iPhone, iPad, Mac Catalyst, macOS app, visionOS | The authorization of AVFoundation: `prompt` before the first prompt, then `granted` or `denied`. | |
 | tvOS | The authorization of AVFoundation from tvOS 17, and `unsupported` before. | The simulator of tvOS records the input of the Mac that runs it. It takes no Continuity Camera, so a start there without an input of the Mac fails with `unsupported`. |

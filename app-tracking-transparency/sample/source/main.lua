@@ -20,8 +20,8 @@ Sample.meanings = {
 
 -- Each button runs one call with the Lua that it shows, and a call of the permission answers the state that the card shows.
 Sample.actions = {
-    {id = 'state', text = 'Read the permission', code = 'tracking.permission()', run = tracking.permission, state = true},
-    {id = 'request', text = 'Ask for tracking', code = 'tracking.requestPermission()', run = tracking.requestPermission, state = true},
+    {id = 'state', text = 'Read the permission', code = 'tracking.permissionAsync()', run = tracking.permissionAsync, state = true},
+    {id = 'request', text = 'Ask for tracking', code = 'tracking.requestPermissionAsync()', run = tracking.requestPermissionAsync, state = true},
     {id = 'identifier', text = 'Read the advertising identifier', code = 'tracking.advertisingId()', run = tracking.advertisingId},
 }
 

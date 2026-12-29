@@ -1,4 +1,4 @@
--- Lua API of the Bluetooth plugin, which an app loads with `require('bluetooth')`. The app is a central of Bluetooth Low Energy: it scans for devices, connects to them, finds their services and characteristics, reads and writes their values as bytes and hears the values that they notify. The app checks and asks for the permission `bluetooth` with `bluetooth.permission()` and `bluetooth.requestPermission()`, which the System Permissions plugin answers.
+-- Lua API of the Bluetooth plugin, which an app loads with `require('bluetooth')`. The app is a central of Bluetooth Low Energy: it scans for devices, connects to them, finds their services and characteristics, reads and writes their values as bytes and hears the values that they notify. The app checks and asks for the permission `bluetooth` with `bluetooth.permissionAsync()` and `bluetooth.requestPermissionAsync()`, which the System Permissions plugin answers.
 local bridge = require('haylen.bridge')
 local systemPermissions = require('system-permissions')
 
@@ -11,10 +11,10 @@ bluetooth.available = handle.native
 local permission = systemPermissions.declare('bluetooth', {'bluetooth'})
 
 -- Returns a promise whose `await` gives the state of the permission `bluetooth`, without asking the person, or `nil`, the reason and a failure with the code `unsupported` and `data.missing` for a requirement that the project lacks.
-bluetooth.permission = permission.state
+bluetooth.permissionAsync = permission.stateAsync
 
 -- Returns a promise whose `await` gives the state of the permission `bluetooth` that the person left, after the prompt of the system while the state is `prompt`, or `nil`, the reason and a failure with the code `unsupported` and `data.missing` for a requirement that the project lacks.
-bluetooth.requestPermission = permission.request
+bluetooth.requestPermissionAsync = permission.requestAsync
 
 -- The base of the UUIDs that the Bluetooth SIG assigns, which a short UUID of 4 or 8 hexadecimal digits fills in.
 local kBase = '-0000-1000-8000-00805f9b34fb'

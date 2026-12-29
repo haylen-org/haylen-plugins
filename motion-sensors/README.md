@@ -1,6 +1,6 @@
 # 🧭 Motion Sensors
 
-The Motion Sensors plugin for [Haylen](https://github.com/haylen-org/haylen) apps reads the motion sensors of the device: the accelerometer, the gyroscope and the attitude that the system fuses from them, and the tilt that the accelerometer measures. It owns the permission `motion`, which the app checks and asks for with `motionSensors.permission()` and `motionSensors.requestPermission()` of the plugin, which the [System Permissions](../system-permissions) plugin answers. Its Lua API is the same on every platform, and a device without the sensors answers why. The motion sensors of gamepads are not part of this plugin, since the engine reads them as `input.startGamepadMotion`.
+The Motion Sensors plugin for [Haylen](https://github.com/haylen-org/haylen) apps reads the motion sensors of the device: the accelerometer, the gyroscope and the attitude that the system fuses from them, and the tilt that the accelerometer measures. It owns the permission `motion`, which the app checks and asks for with `motionSensors.permissionAsync()` and `motionSensors.requestPermissionAsync()` of the plugin, which the [System Permissions](../system-permissions) plugin answers. Its Lua API is the same on every platform, and a device without the sensors answers why. The motion sensors of gamepads are not part of this plugin, since the engine reads them as `input.startGamepadMotion`.
 
 | Platform | Native part | Sensors |
 | --- | --- | --- |
@@ -50,7 +50,7 @@ Without `--reference`, the command copies the plugin into `plugins/motion-sensor
 
 - **iOS, iPadOS and visionOS.** From version 27.2 the system asks the person the first time the app starts the sensors, with the text of `NSMotionUsageDescription`, which the plugin fills from its parameter `motionUsage`. An `Info.plist` of the project that holds its own text keeps it. The plugin reaches Core Motion through the `import` of its Swift, so it declares no framework that the other Apple platforms lack.
 - **Android.** The plugin needs no permission of the manifest. Android gives an app at most 200 readings per second without `HIGH_SAMPLING_RATE_SENSORS`, which is the highest rate that the plugin takes.
-- **Web.** Browsers fire the events only in pages served over https or from localhost, and a page in a frame needs `accelerometer` and `gyroscope` in the `allow` attribute of its frame. Without them `motionSensors.permission()` and `motionSensors.start` fail with the code `unsupported` and `data.missing`.
+- **Web.** Browsers fire the events only in pages served over https or from localhost, and a page in a frame needs `accelerometer` and `gyroscope` in the `allow` attribute of its frame. Without them `motionSensors.permissionAsync()` and `motionSensors.start` fail with the code `unsupported` and `data.missing`.
 - **Windows, Linux and the desktop player.** The `engine` part of `plugin.json` names the CMake project of `engine/` for macOS, Windows and Linux, a plugin of the plugin contract of the engine, which the tooling builds with CMake against the installed SDK of the engine, whose target `haylen::native` gives it the C headers of the plugin contract and nlohmann/json. Every app of the plugin on those platforms links it in, and the desktop player loads it as a library. It joins every engine of the app and answers the methods of the plugin wherever no Swift part answers them, so it serves the desktop player, Windows and Linux. On Windows it calls the Windows Runtime through C++/WinRT, whose headers come with the Windows SDK, and Windows asks the person for none of the sensors. Windows measures the acceleration in units of gravity as the pull toward the ground, so the plugin turns it into meters per second squared of the push that holds the device up, as the other platforms measure it, and the rotation from degrees into radians. The attitude comes from the relative orientation sensor, which fuses the accelerometer and the gyrometer without the compass. A desktop app is in the background while its window is minimized, and the plugin sends no readings then.
 
 ## Lua API
@@ -203,7 +203,7 @@ local motionSensors = require('motion-sensors')
 motionSensors.resetTilt()
 ```
 
-### motionSensors.permission()
+### motionSensors.permissionAsync()
 
 Reads the state of the permission `motion`, as far as the platform tells it, without asking the person. It returns a promise of a call of `haylen.bridge`, whose `await` gives `'granted'`, `'prompt'`, `'denied'` or `'unknown'`, or `nil`, the reason and a failure with the code `unsupported`, such as `This device has no motion sensors.`, with `data.missing` for a requirement that the project lacks. A platform without the native part of the plugin fails it with the code `noHandler`, as every call of the plugin. Like every bridge call, a failure that nothing awaits stops the app.
 
@@ -212,21 +212,21 @@ local async = require('async')
 local motionSensors = require('motion-sensors')
 
 async.spawn(function()
-    local state, _, failure = motionSensors.permission():await()
+    local state, _, failure = motionSensors.permissionAsync():await()
     print(state and 'The permission motion is ' .. state .. '.' or failure.code .. ': ' .. failure.message)
 end)
 ```
 
-### motionSensors.requestPermission()
+### motionSensors.requestPermissionAsync()
 
-Asks the person for the permission `motion` with the prompt of the system while the state is `'prompt'`, and returns a promise of a call of `haylen.bridge`, whose `await` gives the state that the person left. Any other state answers at once, without a prompt. A platform without the sensors, or a project that lacks the `NSMotionUsageDescription` of the `Info.plist`, fails it with the code `unsupported`, the reason and, for the project, `data.missing`. A start that the person refused fails with the code `denied` and the sentence `The person has not allowed the motion sensors. Ask for it with "motionSensors.requestPermission('motion')", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.`.
+Asks the person for the permission `motion` with the prompt of the system while the state is `'prompt'`, and returns a promise of a call of `haylen.bridge`, whose `await` gives the state that the person left. Any other state answers at once, without a prompt. A platform without the sensors, or a project that lacks the `NSMotionUsageDescription` of the `Info.plist`, fails it with the code `unsupported`, the reason and, for the project, `data.missing`. A start that the person refused fails with the code `denied` and the sentence `The person has not allowed the motion sensors. Ask for it with "motionSensors.requestPermissionAsync('motion')", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.`.
 
 ```lua
 local async = require('async')
 local motionSensors = require('motion-sensors')
 
 async.spawn(function()
-    local state, _, failure = motionSensors.requestPermission():await()
+    local state, _, failure = motionSensors.requestPermissionAsync():await()
     if failure then
         print(failure.code .. ': ' .. failure.message)
     elseif state == 'granted' then
@@ -252,7 +252,7 @@ The Lua API holds a session for each start. The native part holds its `watch` ca
 
 ## What each platform answers
 
-| Platform | `motionSensors.permission()` | `motionSensors.start` |
+| Platform | `motionSensors.permissionAsync()` | `motionSensors.start` |
 | --- | --- | --- |
 | iOS, iPadOS and visionOS | The authorization of Core Motion from version 27.2, `'prompt'` before the person answered, and `'granted'` on earlier versions. A failure with `unsupported` and `This device has no motion sensors.` on a simulator. | `{sensors}` once Core Motion runs them, `unsupported` for a sensor that the device lacks, such as `The device has no motion sensor "gyroscope".`, and `denied` after a refusal. |
 | Mac Catalyst and macOS | A failure with `unsupported` and `A Mac gives apps no readings of motion sensors.` | `unsupported` with the same reason. |
@@ -264,7 +264,7 @@ The Lua API holds a session for each start. The native part holds its `watch` ca
 
 ## Platforms without the plugin
 
-Every platform of Haylen runs a native part of the plugin, but some systems give apps no readings of motion sensors, so there `motionSensors.start` and `motionSensors.permission()` fail with the code `unsupported` and the reasons of the table above.
+Every platform of Haylen runs a native part of the plugin, but some systems give apps no readings of motion sensors, so there `motionSensors.start` and `motionSensors.permissionAsync()` fail with the code `unsupported` and the reasons of the table above.
 
 | Platform | Reason |
 | --- | --- |

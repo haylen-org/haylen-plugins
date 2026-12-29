@@ -10,7 +10,7 @@ class DeviceLocationTests: HaylenUiTestCase {
         simulateLocation(Self.place)
         tap("Ask for the location")
         answerAlert(.allowWhileUsing)
-        waitFor(element("The call \"deviceLocation.requestPermission('location')\" answered \"granted\"."))
+        waitFor(element("The call \"deviceLocation.requestPermissionAsync('location')\" answered \"granted\"."))
         tap("Read the location")
         waitFor(element(startingWith: "The call \"deviceLocation.current()\" answered {"))
         let fix = element(startingWith: "The call \"deviceLocation.current()\" answered {").label
@@ -18,7 +18,7 @@ class DeviceLocationTests: HaylenUiTestCase {
 
         tap("Ask for the location in the background")
         answerAlert(.allow)
-        waitFor(element("The call \"deviceLocation.requestPermission('backgroundLocation')\" answered \"granted\"."))
+        waitFor(element("The call \"deviceLocation.requestPermissionAsync('backgroundLocation')\" answered \"granted\"."))
         tap("Watch in the background too")
         waitFor(element(startingWith: "The call \"deviceLocation.watch({background = true, owner = self})\" answered "))
         try saveScreenshot("location")

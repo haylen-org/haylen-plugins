@@ -19,7 +19,7 @@ class MotionSensorsTests : HaylenUiTestCase() {
     @Test
     fun theSensorsAnswerAndReadTheGravityAtRest() {
         tap("Check the permission")
-        waitFor("The call \"motionSensors.permission()\" answered \"granted\".")
+        waitFor("The call \"motionSensors.permissionAsync()\" answered \"granted\".")
         tap("Start every sensor")
         waitFor("The call \"$ALL\" runs accelerometer, gyroscope, attitude.")
         expectGravity()

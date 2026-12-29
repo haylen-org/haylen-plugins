@@ -120,7 +120,7 @@ final class LocationUpdates: NSObject, @MainActor CLLocationManagerDelegate {
         guard (error as? CLError)?.code == .denied else {
             return HaylenFailure("The location is unknown: \(error.localizedDescription)", code: "locationUnknown")
         }
-        return HaylenFailure("The person has not allowed the location. Ask for it with \"deviceLocation.requestPermission('location')\", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.", code: "denied")
+        return HaylenFailure("The person has not allowed the location. Ask for it with \"deviceLocation.requestPermissionAsync('location')\", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.", code: "denied")
     }
 
     private static func place(of location: CLLocation) -> Place {

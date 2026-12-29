@@ -27,6 +27,11 @@ local function ask(name, method, level)
     return owner.handle:callAsync(method, {name = name})
 end
 
+-- The Lua modules of the plugins take the id of their plugin in camelCase, such as `deviceCamera` of `device-camera`.
+local function moduleName(id)
+    return (id:gsub('%-(%w)', string.upper))
+end
+
 -- A plugin with one permission takes it without a name, and a plugin with several takes the name of one of them.
 local function pick(owner, name, method)
     if name == nil and #owner.names == 1 then
@@ -38,7 +43,7 @@ local function pick(owner, name, method)
         end
     end
     if name == nil then
-        error(string.format('The plugin "%s" owns the permissions %s, so "%s.%s" takes the name of one of them.', owner.id, describeNames(owner.names), owner.id, method), 3)
+        error(string.format('The plugin "%s" owns the permissions %s, so "%s.%s" takes the name of one of them.', owner.id, describeNames(owner.names), moduleName(owner.id), method), 3)
     end
     error(string.format('The plugin "%s" owns no permission "%s". It owns %s.', owner.id, tostring(name), describeNames(owner.names)), 3)
 end
@@ -68,18 +73,18 @@ function systemPermissions.declare(id, names)
     end
 
     return {
-        state = function(name) return ask(pick(owner, name, 'permission'), 'permission', 2) end,
-        request = function(name) return ask(pick(owner, name, 'requestPermission'), 'requestPermission', 2) end,
+        stateAsync = function(name) return ask(pick(owner, name, 'permissionAsync'), 'permission', 2) end,
+        requestAsync = function(name) return ask(pick(owner, name, 'requestPermissionAsync'), 'requestPermission', 2) end,
     }
 end
 
 -- Returns a promise whose `await` gives the state of the permission `name`, as far as the platform tells it, without asking the person: `'granted'`, `'prompt'`, `'denied'` or `'unknown'`. A platform without the capability fails it with the code `unsupported` and the reason.
-function systemPermissions.state(name)
+function systemPermissions.stateAsync(name)
     return ask(name, 'permission', 2)
 end
 
 -- Returns a promise whose `await` gives the state that the person left, after the prompt of the system where the state is `'prompt'`. A platform without the capability, or a project that lacks what the prompt needs, fails it with the code `unsupported`, the reason and, for the project, `data.missing`.
-function systemPermissions.request(name)
+function systemPermissions.requestAsync(name)
     return ask(name, 'requestPermission', 2)
 end
 

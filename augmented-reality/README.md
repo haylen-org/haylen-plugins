@@ -196,13 +196,13 @@ local ar = require('augmented-reality')
 
 The exposure, `math.pi / 500`, of a camera of `graphics3d.newCamera` that shows a white surface of the app as bright as the camera of the device shows a white surface of the room.
 
-### ar.permission()
+### ar.permissionAsync()
 
-The function [`deviceCamera.permission`](../device-camera/README.md#devicecamerapermission) of the Device Camera plugin, which tells the state of the permission `camera` without asking the person.
+The function [`deviceCamera.permissionAsync`](../device-camera/README.md#devicecamerapermissionasync) of the Device Camera plugin, which tells the state of the permission `camera` without asking the person.
 
-### ar.requestPermission()
+### ar.requestPermissionAsync()
 
-The function [`deviceCamera.requestPermission`](../device-camera/README.md#devicecamerarequestpermission) of the Device Camera plugin, which asks the person for the camera, such as after the app explained why. A session asks by itself where the app does not hold the permission yet.
+The function [`deviceCamera.requestPermissionAsync`](../device-camera/README.md#devicecamerarequestpermissionasync) of the Device Camera plugin, which asks the person for the camera, such as after the app explained why. A session asks by itself where the app does not hold the permission yet.
 
 ```lua
 local ar = require('augmented-reality')
@@ -216,7 +216,7 @@ async.spawn(function()
         return
     end
 
-    local state = ar.permission():await()
+    local state = ar.permissionAsync():await()
     print('Augmented reality is ' .. support.state .. ' and the camera ' .. tostring(state) .. '.')
 end)
 ```

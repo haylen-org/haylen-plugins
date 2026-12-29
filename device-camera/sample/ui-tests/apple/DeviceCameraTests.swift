@@ -6,7 +6,7 @@ class DeviceCameraTests: HaylenUiTestCase {
     func testThePromptTheCamerasAndAPhoto() throws {
         tap("Ask for the camera")
         answerAlert(.allow)
-        waitFor(element("The call \"deviceCamera.requestPermission()\" answered \"granted\"."))
+        waitFor(element("The call \"deviceCamera.requestPermissionAsync()\" answered \"granted\"."))
         tap("List the cameras")
 #if targetEnvironment(simulator)
         waitFor(element("The call \"deviceCamera.cameras()\" answered []."))

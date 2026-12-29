@@ -12,8 +12,8 @@ local kMaxLines = 40
 
 -- Each button runs one call with the Lua that it shows. Playing the recording back is a voice of `haylen.audio`, so it answers at once.
 Sample.actions = {
-    {id = 'state', text = 'Read the permission', code = 'deviceMicrophone.permission()', run = function() return deviceMicrophone.permission() end},
-    {id = 'request', text = 'Ask for the microphone', code = 'deviceMicrophone.requestPermission()', run = function() return deviceMicrophone.requestPermission() end},
+    {id = 'state', text = 'Read the permission', code = 'deviceMicrophone.permissionAsync()', run = function() return deviceMicrophone.permissionAsync() end},
+    {id = 'request', text = 'Ask for the microphone', code = 'deviceMicrophone.requestPermissionAsync()', run = function() return deviceMicrophone.requestPermissionAsync() end},
     {id = 'start', text = 'Start at 48000 Hz', code = 'deviceMicrophone.start({owner = self})', run = function(self) return deviceMicrophone.start({owner = self}) end},
     {id = 'speech', text = 'Start at 16000 Hz', code = 'deviceMicrophone.start({sampleRate = 16000, owner = self})', run = function(self) return deviceMicrophone.start({sampleRate = 16000, owner = self}) end},
     {id = 'play', text = 'Play it back', code = 'deviceMicrophone.stream():play()', playback = true},

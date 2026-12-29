@@ -44,7 +44,7 @@ function Home:check()
             self.gui:command('room', 'focus')
         end
 
-        local state, message = ar.permission():await()
+        local state, message = ar.permissionAsync():await()
         self:say('camera', state and 'The permission of the camera is "' .. state .. '".' or message)
     end, {owner = self})
 end

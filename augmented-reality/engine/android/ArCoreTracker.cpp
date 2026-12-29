@@ -462,7 +462,7 @@ void ArCoreTracker::check(ArStatus status) {
     case AR_SUCCESS:
         return;
     case AR_ERROR_CAMERA_PERMISSION_NOT_GRANTED:
-        throw ArFailure(HAYLEN_RESULT_DENIED, "The person keeps the camera from the app. Ask for it with \"deviceCamera.requestPermission('camera')\".");
+        throw ArFailure(HAYLEN_RESULT_DENIED, "The person keeps the camera from the app. Ask for it with \"deviceCamera.requestPermissionAsync('camera')\".");
     case AR_ERROR_CAMERA_NOT_AVAILABLE:
         throw ArFailure(HAYLEN_RESULT_FAILED, "Another app or another part of this app uses the camera, so ARCore does not get it.");
     case AR_UNAVAILABLE_ARCORE_NOT_INSTALLED:

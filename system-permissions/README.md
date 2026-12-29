@@ -1,6 +1,6 @@
 # 🔐 System Permissions
 
-The System Permissions plugin for [Haylen](https://github.com/haylen-org/haylen) apps holds the permission contract of every plugin that owns a permission, such as the camera, the microphone or the location. It gives every platform the same five states, `granted`, `prompt`, `denied`, `unknown` and `unsupported`, adds the permissions of the native part of each plugin, shows the prompts of the system one at a time, and offers the Lua API that checks and asks for a permission. The app reaches it through the functions of each plugin, such as `deviceCamera.permission()` and `deviceCamera.requestPermission()`, or by the name of the permission with `systemPermissions.state(name)` and `systemPermissions.request(name)`.
+The System Permissions plugin for [Haylen](https://github.com/haylen-org/haylen) apps holds the permission contract of every plugin that owns a permission, such as the camera, the microphone or the location. It gives every platform the same five states, `granted`, `prompt`, `denied`, `unknown` and `unsupported`, adds the permissions of the native part of each plugin, shows the prompts of the system one at a time, and offers the Lua API that checks and asks for a permission. The app reaches it through the functions of each plugin, such as `deviceCamera.permissionAsync()` and `deviceCamera.requestPermissionAsync()`, or by the name of the permission with `systemPermissions.stateAsync(name)` and `systemPermissions.requestAsync(name)`.
 
 | Platform | Native part | What it does |
 | --- | --- | --- |
@@ -56,7 +56,7 @@ The plugin knows the plugin that owns each permission, which the Lua module of t
 
 A platform without the capability, such as a device without a camera, fails the call with the code `unsupported` and the reason as its message instead of answering a state. A project that lacks what the prompt needs, such as the usage description of the `Info.plist` or the permission of the Android manifest, fails it the same way, with `data.missing`, which lists each missing requirement as `{kind, name, file, snippet}`, and the log tells once what the project lacks and how to add it. A platform where the owner has no native part fails the call with the code `noHandler`, as every call of that plugin.
 
-### systemPermissions.state(name)
+### systemPermissions.stateAsync(name)
 
 Returns a promise whose `await` gives the state of the permission `name`, as far as the platform tells it, without asking the person.
 
@@ -66,7 +66,7 @@ local systemPermissions = require('system-permissions')
 require('device-camera')
 
 async.spawn(function()
-    local state, _, failure = systemPermissions.state('camera'):await()
+    local state, _, failure = systemPermissions.stateAsync('camera'):await()
     if state == 'prompt' then
         print('The app explains why it wants the camera before it asks.')
     elseif not state then
@@ -75,7 +75,7 @@ async.spawn(function()
 end)
 ```
 
-### systemPermissions.request(name)
+### systemPermissions.requestAsync(name)
 
 Asks the person for the permission `name` with the prompt of the system and returns a promise whose `await` gives the state that the person left. The prompt shows only while the state is `'prompt'`, or `'unknown'` on the web, so a permission that the app holds answers `'granted'` at once and one that the person refused answers `'denied'` without a prompt. A request whose prompt the system did not show answers `'prompt'`, such as Safari, which asks only right after a tap or a click.
 
@@ -85,7 +85,7 @@ local systemPermissions = require('system-permissions')
 require('device-location')
 
 async.spawn(function()
-    local state, _, failure = systemPermissions.request('backgroundLocation'):await()
+    local state, _, failure = systemPermissions.requestAsync('backgroundLocation'):await()
     if failure and failure.data and failure.data.missing then
         print('The project lacks ' .. #failure.data.missing .. ' requirements: ' .. failure.message)
     else
@@ -96,7 +96,7 @@ end)
 
 ### systemPermissions.declare(id, names)
 
-Declares the permissions `names` that the plugin `id` owns, the names of the `permissions` of its `plugin.json`, and returns the functions that the plugin offers to the app: `state(name)` and `request(name)`, which work as `systemPermissions.state` and `systemPermissions.request` for the permissions of that plugin alone. They take the name of one of its permissions, and a plugin with one permission takes it without a name. The Lua module of the plugin calls it when it loads, and a module that loads again, such as after a reload, declares its permissions again.
+Declares the permissions `names` that the plugin `id` owns, the names of the `permissions` of its `plugin.json`, and returns the functions that the plugin offers to the app: `stateAsync(name)` and `requestAsync(name)`, which work as `systemPermissions.stateAsync` and `systemPermissions.requestAsync` for the permissions of that plugin alone. They take the name of one of its permissions, and a plugin with one permission takes it without a name. The Lua module of the plugin calls it when it loads, and a module that loads again, such as after a reload, declares its permissions again.
 
 ```lua
 -- The Lua module of a plugin "scanner" that owns the permission "camera".
@@ -105,8 +105,8 @@ local systemPermissions = require('system-permissions')
 local scanner = {}
 local permission = systemPermissions.declare('scanner', {'camera'})
 
-scanner.permission = permission.state
-scanner.requestPermission = permission.request
+scanner.permission = permission.stateAsync
+scanner.requestPermission = permission.requestAsync
 
 return scanner
 ```
@@ -115,7 +115,7 @@ return scanner
 
 | Message | When |
 | --- | --- |
-| `The permission "<name>" belongs to no plugin that the app loaded. Each plugin declares the permissions it owns in its "plugin.json", and its Lua module declares them when the app requires it.` | `systemPermissions.state` or `systemPermissions.request` takes a name that no Lua module of a plugin declared. It raises. |
+| `The permission "<name>" belongs to no plugin that the app loaded. Each plugin declares the permissions it owns in its "plugin.json", and its Lua module declares them when the app requires it.` | `systemPermissions.stateAsync` or `systemPermissions.requestAsync` takes a name that no Lua module of a plugin declared. It raises. |
 | `The permission "<name>" belongs to the plugin "<other>", so the plugin "<id>" cannot declare it too. One plugin of an app owns each permission.` | A plugin declares a permission of another plugin. It raises. |
 | `The plugin "<id>" owns the permissions "<a>" and "<b>", so "<id>.<method>" takes the name of one of them.` | A function of a plugin with several permissions takes no name. It raises. |
 | `The plugin "<id>" owns no permission "<name>". It owns "<names>".` | A function of a plugin takes a name that the plugin does not own. It raises. |
@@ -127,8 +127,8 @@ return scanner
 
 A plugin that owns a permission declares its name in the `permissions` of its `plugin.json`, a `camelCase` name that no other plugin of the app declares, and lists `{"system-permissions": "1.0.0"}` in its `dependencies`. Its Lua module declares the permission with `systemPermissions.declare`, each native part adds it, and every call of the plugin that uses the capability requires the permission first. A call that requires a permission that the person refused fails with the code `denied` and one of the two sentences of the refusal, the same on every platform, which name the module as the guide of its plugin loads it, such as `deviceCamera` for the plugin `device-camera`:
 
-- After `'denied'`: `The person has not allowed <capability>. Ask for it with "<module>.requestPermission('<name>')", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.`
-- After `'prompt'`, where the system did not show its prompt: `The system did not show its prompt for <capability>, so the app does not hold it yet. Ask for it again later with "<module>.requestPermission('<name>')".`
+- After `'denied'`: `The person has not allowed <capability>. Ask for it with "<module>.requestPermissionAsync('<name>')", which shows the prompt of the system while the system still asks, or the person allows it in the settings of the system.`
+- After `'prompt'`, where the system did not show its prompt: `The system did not show its prompt for <capability>, so the app does not hold it yet. Ask for it again later with "<module>.requestPermissionAsync('<name>')".`
 
 A permission that the project cannot serve fails the call with the code `unsupported`, the reason and `data.missing`, which lists each requirement that the project lacks as `{kind, name, file, snippet}`. A state of `'unknown'` lets the call go on, and the use of the capability asks the person.
 
