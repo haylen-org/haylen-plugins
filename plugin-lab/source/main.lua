@@ -72,9 +72,9 @@ end
 function Lab:enter()
     local units = admob.testUnits[haylen.platform] or admob.testUnits.android
     local sections = {
-        self:section('Firebase', firebase.available, {
-            {'App', firebase.app},
-            {'Collect data', function() return firebase.setDataCollection(true) end},
+        self:section('Firebase', firebase.supported(), {
+            {'App', firebase.appAsync},
+            {'Collect data', function() return firebase.setDataCollectionAsync(true) end},
         }),
         self:section('Analytics', analytics.available, {
             {'Log event', function() return analytics.logEvent('lab_opened', {screen = 'lab', count = 1}) end},
@@ -158,7 +158,7 @@ end
 -- Runs, one after another, every call that needs no answer of a person, so one start of the lab checks each plugin on its platform. Prompts, consent forms, full-screen ads and purchases wait for a person, so they stay behind their buttons.
 function Lab:runChecks(units)
     local checks = {
-        {'Firebase app', firebase.app},
+        {'Firebase app', firebase.appAsync},
         {'Analytics event', function() return analytics.logEvent('lab_checked', {count = 1, ready = true}) end},
         {'Analytics instance', analytics.appInstanceId},
         {'Crashlytics keys', function() return crashlytics.setCustomKeys({lab = true}) end},

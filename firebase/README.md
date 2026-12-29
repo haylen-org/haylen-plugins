@@ -87,7 +87,7 @@ A configuration that names no real Firebase project still configures the app, so
 | visionOS | The Firebase Apple SDK does not list visionOS among the platforms of its package, and `FirebaseAnalytics` leaves it out. |
 | Windows, Linux and macOS in the desktop player | Firebase offers no SDK of Analytics, Crashlytics or Cloud Messaging for desktop apps, which are the products that use the default app of this plugin. |
 
-On these platforms the plugin has no native part, so `firebase.available` is `false` and every call fails with the code `noHandler`.
+On these platforms the plugin has no native part, so `firebase.supported()` is `false` and every call fails with the code `noHandler`.
 
 ## Lua API
 
@@ -95,11 +95,11 @@ On these platforms the plugin has no native part, so `firebase.available` is `fa
 local firebase = require('firebase')
 ```
 
-### firebase.available
+### firebase.supported()
 
 Whether the native part of the plugin runs on this platform: `true` on iOS, Android and the web.
 
-### firebase.app()
+### firebase.appAsync()
 
 Returns a promise whose `await` gives the default Firebase app as `{name, projectId, appId, senderId, dataCollection}`, or `nil`, the message and a failure with the code `notConfigured` when the configuration of the platform is missing or invalid.
 
@@ -108,19 +108,19 @@ local async = require('async')
 local firebase = require('firebase')
 
 async.spawn(function()
-    local app, message = firebase.app():await()
+    local app, message = firebase.appAsync():await()
     print(app and ('The Firebase project is ' .. app.projectId .. '.') or message)
 end)
 ```
 
-### firebase.setDataCollection(enabled)
+### firebase.setDataCollectionAsync(enabled)
 
-Turns the automatic data collection of every Firebase library on or off, which an app keeps off until the person agrees where the law asks for consent. Returns a promise whose `await` gives `{enabled}`. A value that is not a boolean raises `The function "firebase.setDataCollection" takes a boolean.`.
+Turns the automatic data collection of every Firebase library on or off, which an app keeps off until the person agrees where the law asks for consent. Returns a promise whose `await` gives `{enabled}`. A value that is not a boolean raises `The function "firebase.setDataCollectionAsync" takes a boolean.`.
 
 ```lua
 local firebase = require('firebase')
 
-firebase.setDataCollection(false)
+firebase.setDataCollectionAsync(false)
 ```
 
 ## Native API
