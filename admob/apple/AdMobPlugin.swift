@@ -66,6 +66,10 @@ final class AdMobPlugin: NSObject, HaylenPlugin, BannerViewDelegate {
     private var context: HaylenPluginContext!
     private var banner: BannerView?
     private var bannerItem: HaylenOverlay.Item?
+
+    // Halts the app while the page that a tap on the banner opened covers it.
+    private var bannerCover: HaylenCover?
+
     private var interstitial: InterstitialAd?
     private var rewarded: RewardedAd?
     private var showing: FullScreenEnd?
@@ -278,10 +282,11 @@ final class AdMobPlugin: NSObject, HaylenPlugin, BannerViewDelegate {
     }
 
     func bannerViewWillPresentScreen(_ bannerView: BannerView) {
-        context.coverApp()
+        bannerCover = context.coverApp()
     }
 
     func bannerViewDidDismissScreen(_ bannerView: BannerView) {
-        context.uncoverApp()
+        bannerCover?.release()
+        bannerCover = nil
     }
 }

@@ -23,6 +23,7 @@ import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.FormError
 import com.google.android.ump.UserMessagingPlatform
+import dev.haylen.plugin.HaylenCover
 import dev.haylen.plugin.HaylenFailure
 import dev.haylen.plugin.HaylenHandlerOptions
 import dev.haylen.plugin.HaylenOverlay
@@ -38,6 +39,10 @@ class AdMobPlugin : HaylenPlugin() {
     private lateinit var context: HaylenPluginContext
     private var banner: AdView? = null
     private var bannerItem: HaylenOverlay.Item? = null
+
+    // Halts the app while the page that a tap on the banner opened covers it.
+    private var bannerCover: HaylenCover? = null
+
     private var bannerRequest: JSONObject? = null
     private var interstitial: InterstitialAd? = null
     private var rewarded: RewardedAd? = null
@@ -269,11 +274,12 @@ class AdMobPlugin : HaylenPlugin() {
         }
 
         override fun onAdOpened() {
-            context.coverApp()
+            bannerCover = context.coverApp()
         }
 
         override fun onAdClosed() {
-            context.uncoverApp()
+            bannerCover?.release()
+            bannerCover = null
         }
     }
 
