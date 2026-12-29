@@ -1,6 +1,7 @@
 #include "EosLobbies.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string>
@@ -9,12 +10,12 @@
 
 #include "Contract.hpp"
 #include "EosAttributes.hpp"
-#include "EosLobby.hpp"
+#include "EosLobbySearch.hpp"
 #include "haylen/core/ContractCallback.hpp"
 
 namespace epic_online_services_plugin {
 
-const HaylenNetMatchmakerTable EosLobbies::kTable{&EosLobbies::hostLobby, &EosLobbies::joinLobby, &EosLobbies::findLobbies};
+const HaylenNetMatchmakerTable EosLobbies::kTable{&EosLobbies::hostLobby, &EosLobbies::joinLobby, &EosLobbies::joinOrHostLobby, &EosLobbies::findLobbies};
 
 EOS_ELobbyPermissionLevel EosLobbies::readVisibility(std::uint32_t visibility) {
     switch (visibility) {
@@ -38,6 +39,21 @@ HaylenResult EosLobbies::check(HaylenError* error) const {
     return HAYLEN_RESULT_OK;
 }
 
+std::optional<EosLobby::Hosting> EosLobbies::readHosting(const HaylenNetMatchmakerLobbyOptions& options, std::string& failure) {
+    std::optional<EosAttributes> data = EosAttributes::read(options.data);
+    std::optional<EosAttributes> memberData = EosAttributes::read(options.memberData);
+    if (!data || !memberData) {
+        failure = "The data of a lobby of Epic Online Services and of its members are tables of texts, numbers and booleans.";
+        return std::nullopt;
+    }
+    if (options.maxMembers > EOS_LOBBY_MAX_LOBBY_MEMBERS) {
+        failure = "A lobby of Epic Online Services holds at most " + std::to_string(EOS_LOBBY_MAX_LOBBY_MEMBERS) + " members.";
+        return std::nullopt;
+    }
+
+    return EosLobby::Hosting{.permission = readVisibility(options.visibility), .maxMembers = options.maxMembers, .data = std::move(*data), .memberData = std::move(*memberData), .version = std::string(Contract::view(options.appVersion))};
+}
+
 HaylenResult EosLobbies::hostLobby(void* self, HaylenCallback events, const HaylenNetMatchmakerLobbyOptions* options, HaylenObject* result, HaylenError* error) {
     auto* lobbies = static_cast<EosLobbies*>(self);
     haylen::core::ContractCallback held(events);
@@ -47,22 +63,20 @@ HaylenResult EosLobbies::hostLobby(void* self, HaylenCallback events, const Hayl
             return checked;
         }
 
-        std::optional<EosAttributes> data = EosAttributes::read(options->data);
-        if (!data) {
-            return Contract::fail(error, HAYLEN_RESULT_INVALID, "The data of a lobby of Epic Online Services is a table of texts, numbers and booleans.");
-        }
-        if (options->maxMembers > EOS_LOBBY_MAX_LOBBY_MEMBERS) {
-            return Contract::fail(error, HAYLEN_RESULT_INVALID, "A lobby of Epic Online Services holds at most " + std::to_string(EOS_LOBBY_MAX_LOBBY_MEMBERS) + " members.");
+        std::string failure;
+        std::optional<EosLobby::Hosting> hosting = readHosting(*options, failure);
+        if (!hosting) {
+            return Contract::fail(error, HAYLEN_RESULT_INVALID, failure);
         }
 
         auto lobby = std::make_unique<EosLobby>(lobbies->client, std::move(held));
-        lobby->host(readVisibility(options->visibility), options->maxMembers, std::move(*data));
+        lobby->host(std::move(*hosting));
         *result = {&EosLobby::kTable, lobby.release()};
         return HAYLEN_RESULT_OK;
     });
 }
 
-HaylenResult EosLobbies::joinLobby(void* self, HaylenString lobby, HaylenCallback events, HaylenObject* result, HaylenError* error) {
+HaylenResult EosLobbies::joinLobby(void* self, HaylenString lobby, HaylenCallback events, const HaylenNetMatchmakerJoinOptions* options, HaylenObject* result, HaylenError* error) {
     auto* lobbies = static_cast<EosLobbies*>(self);
     haylen::core::ContractCallback held(events);
     return Contract::guard(error, [&]() -> HaylenResult {
@@ -76,15 +90,50 @@ HaylenResult EosLobbies::joinLobby(void* self, HaylenString lobby, HaylenCallbac
             return Contract::fail(error, HAYLEN_RESULT_INVALID, "A lobby of Epic Online Services takes the id that its host, a search or an invitation gives.");
         }
 
+        std::optional<EosAttributes> memberData = EosAttributes::read(options->memberData);
+        if (!memberData) {
+            return Contract::fail(error, HAYLEN_RESULT_INVALID, "The data of a member of a lobby of Epic Online Services is a table of texts, numbers and booleans.");
+        }
+
         auto joined = std::make_unique<EosLobby>(lobbies->client, std::move(held));
-        joined->join(id);
+        joined->join(id, std::move(*memberData), std::string(Contract::view(options->appVersion)));
         *result = {&EosLobby::kTable, joined.release()};
         return HAYLEN_RESULT_OK;
     });
 }
 
-// Every search looks in the bucket of the plugin, and the filter narrows it to the lobbies that hold its values.
-HaylenResult EosLobbies::findLobbies(void* self, HaylenVariant filter, HaylenCallback done, HaylenError* error) {
+HaylenResult EosLobbies::joinOrHostLobby(void* self, HaylenVariant filter, HaylenCallback events, const HaylenNetMatchmakerLobbyOptions* options, HaylenObject* result, HaylenError* error) {
+    auto* lobbies = static_cast<EosLobbies*>(self);
+    haylen::core::ContractCallback held(events);
+    return Contract::guard(error, [&]() -> HaylenResult {
+        const HaylenResult checked = lobbies->check(error);
+        if (checked != HAYLEN_RESULT_OK) {
+            return checked;
+        }
+
+        const std::optional<EosAttributes> wanted = EosAttributes::read(filter);
+        if (!wanted) {
+            return Contract::fail(error, HAYLEN_RESULT_INVALID, "The filter of a search of lobbies of Epic Online Services is a table of texts, numbers and booleans.");
+        }
+
+        std::string failure;
+        std::optional<EosLobby::Hosting> hosting = readHosting(*options, failure);
+        if (!hosting) {
+            return Contract::fail(error, HAYLEN_RESULT_INVALID, failure);
+        }
+
+        auto lobby = std::make_unique<EosLobby>(lobbies->client, std::move(held));
+        if (!lobby->joinOrHost(*wanted, std::move(*hosting))) {
+            return Contract::fail(error, HAYLEN_RESULT_FAILED, "Epic Online Services did not start a search of lobbies.");
+        }
+
+        *result = {&EosLobby::kTable, lobby.release()};
+        return HAYLEN_RESULT_OK;
+    });
+}
+
+// Every search looks in the bucket of the plugin for the lobbies whose players have the version of the app, and the filter narrows it to those that hold its values.
+HaylenResult EosLobbies::findLobbies(void* self, const HaylenNetMatchmakerSearchOptions* options, HaylenCallback done, HaylenError* error) {
     auto* lobbies = static_cast<EosLobbies*>(self);
     auto held = std::make_shared<haylen::core::ContractCallback>(done);
     return Contract::guard(error, [&]() -> HaylenResult {
@@ -93,84 +142,52 @@ HaylenResult EosLobbies::findLobbies(void* self, HaylenVariant filter, HaylenCal
             return checked;
         }
 
-        std::optional<EosAttributes> wanted = EosAttributes::read(filter);
+        const std::optional<EosAttributes> wanted = EosAttributes::read(options->filter);
         if (!wanted) {
             return Contract::fail(error, HAYLEN_RESULT_INVALID, "The filter of a search of lobbies of Epic Online Services is a table of texts, numbers and booleans.");
         }
 
-        EosClient& client = lobbies->client;
-        const EosApi& api = client.getApi();
-        EOS_Lobby_CreateLobbySearchOptions searchOptions{};
-        searchOptions.ApiVersion = EOS_LOBBY_CREATELOBBYSEARCH_API_LATEST;
-        searchOptions.MaxResults = kMaxResults;
-        EOS_HLobbySearch search = nullptr;
-        if (api.lobbyCreateLobbySearch(client.getInterfaces().lobby, &searchOptions, &search) != EOS_EResult::EOS_Success) {
+        const EosLobbySearch search(lobbies->client, kMaxResults);
+        if (!search.isValid()) {
             return Contract::fail(error, HAYLEN_RESULT_FAILED, "Epic Online Services did not start a search of lobbies.");
         }
 
-        // The search ends with the last holder of its handle, which a forgotten wait lets go too.
+        search.filter(*wanted, std::string(Contract::view(options->appVersion)));
         // clang-format off
-        const std::shared_ptr<EOS_LobbySearchHandle> owned(search, [functions = &api](EOS_HLobbySearch handle) {
-            functions->lobbySearchRelease(handle);
-        });
-        // clang-format on
-        const std::string bucketKey = EOS_LOBBY_SEARCH_BUCKET_ID;
-        const EosAttributes::Value bucketValue = std::string(EosLobby::kBucket);
-        const EOS_Lobby_AttributeData bucket = EosAttributes::describe(bucketKey, bucketValue);
-        EOS_LobbySearch_SetParameterOptions bucketOptions{};
-        bucketOptions.ApiVersion = EOS_LOBBYSEARCH_SETPARAMETER_API_LATEST;
-        bucketOptions.Parameter = &bucket;
-        bucketOptions.ComparisonOp = EOS_EComparisonOp::EOS_CO_EQUAL;
-        api.lobbySearchSetParameter(search, &bucketOptions);
-        wanted->filter(api, search);
-
-        EOS_LobbySearch_FindOptions findOptions{};
-        findOptions.ApiVersion = EOS_LOBBYSEARCH_FIND_API_LATEST;
-        findOptions.LocalUserId = client.getUser().product;
-        // clang-format off
-        void* waiting = client.await<EOS_LobbySearch_FindCallbackInfo>(lobbies->group, [&client, owned, held](const void* data) {
-            EOS_HLobbySearch search = owned.get();
-            const auto& found = *static_cast<const EOS_LobbySearch_FindCallbackInfo*>(data);
-            const EosApi& eos = client.getApi();
-            const bool failed = found.ResultCode != EOS_EResult::EOS_Success && found.ResultCode != EOS_EResult::EOS_NotFound;
-            EOS_LobbySearch_GetSearchResultCountOptions countOptions{};
-            countOptions.ApiVersion = EOS_LOBBYSEARCH_GETSEARCHRESULTCOUNT_API_LATEST;
-            const std::uint32_t count = failed ? 0 : eos.lobbySearchGetSearchResultCount(search, &countOptions);
+        search.find(lobbies->group, [lobbies, held](EOS_EResult ended, const EosLobbySearch& found) {
+            const EosApi& api = lobbies->client.getApi();
+            const bool failed = ended != EOS_EResult::EOS_Success && ended != EOS_EResult::EOS_NotFound;
+            const std::uint32_t count = failed ? 0 : found.getCount();
             std::vector<std::string> ids;
             std::vector<EosAttributes> datas;
             std::vector<HaylenNetMatchmakerLobbyInfo> infos;
-            ids.reserve(count);
-            datas.reserve(count);
             for (std::uint32_t index = 0; index < count; ++index) {
-                EOS_LobbySearch_CopySearchResultByIndexOptions copyOptions{};
-                copyOptions.ApiVersion = EOS_LOBBYSEARCH_COPYSEARCHRESULTBYINDEX_API_LATEST;
-                copyOptions.LobbyIndex = index;
-                EOS_HLobbyDetails details = nullptr;
-                if (eos.lobbySearchCopySearchResultByIndex(search, &copyOptions, &details) != EOS_EResult::EOS_Success) {
+                const EosLobbySearch::Details details = found.getDetails(index);
+                if (details == nullptr) {
                     continue;
                 }
 
-                EOS_LobbyDetails_CopyInfoOptions infoOptions{};
-                infoOptions.ApiVersion = EOS_LOBBYDETAILS_COPYINFO_API_LATEST;
-                EOS_LobbyDetails_Info* info = nullptr;
-                if (eos.lobbyDetailsCopyInfo(details, &infoOptions, &info) == EOS_EResult::EOS_Success && info != nullptr) {
-                    ids.emplace_back(info->LobbyId);
-                    datas.push_back(EosAttributes::load(eos, details));
+                EosLobbySearch::readInfo(api, details.get(), [&](const EOS_LobbyDetails_Info& info) {
+                    if (info.AvailableSlots == 0) {
+                        return;
+                    }
+
+                    ids.emplace_back(info.LobbyId);
+                    datas.push_back(EosAttributes::load(api, details.get()));
                     HaylenNetMatchmakerLobbyInfo entry{};
                     entry.header.type = HAYLEN_NET_MATCHMAKER_LOBBY_INFO_TYPE;
-                    entry.memberCount = info->MaxMembers - std::min(info->AvailableSlots, info->MaxMembers);
-                    entry.maxMembers = info->MaxMembers;
+                    entry.memberCount = info.MaxMembers - std::min(info.AvailableSlots, info.MaxMembers);
+                    entry.maxMembers = info.MaxMembers;
                     infos.push_back(entry);
-                    eos.lobbyDetailsInfoRelease(info);
-                }
-                eos.lobbyDetailsRelease(details);
+                });
             }
 
             for (std::size_t index = 0; index < infos.size(); ++index) {
                 infos[index].id = Contract::text(ids[index]);
                 infos[index].data = datas[index].view();
             }
-            const std::string message = failed ? "Epic Online Services did not search the lobbies: " + client.describe(found.ResultCode) + "." : "";
+
+            const std::string message = failed ? "Epic Online Services did not search the lobbies: " + lobbies->client.describe(ended) + "." : "";
             HaylenNetMatchmakerFound result{};
             result.header.type = HAYLEN_NET_MATCHMAKER_FOUND_TYPE;
             result.lobbies = infos.data();
@@ -179,7 +196,6 @@ HaylenResult EosLobbies::findLobbies(void* self, HaylenVariant filter, HaylenCal
             held->invoke(result.header);
         });
         // clang-format on
-        api.lobbySearchFind(search, &findOptions, waiting, &EosClient::complete<EOS_LobbySearch_FindCallbackInfo>);
         return HAYLEN_RESULT_OK;
     });
 }

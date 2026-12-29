@@ -18,6 +18,7 @@ set(EOS_SOURCES
     EosClient.cpp
     EosLobbies.cpp
     EosLobby.cpp
+  EosLobbySearch.cpp
     EosNetwork.cpp
     EosOverlay.cpp
     EosPeer.cpp

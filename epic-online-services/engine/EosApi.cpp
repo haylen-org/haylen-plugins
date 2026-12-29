@@ -69,6 +69,8 @@ std::string EosApi::load(const EosModule& module) {
     bind("EOS_Lobby_CreateLobby", lobbyCreateLobby);
     bind("EOS_Lobby_JoinLobbyById", lobbyJoinLobbyById);
     bind("EOS_Lobby_LeaveLobby", lobbyLeaveLobby);
+    bind("EOS_Lobby_KickMember", lobbyKickMember);
+    bind("EOS_Lobby_PromoteMember", lobbyPromoteMember);
     bind("EOS_Lobby_UpdateLobbyModification", lobbyUpdateLobbyModification);
     bind("EOS_Lobby_UpdateLobby", lobbyUpdateLobby);
     bind("EOS_Lobby_CopyLobbyDetailsHandle", lobbyCopyLobbyDetailsHandle);
@@ -88,7 +90,10 @@ std::string EosApi::load(const EosModule& module) {
     bind("EOS_LobbyModification_AddAttribute", lobbyModificationAddAttribute);
     bind("EOS_LobbyModification_RemoveAttribute", lobbyModificationRemoveAttribute);
     bind("EOS_LobbyModification_AddMemberAttribute", lobbyModificationAddMemberAttribute);
+    bind("EOS_LobbyModification_RemoveMemberAttribute", lobbyModificationRemoveMemberAttribute);
+    bind("EOS_LobbyModification_SetPermissionLevel", lobbyModificationSetPermissionLevel);
     bind("EOS_LobbyModification_Release", lobbyModificationRelease);
+    bind("EOS_LobbySearch_SetLobbyId", lobbySearchSetLobbyId);
     bind("EOS_LobbySearch_SetParameter", lobbySearchSetParameter);
     bind("EOS_LobbySearch_Find", lobbySearchFind);
     bind("EOS_LobbySearch_GetSearchResultCount", lobbySearchGetSearchResultCount);
@@ -101,6 +106,9 @@ std::string EosApi::load(const EosModule& module) {
     bind("EOS_LobbyDetails_GetMemberByIndex", lobbyDetailsGetMemberByIndex);
     bind("EOS_LobbyDetails_GetAttributeCount", lobbyDetailsGetAttributeCount);
     bind("EOS_LobbyDetails_CopyAttributeByIndex", lobbyDetailsCopyAttributeByIndex);
+    bind("EOS_LobbyDetails_CopyAttributeByKey", lobbyDetailsCopyAttributeByKey);
+    bind("EOS_LobbyDetails_GetMemberAttributeCount", lobbyDetailsGetMemberAttributeCount);
+    bind("EOS_LobbyDetails_CopyMemberAttributeByIndex", lobbyDetailsCopyMemberAttributeByIndex);
     bind("EOS_LobbyDetails_CopyMemberAttributeByKey", lobbyDetailsCopyMemberAttributeByKey);
     bind("EOS_LobbyDetails_Release", lobbyDetailsRelease);
     bind("EOS_Achievements_QueryDefinitions", achievementsQueryDefinitions);

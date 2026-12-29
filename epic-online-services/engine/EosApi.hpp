@@ -73,6 +73,8 @@ struct EosApi {
     decltype(&::EOS_Lobby_CreateLobby) lobbyCreateLobby = nullptr;
     decltype(&::EOS_Lobby_JoinLobbyById) lobbyJoinLobbyById = nullptr;
     decltype(&::EOS_Lobby_LeaveLobby) lobbyLeaveLobby = nullptr;
+    decltype(&::EOS_Lobby_KickMember) lobbyKickMember = nullptr;
+    decltype(&::EOS_Lobby_PromoteMember) lobbyPromoteMember = nullptr;
     decltype(&::EOS_Lobby_UpdateLobbyModification) lobbyUpdateLobbyModification = nullptr;
     decltype(&::EOS_Lobby_UpdateLobby) lobbyUpdateLobby = nullptr;
     decltype(&::EOS_Lobby_CopyLobbyDetailsHandle) lobbyCopyLobbyDetailsHandle = nullptr;
@@ -92,7 +94,10 @@ struct EosApi {
     decltype(&::EOS_LobbyModification_AddAttribute) lobbyModificationAddAttribute = nullptr;
     decltype(&::EOS_LobbyModification_RemoveAttribute) lobbyModificationRemoveAttribute = nullptr;
     decltype(&::EOS_LobbyModification_AddMemberAttribute) lobbyModificationAddMemberAttribute = nullptr;
+    decltype(&::EOS_LobbyModification_RemoveMemberAttribute) lobbyModificationRemoveMemberAttribute = nullptr;
+    decltype(&::EOS_LobbyModification_SetPermissionLevel) lobbyModificationSetPermissionLevel = nullptr;
     decltype(&::EOS_LobbyModification_Release) lobbyModificationRelease = nullptr;
+    decltype(&::EOS_LobbySearch_SetLobbyId) lobbySearchSetLobbyId = nullptr;
     decltype(&::EOS_LobbySearch_SetParameter) lobbySearchSetParameter = nullptr;
     decltype(&::EOS_LobbySearch_Find) lobbySearchFind = nullptr;
     decltype(&::EOS_LobbySearch_GetSearchResultCount) lobbySearchGetSearchResultCount = nullptr;
@@ -105,6 +110,9 @@ struct EosApi {
     decltype(&::EOS_LobbyDetails_GetMemberByIndex) lobbyDetailsGetMemberByIndex = nullptr;
     decltype(&::EOS_LobbyDetails_GetAttributeCount) lobbyDetailsGetAttributeCount = nullptr;
     decltype(&::EOS_LobbyDetails_CopyAttributeByIndex) lobbyDetailsCopyAttributeByIndex = nullptr;
+    decltype(&::EOS_LobbyDetails_CopyAttributeByKey) lobbyDetailsCopyAttributeByKey = nullptr;
+    decltype(&::EOS_LobbyDetails_GetMemberAttributeCount) lobbyDetailsGetMemberAttributeCount = nullptr;
+    decltype(&::EOS_LobbyDetails_CopyMemberAttributeByIndex) lobbyDetailsCopyMemberAttributeByIndex = nullptr;
     decltype(&::EOS_LobbyDetails_CopyMemberAttributeByKey) lobbyDetailsCopyMemberAttributeByKey = nullptr;
     decltype(&::EOS_LobbyDetails_Release) lobbyDetailsRelease = nullptr;
     decltype(&::EOS_Achievements_QueryDefinitions) achievementsQueryDefinitions = nullptr;

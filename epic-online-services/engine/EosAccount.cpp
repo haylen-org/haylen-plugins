@@ -117,12 +117,8 @@ void EosAccount::loginEpic(EOS_ELoginCredentialType type, const char* id, const 
     // clang-format off
     void* pending = client.await<EOS_Auth_LoginCallbackInfo>(group, [this](const void* data) {
         const auto& login = *static_cast<const EOS_Auth_LoginCallbackInfo*>(data);
-        if (login.ResultCode == EOS_EResult::EOS_Canceled) {
-            answer(HAYLEN_NET_AUTHENTICATOR_OUTCOME_CANCELLED, "");
-            return;
-        }
         if (login.ResultCode != EOS_EResult::EOS_Success) {
-            answer(HAYLEN_NET_AUTHENTICATOR_OUTCOME_FAILED, "The Epic account did not sign in: " + client.describe(login.ResultCode) + ".");
+            fail(login.ResultCode, "The Epic account did not sign in: " + client.describe(login.ResultCode) + ".");
             return;
         }
 
@@ -132,7 +128,7 @@ void EosAccount::loginEpic(EOS_ELoginCredentialType type, const char* id, const 
         tokenOptions.AccountId = epic;
         EOS_Auth_IdToken* idToken = nullptr;
         if (client.getApi().authCopyIdToken(client.getInterfaces().auth, &tokenOptions, &idToken) != EOS_EResult::EOS_Success || idToken == nullptr) {
-            answer(HAYLEN_NET_AUTHENTICATOR_OUTCOME_FAILED, "Epic Online Services gave no ID token for the Epic account.");
+            answer("failed", "Epic Online Services gave no ID token for the Epic account.");
             return;
         }
 
@@ -153,7 +149,7 @@ void EosAccount::createDevice() {
     void* pending = client.await<EOS_Connect_CreateDeviceIdCallbackInfo>(group, [this](const void* data) {
         const auto& created = *static_cast<const EOS_Connect_CreateDeviceIdCallbackInfo*>(data);
         if (created.ResultCode != EOS_EResult::EOS_Success && created.ResultCode != EOS_EResult::EOS_DuplicateNotAllowed) {
-            answer(HAYLEN_NET_AUTHENTICATOR_OUTCOME_FAILED, "Epic Online Services did not make the account of the device: " + client.describe(created.ResultCode) + ".");
+            fail(created.ResultCode, "Epic Online Services did not make the account of the device: " + client.describe(created.ResultCode) + ".");
             return;
         }
 
@@ -184,7 +180,7 @@ void EosAccount::connect(EOS_EExternalCredentialType type, const std::string& to
             return;
         }
         if (login.ResultCode != EOS_EResult::EOS_InvalidUser || login.ContinuanceToken == nullptr) {
-            answer(HAYLEN_NET_AUTHENTICATOR_OUTCOME_FAILED, "The user did not sign in to the services of the game: " + client.describe(login.ResultCode) + ".");
+            fail(login.ResultCode, "The user did not sign in to the services of the game: " + client.describe(login.ResultCode) + ".");
             return;
         }
 
@@ -194,7 +190,7 @@ void EosAccount::connect(EOS_EExternalCredentialType type, const std::string& to
         void* creating = client.await<EOS_Connect_CreateUserCallbackInfo>(group, [this, displayName](const void* result) {
             const auto& created = *static_cast<const EOS_Connect_CreateUserCallbackInfo*>(result);
             if (created.ResultCode != EOS_EResult::EOS_Success) {
-                answer(HAYLEN_NET_AUTHENTICATOR_OUTCOME_FAILED, "Epic Online Services did not make the product user: " + client.describe(created.ResultCode) + ".");
+                fail(created.ResultCode, "Epic Online Services did not make the product user: " + client.describe(created.ResultCode) + ".");
                 return;
             }
 
@@ -210,7 +206,7 @@ void EosAccount::connect(EOS_EExternalCredentialType type, const std::string& to
 void EosAccount::finish(EOS_ProductUserId product, const std::string& displayName) {
     if (epic == nullptr) {
         client.setUser({nullptr, product, client.toText(product), displayName});
-        answer(HAYLEN_NET_AUTHENTICATOR_OUTCOME_SIGNED_IN, "");
+        answer("", "");
         return;
     }
 
@@ -236,14 +232,48 @@ void EosAccount::name(EOS_ProductUserId product) {
         }
 
         client.setUser({epic, product, client.toText(product), displayName});
-        answer(HAYLEN_NET_AUTHENTICATOR_OUTCOME_SIGNED_IN, "");
+        answer("", "");
     });
     // clang-format on
     client.getApi().userInfoQueryUserInfo(client.getInterfaces().userInfo, &options, pending, &EosClient::complete<EOS_UserInfo_QueryUserInfoCallbackInfo>);
 }
 
+// The person that closes the page of Epic turned the sign-in down, which needs no sentence.
+void EosAccount::fail(EOS_EResult result, const std::string& message) {
+    const std::string_view code = getCode(result);
+    answer(code, code == "cancelled" ? "" : message);
+}
+
+// What an app does about a sign-in that failed follows the code of the engine.
+std::string_view EosAccount::getCode(EOS_EResult result) {
+    switch (result) {
+    case EOS_EResult::EOS_Canceled:
+        return "cancelled";
+    case EOS_EResult::EOS_NoConnection:
+    case EOS_EResult::EOS_TimedOut:
+    case EOS_EResult::EOS_ServiceFailure:
+    case EOS_EResult::EOS_Connect_ExternalServiceUnavailable:
+        return "offline";
+    case EOS_EResult::EOS_AccessDenied:
+    case EOS_EResult::EOS_Auth_AccountLocked:
+    case EOS_EResult::EOS_Auth_AccountNotActive:
+    case EOS_EResult::EOS_Auth_AccountFeatureRestricted:
+    case EOS_EResult::EOS_Auth_ParentalControls:
+    case EOS_EResult::EOS_Auth_ExternalAuthRestricted:
+        return "refused";
+    case EOS_EResult::EOS_InvalidAuth:
+    case EOS_EResult::EOS_Auth_Expired:
+    case EOS_EResult::EOS_Auth_InvalidRefreshToken:
+    case EOS_EResult::EOS_Auth_ExternalAuthExpired:
+    case EOS_EResult::EOS_Connect_AuthExpired:
+        return "sessionExpired";
+    default:
+        return "failed";
+    }
+}
+
 // A sign-in that succeeds hands over the ID token of the product user as the ticket.
-void EosAccount::answer(std::uint32_t outcome, const std::string& message) {
+void EosAccount::answer(std::string_view code, const std::string& message) {
     const std::shared_ptr<haylen::core::ContractCallback> done = std::exchange(waiting, nullptr);
     if (done == nullptr) {
         return;
@@ -251,7 +281,8 @@ void EosAccount::answer(std::uint32_t outcome, const std::string& message) {
 
     std::string ticket;
     const EosClient::User& user = client.getUser();
-    if (outcome == HAYLEN_NET_AUTHENTICATOR_OUTCOME_SIGNED_IN) {
+    const bool signedIn = code.empty();
+    if (signedIn) {
         EOS_Connect_CopyIdTokenOptions options{};
         options.ApiVersion = EOS_CONNECT_COPYIDTOKEN_API_LATEST;
         options.LocalUserId = user.product;
@@ -262,13 +293,12 @@ void EosAccount::answer(std::uint32_t outcome, const std::string& message) {
         }
     }
 
-    const bool signedIn = outcome == HAYLEN_NET_AUTHENTICATOR_OUTCOME_SIGNED_IN;
     HaylenNetAuthenticatorSignIn result{};
     result.header.type = HAYLEN_NET_AUTHENTICATOR_SIGN_IN_TYPE;
-    result.outcome = outcome;
     result.account = Contract::text(signedIn ? user.id : std::string_view());
     result.name = Contract::text(signedIn ? user.name : std::string_view());
     result.ticket = {ticket.data(), ticket.size()};
+    result.code = Contract::text(code);
     result.message = Contract::text(message);
     client.protect("The listener of a sign-in", [&]() { done->invoke(result.header); });
 }
@@ -388,7 +418,7 @@ HaylenResult EosAccount::signIn(void* self, HaylenVariant options, HaylenCallbac
 HaylenResult EosAccount::signOut(void* self, HaylenError*) {
     auto* account = static_cast<EosAccount*>(self);
     account->client.forget(account->group);
-    account->answer(HAYLEN_NET_AUTHENTICATOR_OUTCOME_CANCELLED, "");
+    account->answer("cancelled", "");
     if (!account->client.isRunning()) {
         return HAYLEN_RESULT_OK;
     }

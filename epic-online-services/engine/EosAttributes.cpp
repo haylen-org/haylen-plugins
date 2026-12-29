@@ -44,16 +44,73 @@ EosAttributes EosAttributes::load(const EosApi& api, EOS_HLobbyDetails details) 
             continue;
         }
 
-        if (attribute->Data != nullptr && attribute->Data->Key != nullptr) {
-            std::optional<Value> entry = readAttribute(*attribute->Data);
-            if (entry) {
-                attributes.entries.insert_or_assign(attribute->Data->Key, std::move(*entry));
-            }
-        }
-        api.lobbyAttributeRelease(attribute);
+        attributes.take(api, attribute);
     }
 
     return attributes;
+}
+
+EosAttributes EosAttributes::loadMember(const EosApi& api, EOS_HLobbyDetails details, EOS_ProductUserId member) {
+    EosAttributes attributes;
+    EOS_LobbyDetails_GetMemberAttributeCountOptions countOptions{};
+    countOptions.ApiVersion = EOS_LOBBYDETAILS_GETMEMBERATTRIBUTECOUNT_API_LATEST;
+    countOptions.TargetUserId = member;
+    const std::uint32_t count = api.lobbyDetailsGetMemberAttributeCount(details, &countOptions);
+    for (std::uint32_t index = 0; index < count; ++index) {
+        EOS_LobbyDetails_CopyMemberAttributeByIndexOptions copyOptions{};
+        copyOptions.ApiVersion = EOS_LOBBYDETAILS_COPYMEMBERATTRIBUTEBYINDEX_API_LATEST;
+        copyOptions.TargetUserId = member;
+        copyOptions.AttrIndex = index;
+        EOS_Lobby_Attribute* attribute = nullptr;
+        if (api.lobbyDetailsCopyMemberAttributeByIndex(details, &copyOptions, &attribute) == EOS_EResult::EOS_Success && attribute != nullptr) {
+            attributes.take(api, attribute);
+        }
+    }
+
+    return attributes;
+}
+
+void EosAttributes::take(const EosApi& api, EOS_Lobby_Attribute* attribute) {
+    if (attribute->Data != nullptr && attribute->Data->Key != nullptr && !std::string_view(attribute->Data->Key).starts_with(kPrefix)) {
+        std::optional<Value> entry = readAttribute(*attribute->Data);
+        if (entry) {
+            entries.insert_or_assign(attribute->Data->Key, std::move(*entry));
+        }
+    }
+
+    api.lobbyAttributeRelease(attribute);
+}
+
+std::optional<EosAttributes::Value> EosAttributes::find(const EosApi& api, EOS_HLobbyDetails details, const std::string& key) {
+    EOS_LobbyDetails_CopyAttributeByKeyOptions options{};
+    options.ApiVersion = EOS_LOBBYDETAILS_COPYATTRIBUTEBYKEY_API_LATEST;
+    options.AttrKey = key.c_str();
+    EOS_Lobby_Attribute* attribute = nullptr;
+    if (api.lobbyDetailsCopyAttributeByKey(details, &options, &attribute) != EOS_EResult::EOS_Success || attribute == nullptr) {
+        return std::nullopt;
+    }
+
+    std::optional<Value> found = attribute->Data != nullptr ? readAttribute(*attribute->Data) : std::nullopt;
+    api.lobbyAttributeRelease(attribute);
+    return found;
+}
+
+void EosAttributes::set(const EosApi& api, EOS_HLobbyModification modification, const std::string& key, const Value& value) {
+    const EOS_Lobby_AttributeData data = describe(key, value);
+    EOS_LobbyModification_AddAttributeOptions options{};
+    options.ApiVersion = EOS_LOBBYMODIFICATION_ADDATTRIBUTE_API_LATEST;
+    options.Attribute = &data;
+    options.Visibility = EOS_ELobbyAttributeVisibility::EOS_LAT_PUBLIC;
+    api.lobbyModificationAddAttribute(modification, &options);
+}
+
+void EosAttributes::require(const EosApi& api, EOS_HLobbySearch search, const std::string& key, const Value& value) {
+    const EOS_Lobby_AttributeData data = describe(key, value);
+    EOS_LobbySearch_SetParameterOptions options{};
+    options.ApiVersion = EOS_LOBBYSEARCH_SETPARAMETER_API_LATEST;
+    options.Parameter = &data;
+    options.ComparisonOp = EOS_EComparisonOp::EOS_CO_EQUAL;
+    api.lobbySearchSetParameter(search, &options);
 }
 
 void EosAttributes::write(const EosApi& api, EOS_HLobbyModification modification, const EosAttributes& previous) const {
@@ -69,23 +126,35 @@ void EosAttributes::write(const EosApi& api, EOS_HLobbyModification modification
     }
 
     for (const auto& [key, value] : entries) {
+        set(api, modification, key, value);
+    }
+}
+
+void EosAttributes::writeMember(const EosApi& api, EOS_HLobbyModification modification, const EosAttributes& previous) const {
+    for (const auto& [key, value] : previous.entries) {
+        if (entries.contains(key)) {
+            continue;
+        }
+
+        EOS_LobbyModification_RemoveMemberAttributeOptions options{};
+        options.ApiVersion = EOS_LOBBYMODIFICATION_REMOVEMEMBERATTRIBUTE_API_LATEST;
+        options.Key = key.c_str();
+        api.lobbyModificationRemoveMemberAttribute(modification, &options);
+    }
+
+    for (const auto& [key, value] : entries) {
         const EOS_Lobby_AttributeData data = describe(key, value);
-        EOS_LobbyModification_AddAttributeOptions options{};
-        options.ApiVersion = EOS_LOBBYMODIFICATION_ADDATTRIBUTE_API_LATEST;
+        EOS_LobbyModification_AddMemberAttributeOptions options{};
+        options.ApiVersion = EOS_LOBBYMODIFICATION_ADDMEMBERATTRIBUTE_API_LATEST;
         options.Attribute = &data;
         options.Visibility = EOS_ELobbyAttributeVisibility::EOS_LAT_PUBLIC;
-        api.lobbyModificationAddAttribute(modification, &options);
+        api.lobbyModificationAddMemberAttribute(modification, &options);
     }
 }
 
 void EosAttributes::filter(const EosApi& api, EOS_HLobbySearch search) const {
     for (const auto& [key, value] : entries) {
-        const EOS_Lobby_AttributeData data = describe(key, value);
-        EOS_LobbySearch_SetParameterOptions options{};
-        options.ApiVersion = EOS_LOBBYSEARCH_SETPARAMETER_API_LATEST;
-        options.Parameter = &data;
-        options.ComparisonOp = EOS_EComparisonOp::EOS_CO_EQUAL;
-        api.lobbySearchSetParameter(search, &options);
+        require(api, search, key, value);
     }
 }
 

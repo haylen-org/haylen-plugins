@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "EosClient.hpp"
 #include "EpicOnlineServicesBridge.hpp"
@@ -45,7 +46,9 @@ class EosAccount final {
     void connect(EOS_EExternalCredentialType type, const std::string& token, const std::string& displayName);
     void name(EOS_ProductUserId product);
     void finish(EOS_ProductUserId product, const std::string& displayName);
-    void answer(std::uint32_t outcome, const std::string& message);
+    void answer(std::string_view code, const std::string& message);
+    void fail(EOS_EResult result, const std::string& message);
+    [[nodiscard]] static std::string_view getCode(EOS_EResult result);
 
     static void EOS_CALL onExpiring(const EOS_Connect_AuthExpirationCallbackInfo* info);
     static void EOS_CALL onStatus(const EOS_Connect_LoginStatusChangedCallbackInfo* info);

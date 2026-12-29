@@ -1,28 +1,35 @@
 #include "EosLobby.hpp"
 
-#include <functional>
-#include <optional>
+#include <cstdint>
 #include <utility>
+#include <variant>
 
 #include "Contract.hpp"
+#include "EosLobbySearch.hpp"
 
 namespace epic_online_services_plugin {
 
-const HaylenNetLobbyTable EosLobby::kTable{&EosLobby::setData, &EosLobby::release};
+const HaylenNetLobbyTable EosLobby::kTable{&EosLobby::setData, &EosLobby::setMemberData, &EosLobby::removeMember, &EosLobby::transferOwnership, &EosLobby::setLocked, &EosLobby::release};
 
 EosLobby::EosLobby(EosClient& value, haylen::core::ContractCallback callback) : client(value), events(std::move(callback)), group(value.createGroup()) {}
 
-// The owner of a new lobby writes its data and its own name before the holder hears that it entered.
-void EosLobby::host(EOS_ELobbyPermissionLevel permission, std::uint32_t members, EosAttributes values) {
-    data = std::move(values);
+void EosLobby::host(Hosting options) {
+    version = options.version;
+    memberData = options.memberData;
+    hosting = std::move(options);
+    create();
+}
+
+// The owner of a new lobby writes its data, its version and its own name before the holder hears that it entered.
+void EosLobby::create() {
     EOS_Lobby_CreateLobbyOptions options{};
     options.ApiVersion = EOS_LOBBY_CREATELOBBY_API_LATEST;
     options.LocalUserId = client.getUser().product;
-    options.MaxLobbyMembers = members;
-    options.PermissionLevel = permission;
-    options.bPresenceEnabled = permission == EOS_ELobbyPermissionLevel::EOS_LPL_INVITEONLY ? EOS_FALSE : EOS_TRUE;
+    options.MaxLobbyMembers = hosting->maxMembers;
+    options.PermissionLevel = hosting->permission;
+    options.bPresenceEnabled = hosting->permission == EOS_ELobbyPermissionLevel::EOS_LPL_INVITEONLY ? EOS_FALSE : EOS_TRUE;
     options.bAllowInvites = EOS_TRUE;
-    options.BucketId = kBucket;
+    options.BucketId = EosLobbySearch::kBucket;
     options.bDisableHostMigration = EOS_FALSE;
     options.bEnableRTCRoom = EOS_FALSE;
     options.bEnableJoinById = EOS_TRUE;
@@ -30,19 +37,91 @@ void EosLobby::host(EOS_ELobbyPermissionLevel permission, std::uint32_t members,
     void* waiting = client.await<EOS_Lobby_CreateLobbyCallbackInfo>(group, [this](const void* result) {
         const auto& created = *static_cast<const EOS_Lobby_CreateLobbyCallbackInfo*>(result);
         if (created.ResultCode != EOS_EResult::EOS_Success || created.LobbyId == nullptr) {
-            report(HAYLEN_NET_LOBBY_EVENT_KIND_FAILED, nullptr, "Epic Online Services did not create the lobby: " + client.describe(created.ResultCode) + ".");
+            report(HAYLEN_NET_LOBBY_EVENT_KIND_FAILED, nullptr, {.message = "Epic Online Services did not create the lobby: " + client.describe(created.ResultCode) + "."});
             return;
         }
 
         id = created.LobbyId;
-        const EosAttributes none;
-        update(&none, [this]() { enter(); });
+        writeMember({}, [this](const EosApi& api, EOS_HLobbyModification modification) {
+            hosting->data.write(api, modification, {});
+            EosAttributes::set(api, modification, EosAttributes::kVersionKey, version);
+            EosAttributes::set(api, modification, EosAttributes::kLockedKey, false);
+            EosAttributes::set(api, modification, EosAttributes::kPermissionKey, static_cast<std::int64_t>(hosting->permission));
+        }, [this]() { enter(); });
     });
     // clang-format on
     client.getApi().lobbyCreateLobby(client.getInterfaces().lobby, &options, waiting, &EosClient::complete<EOS_Lobby_CreateLobbyCallbackInfo>);
 }
 
-void EosLobby::join(const std::string& lobby) {
+void EosLobby::join(const std::string& lobby, EosAttributes memberValues, std::string appVersion) {
+    memberData = std::move(memberValues);
+    version = std::move(appVersion);
+    check(lobby);
+}
+
+// A lobby that filled up or closed since the search gives way to the next one.
+bool EosLobby::joinOrHost(const EosAttributes& filter, Hosting options) {
+    version = options.version;
+    memberData = options.memberData;
+    hosting = std::move(options);
+    searching = true;
+    const EosLobbySearch search(client, kMaxCandidates);
+    if (!search.isValid()) {
+        return false;
+    }
+
+    search.filter(filter, version);
+    // clang-format off
+    search.find(group, [this](EOS_EResult result, const EosLobbySearch& found) {
+        const std::uint32_t count = result == EOS_EResult::EOS_Success ? found.getCount() : 0;
+        for (std::uint32_t index = count; index > 0; --index) {
+            const EosLobbySearch::Details candidate = found.getDetails(index - 1);
+            if (candidate != nullptr && !findRefusal(candidate.get())) {
+                EosLobbySearch::readInfo(client.getApi(), candidate.get(), [this](const EOS_LobbyDetails_Info& info) { candidates.emplace_back(info.LobbyId); });
+            }
+        }
+
+        tryNext();
+    });
+    // clang-format on
+    return true;
+}
+
+void EosLobby::tryNext() {
+    if (candidates.empty()) {
+        searching = false;
+        create();
+        return;
+    }
+
+    const std::string lobby = std::move(candidates.back());
+    candidates.pop_back();
+    ask(lobby);
+}
+
+// The version and the lock of a lobby are attributes that a search by its id shows before the user joins, so nobody inside sees a player come and go who may not stay. A search shows no lobby that only its id opens, which the user joins and leaves again when it may not stay.
+void EosLobby::check(const std::string& lobby) {
+    const EosLobbySearch search(client, 1);
+    if (!search.isValid()) {
+        ask(lobby);
+        return;
+    }
+
+    search.setLobby(lobby);
+    // clang-format off
+    search.find(group, [this, lobby](EOS_EResult result, const EosLobbySearch& found) {
+        const EosLobbySearch::Details known = result == EOS_EResult::EOS_Success && found.getCount() > 0 ? found.getDetails(0) : nullptr;
+        const std::optional<Refusal> refusal = known != nullptr ? findRefusal(known.get()) : std::nullopt;
+        if (refusal) {
+            refuse(*refusal);
+        } else {
+            ask(lobby);
+        }
+    });
+    // clang-format on
+}
+
+void EosLobby::ask(const std::string& lobby) {
     EOS_Lobby_JoinLobbyByIdOptions options{};
     options.ApiVersion = EOS_LOBBY_JOINLOBBYBYID_API_LATEST;
     options.LobbyId = lobby.c_str();
@@ -52,16 +131,66 @@ void EosLobby::join(const std::string& lobby) {
     void* waiting = client.await<EOS_Lobby_JoinLobbyByIdCallbackInfo>(group, [this, lobby](const void* result) {
         const auto& joined = *static_cast<const EOS_Lobby_JoinLobbyByIdCallbackInfo*>(result);
         if (joined.ResultCode != EOS_EResult::EOS_Success) {
-            report(HAYLEN_NET_LOBBY_EVENT_KIND_FAILED, nullptr, "The lobby is full, closed or no longer there: " + client.describe(joined.ResultCode) + ".");
+            refuse(describe(joined.ResultCode));
             return;
         }
 
         id = lobby;
-        update(nullptr, nullptr);
+        reload();
+        std::optional<Refusal> refusal = details != nullptr ? findRefusal(details) : std::nullopt;
+        if (refusal && refusal->code != HAYLEN_NET_FAILURE_CODE_LOBBY_FULL) {
+            leave();
+            refuse(std::move(*refusal));
+            return;
+        }
+
+        searching = false;
+        writeMember({}, nullptr, nullptr);
         enter();
     });
     // clang-format on
     client.getApi().lobbyJoinLobbyById(client.getInterfaces().lobby, &options, waiting, &EosClient::complete<EOS_Lobby_JoinLobbyByIdCallbackInfo>);
+}
+
+// A search goes on with the next lobby, and a join tells its holder why it failed.
+void EosLobby::refuse(Refusal refusal) {
+    if (searching) {
+        tryNext();
+        return;
+    }
+
+    report(HAYLEN_NET_LOBBY_EVENT_KIND_FAILED, nullptr, refusal);
+}
+
+std::optional<EosLobby::Refusal> EosLobby::findRefusal(EOS_HLobbyDetails found) const {
+    const EosApi& api = client.getApi();
+    if (EosAttributes::find(api, found, EosAttributes::kVersionKey) != EosAttributes::Value(version)) {
+        return Refusal{.code = HAYLEN_NET_FAILURE_CODE_VERSION_MISMATCH, .message = "The players of the lobby have another version of the app. Update the app on every device."};
+    }
+    if (EosAttributes::find(api, found, EosAttributes::kLockedKey) == EosAttributes::Value(true)) {
+        return Refusal{.code = HAYLEN_NET_FAILURE_CODE_LOBBY_LOCKED, .message = "The owner of the lobby locked it."};
+    }
+
+    bool full = false;
+    // clang-format off
+    EosLobbySearch::readInfo(api, found, [&full](const EOS_LobbyDetails_Info& info) { full = info.AvailableSlots == 0; });
+    // clang-format on
+    if (full) {
+        return Refusal{.code = HAYLEN_NET_FAILURE_CODE_LOBBY_FULL, .message = "The lobby is full."};
+    }
+
+    return std::nullopt;
+}
+
+EosLobby::Refusal EosLobby::describe(EOS_EResult result) const {
+    switch (result) {
+    case EOS_EResult::EOS_NotFound:
+        return {.code = HAYLEN_NET_FAILURE_CODE_NOT_FOUND, .message = "The lobby is no longer there."};
+    case EOS_EResult::EOS_Lobby_TooManyPlayers:
+        return {.code = HAYLEN_NET_FAILURE_CODE_LOBBY_FULL, .message = "The lobby is full."};
+    default:
+        return {.message = "Epic Online Services did not let the user into the lobby: " + client.describe(result) + "."};
+    }
 }
 
 // The holder hears that the user entered, then the owner, then every member with the user among them.
@@ -69,7 +198,7 @@ void EosLobby::enter() {
     entered = true;
     listen();
     reload();
-    report(HAYLEN_NET_LOBBY_EVENT_KIND_ENTERED);
+    report(HAYLEN_NET_LOBBY_EVENT_KIND_ENTERED, client.getUser().product);
     owner = getOwner();
     report(HAYLEN_NET_LOBBY_EVENT_KIND_OWNER_CHANGED, owner);
     if (details == nullptr) {
@@ -92,6 +221,9 @@ void EosLobby::listen() {
     EOS_Lobby_AddNotifyLobbyUpdateReceivedOptions updateOptions{};
     updateOptions.ApiVersion = EOS_LOBBY_ADDNOTIFYLOBBYUPDATERECEIVED_API_LATEST;
     lobbyUpdates = api.lobbyAddNotifyLobbyUpdateReceived(client.getInterfaces().lobby, &updateOptions, this, &EosLobby::onLobbyUpdated);
+    EOS_Lobby_AddNotifyLobbyMemberUpdateReceivedOptions memberOptions{};
+    memberOptions.ApiVersion = EOS_LOBBY_ADDNOTIFYLOBBYMEMBERUPDATERECEIVED_API_LATEST;
+    memberUpdates = api.lobbyAddNotifyLobbyMemberUpdateReceived(client.getInterfaces().lobby, &memberOptions, this, &EosLobby::onMemberUpdated);
     EOS_Lobby_AddNotifyLobbyMemberStatusReceivedOptions statusOptions{};
     statusOptions.ApiVersion = EOS_LOBBY_ADDNOTIFYLOBBYMEMBERSTATUSRECEIVED_API_LATEST;
     memberStatuses = api.lobbyAddNotifyLobbyMemberStatusReceived(client.getInterfaces().lobby, &statusOptions, this, &EosLobby::onMemberStatus);
@@ -107,6 +239,9 @@ void EosLobby::forget() {
     if (lobbyUpdates != EOS_INVALID_NOTIFICATIONID) {
         client.getApi().lobbyRemoveNotifyLobbyUpdateReceived(client.getInterfaces().lobby, std::exchange(lobbyUpdates, EOS_INVALID_NOTIFICATIONID));
     }
+    if (memberUpdates != EOS_INVALID_NOTIFICATIONID) {
+        client.getApi().lobbyRemoveNotifyLobbyMemberUpdateReceived(client.getInterfaces().lobby, std::exchange(memberUpdates, EOS_INVALID_NOTIFICATIONID));
+    }
     if (memberStatuses != EOS_INVALID_NOTIFICATIONID) {
         client.getApi().lobbyRemoveNotifyLobbyMemberStatusReceived(client.getInterfaces().lobby, std::exchange(memberStatuses, EOS_INVALID_NOTIFICATIONID));
     }
@@ -115,8 +250,8 @@ void EosLobby::forget() {
     }
 }
 
-// Writes the name of the user into its member attribute and, for the owner, the data of the lobby in place of `previous`, and calls `done` once the service took the change or refused it.
-void EosLobby::update(const EosAttributes* previous, std::function<void()> done) {
+// Writes a change of the lobby, reads it back once the service took it or refused it, and then calls `done`.
+void EosLobby::update(const Write& write, std::function<void()> done) {
     const EosApi& api = client.getApi();
     EOS_Lobby_UpdateLobbyModificationOptions modificationOptions{};
     modificationOptions.ApiVersion = EOS_LOBBY_UPDATELOBBYMODIFICATION_API_LATEST;
@@ -130,23 +265,15 @@ void EosLobby::update(const EosAttributes* previous, std::function<void()> done)
         return;
     }
 
-    if (previous != nullptr) {
-        data.write(api, modification, *previous);
-    }
-    const std::string key = kNameKey;
-    const EosAttributes::Value value = client.getUser().name;
-    const EOS_Lobby_AttributeData name = EosAttributes::describe(key, value);
-    EOS_LobbyModification_AddMemberAttributeOptions memberOptions{};
-    memberOptions.ApiVersion = EOS_LOBBYMODIFICATION_ADDMEMBERATTRIBUTE_API_LATEST;
-    memberOptions.Attribute = &name;
-    memberOptions.Visibility = EOS_ELobbyAttributeVisibility::EOS_LAT_PUBLIC;
-    api.lobbyModificationAddMemberAttribute(modification, &memberOptions);
-
+    write(api, modification);
     EOS_Lobby_UpdateLobbyOptions updateOptions{};
     updateOptions.ApiVersion = EOS_LOBBY_UPDATELOBBY_API_LATEST;
     updateOptions.LobbyModificationHandle = modification;
     // clang-format off
-    void* waiting = client.await<EOS_Lobby_UpdateLobbyCallbackInfo>(group, [done = std::move(done)](const void*) {
+    void* waiting = client.await<EOS_Lobby_UpdateLobbyCallbackInfo>(group, [this, done = std::move(done)](const void*) {
+        if (entered) {
+            refresh();
+        }
         if (done) {
             done();
         }
@@ -154,6 +281,26 @@ void EosLobby::update(const EosAttributes* previous, std::function<void()> done)
     // clang-format on
     api.lobbyUpdateLobby(client.getInterfaces().lobby, &updateOptions, waiting, &EosClient::complete<EOS_Lobby_UpdateLobbyCallbackInfo>);
     api.lobbyModificationRelease(modification);
+}
+
+// The user writes its name, which the services show only by id, and its data into attributes of its own, with what else the same change of the lobby writes.
+void EosLobby::writeMember(const EosAttributes& previous, const Write& also, std::function<void()> done) {
+    // clang-format off
+    update([this, &previous, &also](const EosApi& api, EOS_HLobbyModification modification) {
+        const std::string key = kNameKey;
+        const EosAttributes::Value value = client.getUser().name;
+        const EOS_Lobby_AttributeData name = EosAttributes::describe(key, value);
+        EOS_LobbyModification_AddMemberAttributeOptions options{};
+        options.ApiVersion = EOS_LOBBYMODIFICATION_ADDMEMBERATTRIBUTE_API_LATEST;
+        options.Attribute = &name;
+        options.Visibility = EOS_ELobbyAttributeVisibility::EOS_LAT_PUBLIC;
+        api.lobbyModificationAddMemberAttribute(modification, &options);
+        memberData.writeMember(api, modification, previous);
+        if (also) {
+            also(api, modification);
+        }
+    }, std::move(done));
+    // clang-format on
 }
 
 void EosLobby::reload() {
@@ -170,19 +317,53 @@ void EosLobby::reload() {
         return;
     }
 
-    EOS_LobbyDetails_CopyInfoOptions infoOptions{};
-    infoOptions.ApiVersion = EOS_LOBBYDETAILS_COPYINFO_API_LATEST;
-    EOS_LobbyDetails_Info* info = nullptr;
-    if (client.getApi().lobbyDetailsCopyInfo(details, &infoOptions, &info) == EOS_EResult::EOS_Success && info != nullptr) {
-        maxMembers = info->MaxMembers;
-        client.getApi().lobbyDetailsInfoRelease(info);
-    }
+    // clang-format off
+    EosLobbySearch::readInfo(client.getApi(), details, [this](const EOS_LobbyDetails_Info& info) { maxMembers = info.MaxMembers; });
+    // clang-format on
     data = EosAttributes::load(client.getApi(), details);
+    locked = EosAttributes::find(client.getApi(), details, EosAttributes::kLockedKey) == EosAttributes::Value(true);
 }
 
-void EosLobby::report(std::uint32_t kind, EOS_ProductUserId member, const std::string& message) {
+// Tells the holder what changed since it heard of the lobby last.
+void EosLobby::refresh() {
+    const EosAttributes previous = data;
+    const bool wasLocked = locked;
+    reload();
+    if (!data.isSame(previous)) {
+        report(HAYLEN_NET_LOBBY_EVENT_KIND_DATA_CHANGED);
+    }
+    if (locked != wasLocked) {
+        report(HAYLEN_NET_LOBBY_EVENT_KIND_LOCK_CHANGED);
+    }
+
+    const std::map<EOS_ProductUserId, EosAttributes> heard = told;
+    for (const auto& [member, values] : heard) {
+        if (!values.isSame(loadMember(member))) {
+            report(HAYLEN_NET_LOBBY_EVENT_KIND_MEMBER_DATA_CHANGED, member);
+        }
+    }
+
+    checkOwner();
+}
+
+EosAttributes EosLobby::loadMember(EOS_ProductUserId member) const {
+    if (member == client.getUser().product) {
+        return memberData;
+    }
+
+    return details != nullptr ? EosAttributes::loadMember(client.getApi(), details, member) : EosAttributes();
+}
+
+void EosLobby::report(std::uint32_t kind, EOS_ProductUserId member, const Refusal& refusal) {
     const std::string memberId = client.toText(member);
     const std::string name = getName(member);
+    EosAttributes values = member != nullptr ? loadMember(member) : EosAttributes();
+    if (kind == HAYLEN_NET_LOBBY_EVENT_KIND_JOINED || kind == HAYLEN_NET_LOBBY_EVENT_KIND_MEMBER_DATA_CHANGED) {
+        told.insert_or_assign(member, values);
+    } else if (kind == HAYLEN_NET_LOBBY_EVENT_KIND_LEFT) {
+        told.erase(member);
+    }
+
     HaylenNetLobbyEvent event{};
     event.header.type = HAYLEN_NET_LOBBY_EVENT_TYPE;
     event.kind = kind;
@@ -191,7 +372,10 @@ void EosLobby::report(std::uint32_t kind, EOS_ProductUserId member, const std::s
     event.name = Contract::text(name);
     event.maxMembers = maxMembers;
     event.data = data.view();
-    event.message = Contract::text(message);
+    event.code = refusal.code;
+    event.message = Contract::text(refusal.message);
+    event.memberData = values.view();
+    event.locked = locked;
     client.protect("A listener of a lobby", [&]() { events.invoke(event.header); });
 }
 
@@ -244,12 +428,18 @@ void EOS_CALL EosLobby::onLobbyUpdated(const EOS_Lobby_LobbyUpdateReceivedCallba
             return;
         }
 
-        const EosAttributes previous = lobby->data;
-        lobby->reload();
-        if (!lobby->data.isSame(previous)) {
-            lobby->report(HAYLEN_NET_LOBBY_EVENT_KIND_DATA_CHANGED);
+        lobby->refresh();
+    });
+    // clang-format on
+}
+
+void EOS_CALL EosLobby::onMemberUpdated(const EOS_Lobby_LobbyMemberUpdateReceivedCallbackInfo* info) {
+    auto* lobby = static_cast<EosLobby*>(info->ClientData);
+    // clang-format off
+    lobby->client.protect("The update of a member of a lobby", [&]() {
+        if (lobby->isThis(info->LobbyId)) {
+            lobby->refresh();
         }
-        lobby->checkOwner();
     });
     // clang-format on
 }
@@ -263,31 +453,28 @@ void EOS_CALL EosLobby::onMemberStatus(const EOS_Lobby_LobbyMemberStatusReceived
             return;
         }
 
-        lobby->reload();
-        const bool local = info->TargetUserId == lobby->client.getUser().product;
-        switch (info->CurrentStatus) {
-        case EOS_ELobbyMemberStatus::EOS_LMS_JOINED:
-            lobby->report(HAYLEN_NET_LOBBY_EVENT_KIND_JOINED, info->TargetUserId);
-            break;
-        case EOS_ELobbyMemberStatus::EOS_LMS_CLOSED:
+        // The user that is no longer inside hears that alone, since the service shows it nothing more of the lobby.
+        if (info->CurrentStatus == EOS_ELobbyMemberStatus::EOS_LMS_CLOSED) {
             lobby->entered = false;
-            lobby->report(HAYLEN_NET_LOBBY_EVENT_KIND_CLOSED, nullptr, "The owner closed the lobby.");
-            break;
-        case EOS_ELobbyMemberStatus::EOS_LMS_KICKED:
-            if (local) {
-                lobby->entered = false;
-                lobby->report(HAYLEN_NET_LOBBY_EVENT_KIND_CLOSED, nullptr, "The owner removed the user from the lobby.");
-                break;
-            }
-            lobby->report(HAYLEN_NET_LOBBY_EVENT_KIND_LEFT, info->TargetUserId);
-            break;
-        case EOS_ELobbyMemberStatus::EOS_LMS_PROMOTED:
-            break;
-        default:
-            lobby->report(HAYLEN_NET_LOBBY_EVENT_KIND_LEFT, info->TargetUserId);
-            break;
+            lobby->report(HAYLEN_NET_LOBBY_EVENT_KIND_CLOSED, nullptr, {.message = "The owner closed the lobby."});
+            return;
         }
-        lobby->checkOwner();
+        if (info->CurrentStatus == EOS_ELobbyMemberStatus::EOS_LMS_KICKED && info->TargetUserId == lobby->client.getUser().product) {
+            lobby->entered = false;
+            lobby->report(HAYLEN_NET_LOBBY_EVENT_KIND_CLOSED, nullptr, {.code = HAYLEN_NET_FAILURE_CODE_REMOVED, .message = "The owner removed the user from the lobby."});
+            return;
+        }
+
+        const bool joins = info->CurrentStatus == EOS_ELobbyMemberStatus::EOS_LMS_JOINED;
+        const bool leaves = !joins && info->CurrentStatus != EOS_ELobbyMemberStatus::EOS_LMS_PROMOTED;
+        if (leaves) {
+            lobby->told.erase(info->TargetUserId);
+        }
+
+        lobby->refresh();
+        if (joins || leaves) {
+            lobby->report(joins ? HAYLEN_NET_LOBBY_EVENT_KIND_JOINED : HAYLEN_NET_LOBBY_EVENT_KIND_LEFT, info->TargetUserId);
+        }
     });
     // clang-format on
 }
@@ -299,14 +486,133 @@ HaylenResult EosLobby::setData(void* self, HaylenVariant values, HaylenError* er
         if (!read) {
             return Contract::fail(error, HAYLEN_RESULT_INVALID, "The data of a lobby of Epic Online Services is a table of texts, numbers and booleans.");
         }
-        if (!lobby->entered || lobby->owner != lobby->client.getUser().product) {
-            return Contract::fail(error, HAYLEN_RESULT_DENIED, "Only the owner of a lobby of Epic Online Services changes its data.");
+
+        const HaylenResult checked = lobby->checkOwnership("Only the owner of a lobby of Epic Online Services changes its data.", error);
+        if (checked == HAYLEN_RESULT_OK) {
+            // clang-format off
+            lobby->update([lobby, &read](const EosApi& api, EOS_HLobbyModification modification) { read->write(api, modification, lobby->data); }, nullptr);
+            // clang-format on
         }
 
-        const EosAttributes previous = std::exchange(lobby->data, std::move(*read));
-        lobby->update(&previous, nullptr);
+        return checked;
+    });
+}
+
+HaylenResult EosLobby::setMemberData(void* self, HaylenVariant values, HaylenError* error) {
+    auto* lobby = static_cast<EosLobby*>(self);
+    return Contract::guard(error, [&]() -> HaylenResult {
+        std::optional<EosAttributes> read = EosAttributes::read(values);
+        if (!read) {
+            return Contract::fail(error, HAYLEN_RESULT_INVALID, "The data of a member of a lobby of Epic Online Services is a table of texts, numbers and booleans.");
+        }
+        if (!lobby->entered) {
+            return Contract::fail(error, HAYLEN_RESULT_FAILED, "The user is not in the lobby, since it still joins or since the lobby ended.");
+        }
+
+        const EosAttributes previous = std::exchange(lobby->memberData, std::move(*read));
+        lobby->writeMember(previous, nullptr, nullptr);
         return HAYLEN_RESULT_OK;
     });
+}
+
+HaylenResult EosLobby::removeMember(void* self, HaylenString member, HaylenError* error) {
+    auto* lobby = static_cast<EosLobby*>(self);
+    return Contract::guard(error, [&]() -> HaylenResult {
+        const HaylenResult checked = lobby->checkOwnership("Only the owner of a lobby of Epic Online Services removes a member.", error);
+        if (checked != HAYLEN_RESULT_OK) {
+            return checked;
+        }
+
+        EOS_Lobby_KickMemberOptions options{};
+        options.ApiVersion = EOS_LOBBY_KICKMEMBER_API_LATEST;
+        options.LobbyId = lobby->id.c_str();
+        options.LocalUserId = lobby->client.getUser().product;
+        options.TargetUserId = lobby->findMember(Contract::view(member));
+        if (options.TargetUserId == nullptr) {
+            return Contract::fail(error, HAYLEN_RESULT_FAILED, "The lobby has no member with the id \"" + std::string(Contract::view(member)) + "\".");
+        }
+
+        void* waiting = lobby->client.await<EOS_Lobby_KickMemberCallbackInfo>(lobby->group, nullptr);
+        lobby->client.getApi().lobbyKickMember(lobby->client.getInterfaces().lobby, &options, waiting, &EosClient::complete<EOS_Lobby_KickMemberCallbackInfo>);
+        return HAYLEN_RESULT_OK;
+    });
+}
+
+HaylenResult EosLobby::transferOwnership(void* self, HaylenString member, HaylenError* error) {
+    auto* lobby = static_cast<EosLobby*>(self);
+    return Contract::guard(error, [&]() -> HaylenResult {
+        const HaylenResult checked = lobby->checkOwnership("Only the owner of a lobby of Epic Online Services hands it to another member.", error);
+        if (checked != HAYLEN_RESULT_OK) {
+            return checked;
+        }
+
+        EOS_Lobby_PromoteMemberOptions options{};
+        options.ApiVersion = EOS_LOBBY_PROMOTEMEMBER_API_LATEST;
+        options.LobbyId = lobby->id.c_str();
+        options.LocalUserId = lobby->client.getUser().product;
+        options.TargetUserId = lobby->findMember(Contract::view(member));
+        if (options.TargetUserId == nullptr) {
+            return Contract::fail(error, HAYLEN_RESULT_FAILED, "The lobby has no member with the id \"" + std::string(Contract::view(member)) + "\".");
+        }
+
+        void* waiting = lobby->client.await<EOS_Lobby_PromoteMemberCallbackInfo>(lobby->group, nullptr);
+        lobby->client.getApi().lobbyPromoteMember(lobby->client.getInterfaces().lobby, &options, waiting, &EosClient::complete<EOS_Lobby_PromoteMemberCallbackInfo>);
+        return HAYLEN_RESULT_OK;
+    });
+}
+
+// No search finds a lobby that takes players by invitation alone, and the attribute keeps out whoever holds its id. The lobby keeps who finds it while it is open, so a new owner opens it as the first one did.
+HaylenResult EosLobby::setLocked(void* self, bool value, HaylenError* error) {
+    auto* lobby = static_cast<EosLobby*>(self);
+    return Contract::guard(error, [&]() -> HaylenResult {
+        const HaylenResult checked = lobby->checkOwnership("Only the owner of a lobby of Epic Online Services locks it.", error);
+        if (checked != HAYLEN_RESULT_OK) {
+            return checked;
+        }
+
+        // clang-format off
+        lobby->update([lobby, value](const EosApi& api, EOS_HLobbyModification modification) {
+            const std::optional<EosAttributes::Value> kept = lobby->details != nullptr ? EosAttributes::find(api, lobby->details, EosAttributes::kPermissionKey) : std::nullopt;
+            const auto* open = kept ? std::get_if<std::int64_t>(&*kept) : nullptr;
+            EOS_LobbyModification_SetPermissionLevelOptions options{};
+            options.ApiVersion = EOS_LOBBYMODIFICATION_SETPERMISSIONLEVEL_API_LATEST;
+            options.PermissionLevel = value || open == nullptr ? EOS_ELobbyPermissionLevel::EOS_LPL_INVITEONLY : static_cast<EOS_ELobbyPermissionLevel>(*open);
+            api.lobbyModificationSetPermissionLevel(modification, &options);
+            EosAttributes::set(api, modification, EosAttributes::kLockedKey, value);
+        }, nullptr);
+        // clang-format on
+        return HAYLEN_RESULT_OK;
+    });
+}
+
+HaylenResult EosLobby::checkOwnership(std::string_view denied, HaylenError* error) const {
+    if (!entered) {
+        return Contract::fail(error, HAYLEN_RESULT_FAILED, "The user is not in the lobby, since it still joins or since the lobby ended.");
+    }
+    if (owner != client.getUser().product) {
+        return Contract::fail(error, HAYLEN_RESULT_DENIED, denied);
+    }
+
+    return HAYLEN_RESULT_OK;
+}
+
+EOS_ProductUserId EosLobby::findMember(std::string_view member) const {
+    for (const auto& [known, values] : told) {
+        if (client.toText(known) == member) {
+            return known;
+        }
+    }
+
+    return nullptr;
+}
+
+void EosLobby::leave() {
+    EOS_Lobby_LeaveLobbyOptions options{};
+    options.ApiVersion = EOS_LOBBY_LEAVELOBBY_API_LATEST;
+    options.LocalUserId = client.getUser().product;
+    options.LobbyId = id.c_str();
+    void* waiting = client.await<EOS_Lobby_LeaveLobbyCallbackInfo>(0, nullptr);
+    client.getApi().lobbyLeaveLobby(client.getInterfaces().lobby, &options, waiting, &EosClient::complete<EOS_Lobby_LeaveLobbyCallbackInfo>);
 }
 
 // The user leaves the lobby as the engine lets it go, and the leave completes on its own after the lobby is gone.
@@ -314,12 +620,7 @@ void EosLobby::release(void* self) {
     auto* lobby = static_cast<EosLobby*>(self);
     lobby->forget();
     if (lobby->entered && lobby->client.isRunning()) {
-        EOS_Lobby_LeaveLobbyOptions options{};
-        options.ApiVersion = EOS_LOBBY_LEAVELOBBY_API_LATEST;
-        options.LocalUserId = lobby->client.getUser().product;
-        options.LobbyId = lobby->id.c_str();
-        void* waiting = lobby->client.await<EOS_Lobby_LeaveLobbyCallbackInfo>(0, nullptr);
-        lobby->client.getApi().lobbyLeaveLobby(lobby->client.getInterfaces().lobby, &options, waiting, &EosClient::complete<EOS_Lobby_LeaveLobbyCallbackInfo>);
+        lobby->leave();
     }
 
     delete lobby;

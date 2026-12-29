@@ -1,8 +1,11 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
+#include <string>
 
 #include "EosClient.hpp"
+#include "EosLobby.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenNet.h"
 
@@ -20,11 +23,15 @@ class EosLobbies final {
     static constexpr std::uint32_t kMaxResults = 100;
 
     [[nodiscard]] static EOS_ELobbyPermissionLevel readVisibility(std::uint32_t visibility);
+
+    // Reads the lobby of the options, or answers the sentence that says why nobody can host it.
+    [[nodiscard]] static std::optional<EosLobby::Hosting> readHosting(const HaylenNetMatchmakerLobbyOptions& options, std::string& failure);
     [[nodiscard]] HaylenResult check(HaylenError* error) const;
 
     static HaylenResult hostLobby(void* self, HaylenCallback events, const HaylenNetMatchmakerLobbyOptions* options, HaylenObject* result, HaylenError* error);
-    static HaylenResult joinLobby(void* self, HaylenString lobby, HaylenCallback events, HaylenObject* result, HaylenError* error);
-    static HaylenResult findLobbies(void* self, HaylenVariant filter, HaylenCallback done, HaylenError* error);
+    static HaylenResult joinLobby(void* self, HaylenString lobby, HaylenCallback events, const HaylenNetMatchmakerJoinOptions* options, HaylenObject* result, HaylenError* error);
+    static HaylenResult joinOrHostLobby(void* self, HaylenVariant filter, HaylenCallback events, const HaylenNetMatchmakerLobbyOptions* options, HaylenObject* result, HaylenError* error);
+    static HaylenResult findLobbies(void* self, const HaylenNetMatchmakerSearchOptions* options, HaylenCallback done, HaylenError* error);
 
     EosClient& client;
     std::uint64_t group = 0;
