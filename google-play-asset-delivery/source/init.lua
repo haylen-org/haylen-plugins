@@ -6,7 +6,9 @@ local handle = bridge.plugin('google-play-asset-delivery')
 local delivery = {}
 
 -- Whether the native part runs on this platform: Android.
-delivery.available = handle.native
+function delivery.supported()
+    return handle.native
+end
 
 -- Returns the name of the asset pack of Google Play that holds a named pack of the content, the pack name with every dash and dot as an underscore, and with `pack_` in front of a name that starts with a digit, as the Android release build names it.
 function delivery.packName(pack)
@@ -71,7 +73,7 @@ function delivery.addSource(options)
 end
 
 -- Returns a promise whose `await` gives the state of a named pack on the device, `{pack, status, receivedBytes, totalBytes}`, where `status` is `'notInstalled'`, `'pending'`, `'downloading'`, `'transferring'`, `'completed'`, `'failed'`, `'cancelled'`, `'waitingForWifi'`, `'requiresUserConfirmation'` or `'unknown'`.
-function delivery.state(pack)
+function delivery.stateAsync(pack)
     if type(pack) ~= 'string' or pack == '' then
         error('The name of a pack is a string with at least one character, such as "chapter-2".', 2)
     end

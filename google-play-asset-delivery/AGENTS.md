@@ -13,4 +13,4 @@ This folder is the Google Play Asset Delivery plugin of Haylen: the named packs 
 ## Verify
 
 - Lua: `luac -p source/init.lua`.
-- Android: an app with two named packs, one in `fastFollowPacks` and one on demand, such as the Pack Lab app next to the plugins, with the plugin as a reference: `haylen app run <app> --target android --config Release --device emulator-5554`, which installs the bundle in the local testing mode of Play, where both loads give their assets and `state` answers `'completed'`, and `haylen app build <app> --target android --config Release`.
+- Android: an app with two named packs, one in `fastFollowPacks` and one on demand, such as the Pack Lab app next to the plugins, with the plugin as a reference: `haylen app run <app> --target android --config Release --device emulator-5554`, which installs the bundle in the local testing mode of Play, where both loads give their assets and `stateAsync` answers `'completed'`, and `haylen app build <app> --target android --config Release`.

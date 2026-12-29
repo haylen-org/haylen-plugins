@@ -23,7 +23,7 @@ for _, entry in ipairs({{id = 'chapter', path = 'chapters/two/story.json', pack 
         local text = loaded and ('Loaded "' .. loaded.title .. '" from the pack "' .. entry.pack .. '".') or ('Failed to load the pack "' .. entry.pack .. '". ' .. tostring(err))
         log.info('Pack delivery check: ' .. text)
         gui:set(entry.id, {text = text})
-        local state = (delivery.available and delivery or appleBackgroundAssets).state(entry.pack):await()
+        local state = (delivery.supported() and delivery or appleBackgroundAssets).state(entry.pack):await()
         log.info('Pack delivery check: The pack "' .. entry.pack .. '" is "' .. (state and state.status or 'unknown') .. '".')
     end)
 end

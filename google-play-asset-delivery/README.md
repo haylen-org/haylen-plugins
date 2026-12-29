@@ -68,7 +68,7 @@ require('google-play-asset-delivery').addSource()
 
 ## What each platform answers
 
-| Where the app comes from | `addSource` | `state` |
+| Where the app comes from | `addSource` | `stateAsync` |
 | --- | --- | --- |
 | Google Play, or the local testing mode of `haylen app run <app> --target android --config Release` | Fetches the asset pack from Play and answers with the folder where Play placed it. | The status of the pack in Play. |
 | Another source, such as an APK that `adb` installed | Play does not deliver to the app, so every pack passes on to the next source or to the content server. | `'unknown'`, or the status that Play reports. |
@@ -80,7 +80,7 @@ require('google-play-asset-delivery').addSource()
 | iOS, iPadOS, Mac Catalyst, tvOS, visionOS, macOS | Google Play does not deliver to them. iOS and tvOS take their packs from the plugin `apple-background-assets`. |
 | The web, Windows and Linux | Google Play does not deliver to them, so the content server of the app or the depots of a store deliver their packs. |
 
-On these platforms the plugin has no native part, so `delivery.available` is `false`, the source of packs answers nothing, and `state` fails with the code `noHandler`.
+On these platforms the plugin has no native part, so `delivery.supported()` is `false`, the source of packs answers nothing, and `stateAsync` fails with the code `noHandler`.
 
 ## Lua API
 
@@ -88,7 +88,7 @@ On these platforms the plugin has no native part, so `delivery.available` is `fa
 local delivery = require('google-play-asset-delivery')
 ```
 
-### delivery.available
+### delivery.supported()
 
 Whether the native part runs on this platform: `true` on Android.
 
@@ -111,7 +111,7 @@ async.spawn(function()
 end)
 ```
 
-### delivery.state(pack)
+### delivery.stateAsync(pack)
 
 Returns a promise whose `await` gives the state of a named pack on the device, `{pack, status, receivedBytes, totalBytes}`, where `pack` is the name of the asset pack of Play and `status` is `'notInstalled'`, `'pending'`, `'downloading'`, `'transferring'`, `'completed'`, `'failed'`, `'cancelled'`, `'waitingForWifi'`, `'requiresUserConfirmation'` or `'unknown'`. A name that is not a string with at least one character raises `The name of a pack is a string with at least one character, such as "chapter-2".`.
 
@@ -120,7 +120,7 @@ local async = require('async')
 local delivery = require('google-play-asset-delivery')
 
 async.spawn(function()
-    local state = delivery.state('intro.music'):await()
+    local state = delivery.stateAsync('intro.music'):await()
     print(state and state.status)
 end)
 ```
