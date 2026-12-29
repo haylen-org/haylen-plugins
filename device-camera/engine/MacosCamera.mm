@@ -36,7 +36,7 @@ void MacosCamera::stop(std::uint64_t call) {
 void MacosCamera::takePhoto(std::uint64_t call) {
     MacosCapture* capture = session->capture;
     if (capture == nil) {
-        bridge.fail(call, "The camera is off. Call \"deviceCamera.start\" first.", "cameraOff");
+        bridge.fail(call, "The camera is off. Call \"deviceCamera.startAsync\" first.", "cameraOff");
         return;
     }
     if (![capture hasFrame]) {

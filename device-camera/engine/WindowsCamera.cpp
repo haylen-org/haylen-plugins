@@ -114,7 +114,7 @@ std::optional<WindowsCameraDevices::Device> WindowsCamera::find(std::uint64_t ca
                 return device;
             }
         }
-        bridge.fail(call, "This device has no camera with the id \"" + *identifier + "\". The function \"deviceCamera.cameras\" lists the cameras.", "noCamera");
+        bridge.fail(call, "This device has no camera with the id \"" + *identifier + "\". The function \"deviceCamera.camerasAsync\" lists the cameras.", "noCamera");
         return std::nullopt;
     }
 
@@ -142,7 +142,7 @@ void WindowsCamera::closeCapture(std::uint64_t call) {
 
 void WindowsCamera::photograph(std::uint64_t call) const {
     if (!capture) {
-        bridge.fail(call, "The camera is off. Call \"deviceCamera.start\" first.", "cameraOff");
+        bridge.fail(call, "The camera is off. Call \"deviceCamera.startAsync\" first.", "cameraOff");
         return;
     }
     const std::optional<WindowsCapture::Frame> frame = capture->getNewest();

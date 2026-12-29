@@ -54,7 +54,7 @@ class DeviceCameraPlugin : HaylenPlugin() {
         }
 
         context.addHandler("takePhoto", HaylenHandlerOptions.BACKGROUND) { _, reply ->
-            val running = capture ?: throw HaylenFailure("The camera is off. Call \"deviceCamera.start\" first.", "cameraOff", null)
+            val running = capture ?: throw HaylenFailure("The camera is off. Call \"deviceCamera.startAsync\" first.", "cameraOff", null)
             val photo = running.photo() ?: throw HaylenFailure("The camera has no frame yet.", "noFrame", null)
             reply.success(JSONObject().put("jpeg", photo.jpeg).put("width", photo.width).put("height", photo.height))
         }

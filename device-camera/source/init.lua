@@ -7,6 +7,8 @@ local systemPermissions = require('system-permissions')
 local handle = bridge.plugin('device-camera')
 local deviceCamera = {}
 
+local kEvents = {stopped = true}
+
 local permission = systemPermissions.declare('device-camera', {'camera'})
 
 local kFacings = {front = true, back = true, external = true}
@@ -55,18 +57,18 @@ local function readSize(options, key, default)
         return default
     end
     if math.type(value) ~= 'integer' or value <= 0 then
-        error('The option "' .. key .. '" of "deviceCamera.start" is a positive integer of pixels.', 3)
+        error('The option "' .. key .. '" of "deviceCamera.startAsync" is a positive integer of pixels.', 3)
     end
     return value
 end
 
 -- Returns a promise whose `await` gives the list of the cameras, each `{id, name, facing}`, after it asked for the permission `camera` where the app does not hold it yet.
-function deviceCamera.cameras()
+function deviceCamera.camerasAsync()
     return handle:callAsync('cameras', {})
 end
 
 -- Starts the camera that `options.camera` names by its id, the first one that faces `options.facing`, or the default camera of the system, at the size of its format closest to `options.width` by `options.height`. The frames reach the video stream of `deviceCamera.stream()`, and `options.owner` ends the capture together with itself. Returns a promise whose `await` gives `{id, name, facing, width, height}`.
-function deviceCamera.start(options)
+function deviceCamera.startAsync(options)
     options = options or {}
     for key in pairs(options) do
         if key ~= 'camera' and key ~= 'facing' and key ~= 'width' and key ~= 'height' and key ~= 'owner' then
@@ -74,13 +76,13 @@ function deviceCamera.start(options)
         end
     end
     if options.camera ~= nil and type(options.camera) ~= 'string' then
-        error('The option "camera" of "deviceCamera.start" is the id of a camera that "deviceCamera.cameras" lists.', 2)
+        error('The option "camera" of "deviceCamera.startAsync" is the id of a camera that "deviceCamera.camerasAsync" lists.', 2)
     end
     if options.facing ~= nil and not kFacings[options.facing] then
-        error('The option "facing" of "deviceCamera.start" is "front", "back" or "external", not "' .. tostring(options.facing) .. '".', 2)
+        error('The option "facing" of "deviceCamera.startAsync" is "front", "back" or "external", not "' .. tostring(options.facing) .. '".', 2)
     end
     if options.camera ~= nil and options.facing ~= nil then
-        error('The options "camera" and "facing" of "deviceCamera.start" exclude each other.', 2)
+        error('The options "camera" and "facing" of "deviceCamera.startAsync" exclude each other.', 2)
     end
     if options.owner ~= nil and type(options.owner) ~= 'table' and type(options.owner) ~= 'userdata' then
         error('An owner must be a table or a userdata, not ' .. type(options.owner) .. '.', 2)
@@ -93,7 +95,7 @@ function deviceCamera.start(options)
 end
 
 -- Stops the camera. Returns a promise.
-function deviceCamera.stop()
+function deviceCamera.stopAsync()
     release()
     return handle:callAsync('stop', {})
 end
@@ -104,13 +106,8 @@ function deviceCamera.stream()
 end
 
 -- Takes a photo from the newest frame of the camera. Returns a promise whose `await` gives `{jpeg, width, height}`, with the bytes of a JPEG file in `jpeg`.
-function deviceCamera.takePhoto()
+function deviceCamera.takePhotoAsync()
     return handle:callAsync('takePhoto', {})
-end
-
--- Calls `listener({message, code})` when the camera stops by itself, such as when the system takes it away, and returns the connection of the listener. The table `options` takes `owner`.
-function deviceCamera.onStopped(listener, options)
-    return handle:on('stopped', listener, options)
 end
 
 -- Returns a promise whose `await` gives the state of the permission `camera`, without asking the person, or `nil`, the message and a failure with the code `unsupported` and `data.missing`. The name is optional, since the plugin owns one permission.
@@ -118,5 +115,13 @@ deviceCamera.permissionAsync = permission.stateAsync
 
 -- Returns a promise whose `await` gives the state of the permission `camera` that the person left, after the prompt of the system while the state is `prompt`, or `nil`, the message and a failure with the code `unsupported` and `data.missing`. The name is optional, since the plugin owns one permission.
 deviceCamera.requestPermissionAsync = permission.requestAsync
+
+-- Calls `listener` with every event named `event` until `options.owner` ends, and returns the connection that stops it. The README lists the events with what each one hands over.
+function deviceCamera.on(event, listener, options)
+    if not kEvents[event] then
+        error(string.format('The plugin "device-camera" has no event "%s". Its only event is "stopped".', tostring(event)), 2)
+    end
+    return handle:on(event, listener, options)
+end
 
 return deviceCamera

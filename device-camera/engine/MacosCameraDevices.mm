@@ -34,7 +34,7 @@
                 return device;
             }
         }
-        *failure = "This device has no camera with the id \"" + *identifier + "\". The function \"deviceCamera.cameras\" lists the cameras.";
+        *failure = "This device has no camera with the id \"" + *identifier + "\". The function \"deviceCamera.camerasAsync\" lists the cameras.";
         return nil;
     }
 

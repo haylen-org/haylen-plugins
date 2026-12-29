@@ -39,7 +39,7 @@ object CameraDevices {
         val ids = cameras.cameraIdList
         if (id != null) {
             if (id !in ids) {
-                throw HaylenFailure("This device has no camera with the id \"$id\". The function \"deviceCamera.cameras\" lists the cameras.", "noCamera", null)
+                throw HaylenFailure("This device has no camera with the id \"$id\". The function \"deviceCamera.camerasAsync\" lists the cameras.", "noCamera", null)
             }
             return id
         }

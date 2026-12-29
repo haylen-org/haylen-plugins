@@ -66,7 +66,9 @@ local deviceCamera = require('device-camera')
 
 Every function that talks to the native part returns a promise of a call of `haylen.bridge`, whose `await` inside a coroutine gives the answer, or `nil`, the message and a failure with `code`, `message` and `data`. A call that needs the camera asks for the permission `camera` where the app does not hold it yet, the way `deviceCamera.requestPermissionAsync()` does, so an app that wants to explain the camera first checks `deviceCamera.permissionAsync()` and asks with `deviceCamera.requestPermissionAsync()` itself. The Lua API of every app that starts stops a capture that an earlier app left running, and on the desktops a capture ends with its app, while its stream stays for the next one.
 
-### deviceCamera.cameras()
+The events of the plugin reach `deviceCamera.on(event, listener, options)`, which raises `The plugin "device-camera" has no event "<event>". Its only event is "stopped".` for any other name.
+
+### deviceCamera.camerasAsync()
 
 Gives the list of the cameras, each `{id, name, facing}`, where `facing` is `'front'`, `'back'` or `'external'` for a camera that faces neither way or whose way the system does not tell. It asks for the permission `camera` first on every platform, since browsers name the cameras only to a page that holds it.
 
@@ -78,7 +80,7 @@ local scene = require('haylen.scene')
 scene.push({
     enter = function(self)
         haylen.spawn(function()
-            local cameras = deviceCamera.cameras():await()
+            local cameras = deviceCamera.camerasAsync():await()
             for _, found in ipairs(cameras or {}) do
                 print(found.name .. ' faces ' .. found.facing .. '.')
             end
@@ -87,18 +89,18 @@ scene.push({
 })
 ```
 
-### deviceCamera.start(options)
+### deviceCamera.startAsync(options)
 
 Starts a camera and gives `{id, name, facing, width, height}`, with the size of the frames that the stream receives. A camera that runs stops first, and the camera stops with the app that started it, also when the app restarts. The table `options` is optional:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `camera` | string | none | The `id` of a camera that `deviceCamera.cameras()` listed. |
+| `camera` | string | none | The `id` of a camera that `deviceCamera.camerasAsync()` listed. |
 | `facing` | string | none | The first camera that faces `'front'`, `'back'` or `'external'`. Without `camera` and `facing`, the default camera of the system starts. |
 | `width`, `height` | integer | `640`, `480` | The size the app asks for. The camera takes its format whose size is the closest. |
-| `owner` | table or userdata | none | The owner whose end stops the camera, such as a scene. Without it the camera runs until `deviceCamera.stop()`. |
+| `owner` | table or userdata | none | The owner whose end stops the camera, such as a scene. Without it the camera runs until `deviceCamera.stopAsync()`. |
 
-An unknown key raises `Unknown option "<key>".`, a `camera` that is not a string raises `The option "camera" of "deviceCamera.start" is the id of a camera that "deviceCamera.cameras" lists.`, both `camera` and `facing` raise `The options "camera" and "facing" of "deviceCamera.start" exclude each other.`, another `facing` raises `The option "facing" of "deviceCamera.start" is "front", "back" or "external", not "<value>".`, a size that is not a positive integer raises `The option "<key>" of "deviceCamera.start" is a positive integer of pixels.`, and an owner that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.`.
+An unknown key raises `Unknown option "<key>".`, a `camera` that is not a string raises `The option "camera" of "deviceCamera.startAsync" is the id of a camera that "deviceCamera.camerasAsync" lists.`, both `camera` and `facing` raise `The options "camera" and "facing" of "deviceCamera.startAsync" exclude each other.`, another `facing` raises `The option "facing" of "deviceCamera.startAsync" is "front", "back" or "external", not "<value>".`, a size that is not a positive integer raises `The option "<key>" of "deviceCamera.startAsync" is a positive integer of pixels.`, and an owner that is not a table or a userdata raises `An owner must be a table or a userdata, not <type>.`.
 
 ```lua
 local deviceCamera = require('device-camera')
@@ -109,7 +111,7 @@ local scene = require('haylen.scene')
 scene.push({
     enter = function(self)
         haylen.spawn(function()
-            local started, message = deviceCamera.start({facing = 'back', width = 1280, height = 720, owner = self}):await()
+            local started, message = deviceCamera.startAsync({facing = 'back', width = 1280, height = 720, owner = self}):await()
             print(started and started.width .. ' by ' .. started.height or message)
         end, {owner = self})
     end,
@@ -123,7 +125,7 @@ scene.push({
 })
 ```
 
-### deviceCamera.stop()
+### deviceCamera.stopAsync()
 
 Stops the camera. A camera that does not run stops nothing, and the call still answers.
 
@@ -141,7 +143,7 @@ local function showCamera(gui)
 end
 ```
 
-### deviceCamera.takePhoto()
+### deviceCamera.takePhotoAsync()
 
 Takes a photo from the newest frame and gives `{jpeg, width, height}`, with the bytes of a JPEG file in `jpeg`, which `graphics.newTexture(jpeg)` turns into a texture. It fails with the code `cameraOff` while no camera runs, `noFrame` before the first frame and `cameraFailed` for a frame that does not encode. Linux has no JPEG encoder in its system API, so it fails there with `unsupported`, and an app takes a picture of the stream with `graphics.readTarget` and `image:encodePng` instead.
 
@@ -151,20 +153,20 @@ local deviceCamera = require('device-camera')
 local graphics = require('haylen.graphics')
 
 async.spawn(function()
-    local photo, message = deviceCamera.takePhoto():await()
+    local photo, message = deviceCamera.takePhotoAsync():await()
     local texture = photo and graphics.newTexture(photo.jpeg)
     print(texture and 'A photo of ' .. photo.width .. ' by ' .. photo.height .. '.' or message)
 end)
 ```
 
-### deviceCamera.onStopped(listener, options)
+### deviceCamera.on('stopped', listener, options)
 
 Calls `listener({message, code})` when the camera stops by itself while it runs, such as when the system gives it to another app or the person unplugs it, with the code `cameraFailed`, and returns the connection of the listener, whose `disconnect()` stops it. The table `options` takes `owner`.
 
 ```lua
 local deviceCamera = require('device-camera')
 
-deviceCamera.onStopped(function(stopped)
+deviceCamera.on('stopped', function(stopped)
     print('The camera stopped: ' .. stopped.message)
 end)
 ```
@@ -209,11 +211,11 @@ end)
 | --- | --- | --- |
 | `denied` | One of the two refusal sentences of [`deviceCamera.requestPermissionAsync()`](#devicecamerarequestpermissionasync). | The person refused the camera. |
 | `unsupported` | The reason, such as `Apple TV gives apps a camera from tvOS 17 on.` or `This device has no camera.`, with `data.missing` for a requirement that the project lacks. | The platform or the device has no camera for the app. |
-| `noCamera` | `This device has no camera with the id "<id>". The function "deviceCamera.cameras" lists the cameras.`, `This device has no camera that faces "<facing>".` or `This device has no camera.` | No camera matches the options. |
+| `noCamera` | `This device has no camera with the id "<id>". The function "deviceCamera.camerasAsync" lists the cameras.`, `This device has no camera that faces "<facing>".` or `This device has no camera.` | No camera matches the options. |
 | `cameraFailed` | The reason of the system, such as `The camera "<name>" did not open: <reason>`, or `The frame of the camera did not encode as a JPEG file.` | The camera did not start, stopped while it ran, or gave a photo that did not encode. |
-| `cameraOff` | `The camera is off. Call "deviceCamera.start" first.` | A photo while no camera runs. |
+| `cameraOff` | `The camera is off. Call "deviceCamera.startAsync" first.` | A photo while no camera runs. |
 | `noFrame` | `The camera has no frame yet.` | A photo before the first frame. |
-| `cancelled` | `The person closed the picker of the Continuity Camera without a camera.` or `The camera stopped or started again before this start ended.` | The person closed the picker of tvOS, or a `deviceCamera.stop()` or another `deviceCamera.start()` came while a start still waited for the permission or the camera, on Apple platforms, Android and the web. |
+| `cancelled` | `The person closed the picker of the Continuity Camera without a camera.` or `The camera stopped or started again before this start ended.` | The person closed the picker of tvOS, or a `deviceCamera.stopAsync()` or another `deviceCamera.startAsync()` came while a start still waited for the permission or the camera, on Apple platforms, Android and the web. |
 
 ## Native API
 

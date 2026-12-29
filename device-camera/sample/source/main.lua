@@ -15,13 +15,13 @@ local kMaxLines = 40
 Sample.actions = {
     {id = 'state', text = 'Read the permission', code = 'deviceCamera.permissionAsync()', run = function() return deviceCamera.permissionAsync() end},
     {id = 'request', text = 'Ask for the camera', code = 'deviceCamera.requestPermissionAsync()', run = function() return deviceCamera.requestPermissionAsync() end},
-    {id = 'cameras', text = 'List the cameras', code = 'deviceCamera.cameras()', run = function() return deviceCamera.cameras() end},
-    {id = 'default', text = 'Start the default camera', code = 'deviceCamera.start({owner = self})', run = function(self) return deviceCamera.start({owner = self}) end, started = true},
-    {id = 'front', text = 'Start the front camera', code = "deviceCamera.start({facing = 'front', owner = self})", run = function(self) return deviceCamera.start({facing = 'front', owner = self}) end, started = true},
-    {id = 'back', text = 'Start the back camera', code = "deviceCamera.start({facing = 'back', owner = self})", run = function(self) return deviceCamera.start({facing = 'back', owner = self}) end, started = true},
-    {id = 'large', text = 'Start at 1280 by 720', code = 'deviceCamera.start({width = 1280, height = 720, owner = self})', run = function(self) return deviceCamera.start({width = 1280, height = 720, owner = self}) end, started = true},
-    {id = 'photo', text = 'Take a photo', code = 'deviceCamera.takePhoto()', run = function() return deviceCamera.takePhoto() end, photo = true},
-    {id = 'stop', text = 'Stop the camera', code = 'deviceCamera.stop()', run = function() return deviceCamera.stop() end},
+    {id = 'cameras', text = 'List the cameras', code = 'deviceCamera.camerasAsync()', run = function() return deviceCamera.camerasAsync() end},
+    {id = 'default', text = 'Start the default camera', code = 'deviceCamera.startAsync({owner = self})', run = function(self) return deviceCamera.startAsync({owner = self}) end, started = true},
+    {id = 'front', text = 'Start the front camera', code = "deviceCamera.startAsync({facing = 'front', owner = self})", run = function(self) return deviceCamera.startAsync({facing = 'front', owner = self}) end, started = true},
+    {id = 'back', text = 'Start the back camera', code = "deviceCamera.startAsync({facing = 'back', owner = self})", run = function(self) return deviceCamera.startAsync({facing = 'back', owner = self}) end, started = true},
+    {id = 'large', text = 'Start at 1280 by 720', code = 'deviceCamera.startAsync({width = 1280, height = 720, owner = self})', run = function(self) return deviceCamera.startAsync({width = 1280, height = 720, owner = self}) end, started = true},
+    {id = 'photo', text = 'Take a photo', code = 'deviceCamera.takePhotoAsync()', run = function() return deviceCamera.takePhotoAsync() end, photo = true},
+    {id = 'stop', text = 'Stop the camera', code = 'deviceCamera.stopAsync()', run = function() return deviceCamera.stopAsync() end},
 }
 
 function Sample.new()
@@ -105,7 +105,7 @@ function Sample:enter()
         },
     }})
 
-    deviceCamera.onStopped(function(stopped)
+    deviceCamera.on('stopped', function(stopped)
         self:log(string.format('The camera stopped with "%s": %s', stopped.code, stopped.message))
     end, {owner = self})
 

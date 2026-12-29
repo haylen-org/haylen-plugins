@@ -70,7 +70,7 @@ std::optional<LinuxCameraDevices::Device> LinuxCamera::find(std::uint64_t call, 
                 return device;
             }
         }
-        bridge.fail(call, "This device has no camera with the id \"" + *identifier + "\". The function \"deviceCamera.cameras\" lists the cameras.", "noCamera");
+        bridge.fail(call, "This device has no camera with the id \"" + *identifier + "\". The function \"deviceCamera.camerasAsync\" lists the cameras.", "noCamera");
         return std::nullopt;
     }
 

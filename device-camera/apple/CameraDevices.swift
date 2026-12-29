@@ -45,7 +45,7 @@ enum CameraDevices {
 
         if let id {
             guard let device = devices.first(where: { $0.uniqueID == id }) else {
-                throw HaylenFailure("This device has no camera with the id \"\(id)\". The function \"deviceCamera.cameras\" lists the cameras.", code: "noCamera")
+                throw HaylenFailure("This device has no camera with the id \"\(id)\". The function \"deviceCamera.camerasAsync\" lists the cameras.", code: "noCamera")
             }
             return device
         }

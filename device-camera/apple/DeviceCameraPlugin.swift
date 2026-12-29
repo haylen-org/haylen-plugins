@@ -98,7 +98,7 @@ final class DeviceCameraPlugin: NSObject, HaylenPlugin {
                 return nil
             }
             guard let capture = self.capture else {
-                reply(false, ["message": "The camera is off. Call \"deviceCamera.start\" first.", "code": "cameraOff"])
+                reply(false, ["message": "The camera is off. Call \"deviceCamera.startAsync\" first.", "code": "cameraOff"])
                 return nil
             }
             do throws(HaylenFailure) {
