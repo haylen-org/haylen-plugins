@@ -22,6 +22,9 @@ final class ShareSheetPlugin: NSObject, HaylenPlugin {
     private var context: HaylenPluginContext!
     private var pending: HaylenReply?
 
+    // Halts the app while the sheet shows.
+    private var cover: HaylenCover?
+
     // Closes the sheet that shows.
     private var dismiss: (() -> Void)?
 
@@ -91,7 +94,8 @@ final class ShareSheetPlugin: NSObject, HaylenPlugin {
         }
         pending = nil
         dismiss = nil
-        context.uncoverApp()
+        cover?.release()
+        cover = nil
 
         var result: [String: Any] = ["shared": shared]
         result["target"] = target
@@ -104,7 +108,8 @@ final class ShareSheetPlugin: NSObject, HaylenPlugin {
             return
         }
         pending = nil
-        context.uncoverApp()
+        cover?.release()
+        cover = nil
         dismiss?()
         dismiss = nil
     }
@@ -136,7 +141,7 @@ final class ShareSheetPlugin: NSObject, HaylenPlugin {
             self.picker = nil
         }
         self.picker = picker
-        context.coverApp()
+        cover = context.coverApp()
         picker.show(relativeTo: rect, of: view)
     }
     #else
@@ -171,7 +176,7 @@ final class ShareSheetPlugin: NSObject, HaylenPlugin {
         dismiss = { [weak sheet] in
             sheet?.presentingViewController?.dismiss(animated: true)
         }
-        context.coverApp()
+        cover = context.coverApp()
         presenter.present(sheet, animated: true)
     }
     #endif
