@@ -94,8 +94,8 @@ HaylenResult SteamLobbies::findLobbies(void* self, HaylenVariant filter, HaylenC
                 ids[index] = std::to_string(lobby.ConvertToUint64());
                 datas[index] = LobbyData::load(*found, lobby);
                 infos[index].header.type = HAYLEN_NET_MATCHMAKER_LOBBY_INFO_TYPE;
-                infos[index].lobby = Contract::text(ids[index]);
-                infos[index].members = static_cast<std::uint32_t>(found->GetNumLobbyMembers(lobby));
+                infos[index].id = Contract::text(ids[index]);
+                infos[index].memberCount = static_cast<std::uint32_t>(found->GetNumLobbyMembers(lobby));
                 infos[index].maxMembers = static_cast<std::uint32_t>(found->GetLobbyMemberLimit(lobby));
                 infos[index].data = datas[index].view();
             }

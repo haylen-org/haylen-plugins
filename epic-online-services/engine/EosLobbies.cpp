@@ -158,7 +158,7 @@ HaylenResult EosLobbies::findLobbies(void* self, HaylenVariant filter, HaylenCal
                     datas.push_back(EosAttributes::load(eos, details));
                     HaylenNetMatchmakerLobbyInfo entry{};
                     entry.header.type = HAYLEN_NET_MATCHMAKER_LOBBY_INFO_TYPE;
-                    entry.members = info->MaxMembers - std::min(info->AvailableSlots, info->MaxMembers);
+                    entry.memberCount = info->MaxMembers - std::min(info->AvailableSlots, info->MaxMembers);
                     entry.maxMembers = info->MaxMembers;
                     infos.push_back(entry);
                     eos.lobbyDetailsInfoRelease(info);
@@ -167,7 +167,7 @@ HaylenResult EosLobbies::findLobbies(void* self, HaylenVariant filter, HaylenCal
             }
 
             for (std::size_t index = 0; index < infos.size(); ++index) {
-                infos[index].lobby = Contract::text(ids[index]);
+                infos[index].id = Contract::text(ids[index]);
                 infos[index].data = datas[index].view();
             }
             const std::string message = failed ? "Epic Online Services did not search the lobbies: " + client.describe(found.ResultCode) + "." : "";

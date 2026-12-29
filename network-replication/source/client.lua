@@ -34,7 +34,7 @@ function Client.new(session)
         described[key] = value
     end
 
-    local self = setmetatable({session = session, pending = {}, helloTimer = 0, pingTimer = 0, resyncs = 0, unsent = 0, waits = false}, Client)
+    local self = setmetatable({session = session, pending = {}, helloTimer = 0, pingTimer = 0, resyncCount = 0, unsent = 0, waits = false}, Client)
 
     -- The players that go on as the authority in this order once the one of the match leaves, and the authorities that this player lost.
     self.players = {}
@@ -269,8 +269,8 @@ function Client:show(dt)
     local clock = session.clock
     local needed = (clock.roundTrip / 2 + 2 * clock.jitter) * clock.stepRate + session.sendInterval + Client.kMargin
     needed = math.max(session.minViewDelay, math.min(session.maxViewDelay, needed))
-    if clock.resyncs ~= self.resyncs then
-        self.resyncs = clock.resyncs
+    if clock.resyncCount ~= self.resyncCount then
+        self.resyncCount = clock.resyncCount
         session.viewDelay = needed
         session.viewStep = math.max(0, clock.preciseStep - needed)
     else

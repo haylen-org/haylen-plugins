@@ -97,7 +97,7 @@ Every function that ends in `Async` returns a promise and takes a last table of 
 
 ### Sign-in
 
-The function `epicOnlineServices.signInAsync(options)` signs the user in through `net.signInAsync` with the authenticator `epic-online-services.Account` and answers the account of `haylen.net`, `{account, name, ticket}`: the id of the product user, the name that the services show and the ID token of the product user, a signed JSON Web Token that the server of the app checks with the public keys of Epic. The option `method` names how the user signs in:
+The function `epicOnlineServices.signInAsync(options)` signs the user in through `net.signInAsync` with the authenticator `epic-online-services.Account` and answers the account of `haylen.net`, `{id, name, ticket}`: the id of the product user, the name that the services show and the ID token of the product user, a signed JSON Web Token that the server of the app checks with the public keys of Epic. The option `method` names how the user signs in:
 
 | Method | Options | What it does |
 | --- | --- | --- |

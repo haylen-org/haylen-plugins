@@ -61,7 +61,7 @@ end
 function Sample:signIn(options)
     options.owner = self
     self:run('The sign-in', function() return epicOnlineServices.signInAsync(options) end, function(account)
-        return string.format('%s signed in.', account.name ~= '' and account.name or account.account)
+        return string.format('%s signed in.', account.name ~= '' and account.name or account.id)
     end)
 end
 

@@ -75,7 +75,7 @@ end
 function LatencyProbe:watch(call)
     local session = self.connection
     self.watcher = timer.every(LatencyProbe.kInterval, function()
-        if session.roundTrip > 0 then
+        if session.roundTrip then
             call:resolve(session.roundTrip * 1000)
             self:close()
         end
