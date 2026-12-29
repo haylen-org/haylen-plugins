@@ -53,14 +53,14 @@ An app that leaves `bridgeUrl` out takes the default of the version of the plugi
 
 The script of the bridge must load before the app starts. A page that cannot load it, such as one without the network, shows the error of the loading page and does not start, since the app needs the bridge for its ads and its storage.
 
-The interstitial and rewarded ads are screens of the plugin, so the engine covers the app while they show: the game stands still and stays silent until the ad closes. Platforms also pause the game and turn its sound off on their own, which `onPauseChanged` and `onAudioChanged` report.
+The interstitial and rewarded ads are screens of the plugin, so the engine covers the app while they show: the game stands still and stays silent until the ad closes. Platforms also pause the game and turn its sound off on their own, which the event `pauseChanged` and the event `audioChanged` report.
 
 ## What each platform answers
 
 | Where the page runs | What the bridge does |
 | --- | --- |
 | A game platform of Playgama Bridge | The bridge finds the platform from the page, and its ads, storage and player are those of the platform. |
-| Any other site, such as `haylen app run my-game --target web` | The bridge plays the platform `mock`. It supports no interstitial, rewarded or banner ad, so `showInterstitial` and `showRewarded` fail with the code `showFailed` and the banner goes to `'failed'`. It keeps the storage in the local storage of the page, names the player a guest with a random ID and supports no sign-in, so `authorizePlayer` fails with the code `authorizationFailed`. |
+| Any other site, such as `haylen app run my-game --target web` | The bridge plays the platform `mock`. It supports no interstitial, rewarded or banner ad, so `showInterstitialAsync` and `showRewardedAsync` fail with the code `showFailed` and the banner goes to `'failed'`. It keeps the storage in the local storage of the page, names the player a guest with a random ID and supports no sign-in, so `authorizePlayerAsync` fails with the code `authorizationFailed`. |
 
 ## Platforms without the plugin
 
@@ -68,7 +68,7 @@ The interstitial and rewarded ads are screens of the plugin, so the engine cover
 | --- | --- |
 | iOS, iPadOS, Mac Catalyst, tvOS, visionOS, macOS, Android, Windows, Linux | Playgama Bridge publishes web games on the sites of game platforms, and has no SDK for apps. |
 
-On these platforms the plugin has no native part, so `playgama.available` is `false` and every call fails with the code `noHandler`.
+On these platforms the plugin has no native part, so `playgama.supported()` is `false` and every call fails with the code `noHandler`.
 
 ## Lua API
 
@@ -76,11 +76,13 @@ On these platforms the plugin has no native part, so `playgama.available` is `fa
 local playgama = require('playgama')
 ```
 
-### playgama.available
+The events of the plugin reach `playgama.on(event, listener, options)`, which raises `The plugin "playgama" has no event "<event>". Its events are "audioChanged", "bannerChanged" and "pauseChanged".` for any other name.
+
+### playgama.supported()
 
 Whether the native part of the plugin runs on this platform, `true` on the web. Without it every call fails with the code `noHandler`.
 
-### playgama.platform()
+### playgama.platformAsync()
 
 Returns a promise whose `await` gives the platform the game runs on and what it supports:
 
@@ -94,11 +96,11 @@ Returns a promise whose `await` gives the platform the game runs on and what it 
 | `deviceType` | `'desktop'`, `'mobile'`, `'tablet'` or `'tv'`. |
 | `interstitialSupported`, `rewardedSupported`, `bannerSupported` | Whether the platform shows each kind of ad. |
 
-### playgama.player(), playgama.authorizePlayer()
+### playgama.playerAsync(), playgama.authorizePlayerAsync()
 
-The `await` of `player` gives `{authorizationSupported, authorized, guest, id, name, photos}`, where `photos` lists the addresses of the pictures of the player. The call `authorizePlayer` asks the platform to sign the player in and gives the player the same way, or fails with the code `authorizationFailed` when the platform does not sign the player in.
+The `await` of `playerAsync` gives `{authorizationSupported, authorized, guest, id, name, photos}`, where `photos` lists the addresses of the pictures of the player. The call `authorizePlayerAsync` asks the platform to sign the player in and gives the player the same way, or fails with the code `authorizationFailed` when the platform does not sign the player in.
 
-### playgama.sendMessage(name)
+### playgama.sendMessageAsync(name)
 
 Tells the platform about the game, which some platforms require. The `name` is one of `'gameReady'`, once the game can be played, `'gameplayStarted'` and `'gameplayStopped'` around play, `'levelStarted'`, `'levelCompleted'`, `'levelFailed'`, `'levelPaused'`, `'levelResumed'`, `'inGameLoadingStarted'` and `'inGameLoadingStopped'`. The call fails with the code `invalidParams` for another name, and with the code `refused` when the platform refuses the message, such as a second `'gameReady'`.
 
@@ -107,11 +109,11 @@ The bridge shows interstitial ads only after `'gameReady'`, so a game sends it a
 ```lua
 local playgama = require('playgama')
 
-playgama.sendMessage('gameReady')
-playgama.sendMessage('gameplayStarted')
+playgama.sendMessageAsync('gameReady')
+playgama.sendMessageAsync('gameplayStarted')
 ```
 
-### playgama.showInterstitial(options), playgama.showRewarded(options)
+### playgama.showInterstitialAsync(options), playgama.showRewardedAsync(options)
 
 Show an ad. Returns a promise whose `await` gives `{shown, rewarded}` once the ad closes, where `rewarded` tells whether the player earned the reward of a rewarded ad. The options take `placement`, a placement that the config of the bridge names. The call fails with the code `showFailed` when the platform shows no ad, such as before `'gameReady'`, right after another interstitial or on a platform without ads, with the code `busy` while the platform shows another ad, and with `Unknown option "<key>".` for another option.
 
@@ -120,7 +122,7 @@ local async = require('async')
 local playgama = require('playgama')
 
 async.spawn(function()
-    local result, message = playgama.showRewarded({placement = 'extra-life'}):await()
+    local result, message = playgama.showRewardedAsync({placement = 'extra-life'}):await()
     if result and result.rewarded then
         print('One more life.')
     elseif message then
@@ -129,13 +131,13 @@ async.spawn(function()
 end)
 ```
 
-### playgama.showBanner(options), playgama.hideBanner()
+### playgama.showBannerAsync(options), playgama.hideBannerAsync()
 
-Show and hide the banner of the platform, whose states reach `onBannerChanged`. The options of `showBanner` take `position`, `'bottom'` by default or `'top'`, and `placement`. The banner hides with the app that showed it, also when the app restarts.
+Show and hide the banner of the platform, whose states reach the event `bannerChanged`. The options of `showBannerAsync` take `position`, `'bottom'` by default or `'top'`, and `placement`. The banner hides with the app that showed it, also when the app restarts.
 
-### playgama.storageGet(key), playgama.storageSet(key, value), playgama.storageDelete(key)
+### playgama.storageGetAsync(key), playgama.storageSetAsync(key, value), playgama.storageDeleteAsync(key)
 
-Read, keep and delete a text under a key, in the storage of the platform, the cloud storage of the player where the platform has one and the local storage of the page otherwise. The `await` of `storageGet` gives `{value}`, with `value` nil for a key without one. The storage keeps texts, so a table goes in as the text of `json.encode`, and an empty text deletes the key. A key that is not a string with at least one character raises `The key of the storage of Playgama is a string with at least one character.`, and a value that is not a string raises `The value of the storage of Playgama is a string, such as the text of "json.encode".`.
+Read, keep and delete a text under a key, in the storage of the platform, the cloud storage of the player where the platform has one and the local storage of the page otherwise. The `await` of `storageGetAsync` gives `{value}`, with `value` nil for a key without one. The storage keeps texts, so a table goes in as the text of `json.encode`, and an empty text deletes the key. A key that is not a string with at least one character raises `The key of the storage of Playgama is a string with at least one character.`, and a value that is not a string raises `The value of the storage of Playgama is a string, such as the text of "json.encode".`.
 
 ```lua
 local async = require('async')
@@ -143,13 +145,13 @@ local json = require('json')
 local playgama = require('playgama')
 
 async.spawn(function()
-    playgama.storageSet('progress', json.encode({level = 3})):await()
-    local saved = playgama.storageGet('progress'):await()
+    playgama.storageSetAsync('progress', json.encode({level = 3})):await()
+    local saved = playgama.storageGetAsync('progress'):await()
     print(saved.value and json.decode(saved.value).level)
 end)
 ```
 
-### playgama.onPauseChanged(listener, options), playgama.onAudioChanged(listener, options), playgama.onBannerChanged(listener, options)
+### playgama.on('pauseChanged', listener, options), playgama.on('audioChanged', listener, options), playgama.on('bannerChanged', listener, options)
 
 Call `listener({paused})` when the platform pauses or resumes the game, `listener({enabled})` when it turns the sound of the game off or on, and `listener({state})` when the banner changes to `'loading'`, `'shown'`, `'hidden'` or `'failed'`. Each returns the connection of the listener, and the options take `owner`, whose end disconnects it.
 
@@ -157,7 +159,7 @@ Call `listener({paused})` when the platform pauses or resumes the game, `listene
 local audio = require('haylen.audio')
 local playgama = require('playgama')
 
-playgama.onAudioChanged(function(state)
+playgama.on('audioChanged', function(state)
     audio.setBusMuted('master', not state.enabled)
 end)
 ```

@@ -88,11 +88,11 @@ function Lab:enter()
             {'Record error', function() return crashlytics.recordErrorAsync('An error that the lab records.', {{source = 'source/main.lua', line = 1, ['function'] = 'lab'}}) end},
             {'Crashed before', crashlytics.didCrashOnPreviousExecutionAsync},
         }),
-        self:section('Notifications', localNotifications.available, {
+        self:section('Notifications', localNotifications.supported(), {
             {'Permission', function() return localNotifications.permissionAsync() end},
             {'Request', function() return localNotifications.requestPermissionAsync() end},
-            {'Schedule', function() return localNotifications.schedule({id = 'lab', title = 'Plugin Lab', body = 'A notification of the lab.', seconds = 5}) end},
-            {'Pending', localNotifications.pending},
+            {'Schedule', function() return localNotifications.scheduleAsync({id = 'lab', title = 'Plugin Lab', body = 'A notification of the lab.', seconds = 5}) end},
+            {'Pending', localNotifications.pendingAsync},
         }),
         self:section('Messaging', messaging.available, {
             {'Register', messaging.register},
@@ -119,13 +119,13 @@ function Lab:enter()
             {'Request', function() return tracking.requestPermissionAsync() end},
             {'Advertising ID', tracking.advertisingIdAsync},
         }),
-        self:section('Playgama', playgama.available, {
-            {'Platform', playgama.platform},
-            {'Game ready', function() return playgama.sendMessage('gameReady') end},
-            {'Interstitial', playgama.showInterstitial},
-            {'Rewarded', playgama.showRewarded},
-            {'Save', function() return playgama.storageSet('lab', 'saved') end},
-            {'Load', function() return playgama.storageGet('lab') end},
+        self:section('Playgama', playgama.supported(), {
+            {'Platform', playgama.platformAsync},
+            {'Game ready', function() return playgama.sendMessageAsync('gameReady') end},
+            {'Interstitial', playgama.showInterstitialAsync},
+            {'Rewarded', playgama.showRewardedAsync},
+            {'Save', function() return playgama.storageSetAsync('lab', 'saved') end},
+            {'Load', function() return playgama.storageGetAsync('lab') end},
         }),
         self:section('Google Analytics', googleAnalytics.supported(), {
             {'Log event', function() return googleAnalytics.logEventAsync('lab_opened', {screen = 'lab'}) end},
@@ -145,11 +145,11 @@ function Lab:enter()
     messaging.onMessage(function(message) self:log('Message: ' .. json.encode(message)) end, {owner = self})
     messaging.onOpened(function(message) self:log('Opened: ' .. json.encode(message)) end, {owner = self})
     messaging.onRegistered(function(event) self:log('Registered: ' .. event.installationId) end, {owner = self})
-    localNotifications.onOpened(function(event) self:log('Notification opened: ' .. json.encode(event)) end, {owner = self})
+    localNotifications.on('opened', function(event) self:log('Notification opened: ' .. json.encode(event)) end, {owner = self})
     admob.on('bannerLoaded', function(event) self:log('Banner loaded: ' .. json.encode(event)) end, {owner = self})
     admob.on('bannerFailed', function(event) self:log('Banner failed: ' .. json.encode(event)) end, {owner = self})
     revenuecat.onCustomerInfo(function(info) self:log('Customer info: ' .. json.encode(info)) end, {owner = self})
-    playgama.onPauseChanged(function(event) self:log('Pause: ' .. tostring(event.paused)) end, {owner = self})
+    playgama.on('pauseChanged', function(event) self:log('Pause: ' .. tostring(event.paused)) end, {owner = self})
     self:log('Sections: ' .. table.concat(self.titles, ', '))
     self:log('Plugins: ' .. json.encode(bridge.plugins()))
     self:runChecks(units)
@@ -165,7 +165,7 @@ function Lab:runChecks(units)
         {'Crashlytics error', function() return crashlytics.recordErrorAsync('The lab records an error.') end},
         {'Crashed before', crashlytics.didCrashOnPreviousExecutionAsync},
         {'Notifications permission', function() return localNotifications.permissionAsync() end},
-        {'Notifications pending', localNotifications.pending},
+        {'Notifications pending', localNotifications.pendingAsync},
         {'Messaging register', messaging.register},
         {'AdMob consent', admob.consentStateAsync},
         {'AdMob start', admob.startAsync},
@@ -175,9 +175,9 @@ function Lab:runChecks(units)
         {'RevenueCat customer', revenuecat.customerInfo},
         {'RevenueCat offerings', revenuecat.offerings},
         {'Tracking permission', function() return tracking.permissionAsync() end},
-        {'Playgama platform', playgama.platform},
-        {'Playgama save', function() return playgama.storageSet('lab', 'saved') end},
-        {'Playgama load', function() return playgama.storageGet('lab') end},
+        {'Playgama platform', playgama.platformAsync},
+        {'Playgama save', function() return playgama.storageSetAsync('lab', 'saved') end},
+        {'Playgama load', function() return playgama.storageGetAsync('lab') end},
         {'Google Analytics event', function() return googleAnalytics.logEventAsync('lab_checked') end},
         {'Google Analytics client', googleAnalytics.clientIdAsync},
     }

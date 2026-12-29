@@ -44,25 +44,25 @@ end
 
 function Sample:enter()
     local actions = {
-        {'Platform', playgama.platform},
-        {'Player', playgama.player},
-        {'Sign in', playgama.authorizePlayer},
-        {'Game ready', function() return playgama.sendMessage('gameReady') end},
-        {'Level started', function() return playgama.sendMessage('levelStarted') end},
-        {'Interstitial', playgama.showInterstitial},
-        {'Rewarded', playgama.showRewarded},
-        {'Show banner', playgama.showBanner},
-        {'Hide banner', playgama.hideBanner},
-        {'Save level', function() return playgama.storageSet('level', json.encode({number = 3, stars = 2})) end},
-        {'Read level', function() return playgama.storageGet('level') end},
-        {'Delete level', function() return playgama.storageDelete('level') end},
+        {'Platform', playgama.platformAsync},
+        {'Player', playgama.playerAsync},
+        {'Sign in', playgama.authorizePlayerAsync},
+        {'Game ready', function() return playgama.sendMessageAsync('gameReady') end},
+        {'Level started', function() return playgama.sendMessageAsync('levelStarted') end},
+        {'Interstitial', playgama.showInterstitialAsync},
+        {'Rewarded', playgama.showRewardedAsync},
+        {'Show banner', playgama.showBannerAsync},
+        {'Hide banner', playgama.hideBannerAsync},
+        {'Save level', function() return playgama.storageSetAsync('level', json.encode({number = 3, stars = 2})) end},
+        {'Read level', function() return playgama.storageGetAsync('level') end},
+        {'Delete level', function() return playgama.storageDeleteAsync('level') end},
     }
     local buttons = {}
     for index, action in ipairs(actions) do
         buttons[index] = ui.button{id = 'action' .. index, text = action[1], onClick = function() self:run(action[1], action[2]) end}
     end
 
-    local available = playgama.available and 'The bridge runs here.' or ('The plugin has no native part on "' .. haylen.platform .. '", so its calls fail with "noHandler".')
+    local available = playgama.supported() and 'The bridge runs here.' or ('The plugin has no native part on "' .. haylen.platform .. '", so its calls fail with "noHandler".')
     self.gui = ui.mount(ui.safeArea{ui.column{
         gap = 24,
         padding = 32,
@@ -72,9 +72,9 @@ function Sample:enter()
         ui.card{grow = 1, ui.scroll{id = 'log', grow = 1, ui.column{id = 'lines'}}},
     }}, {owner = self})
 
-    playgama.onPauseChanged(function(state) self:log('The platform paused the game: ' .. tostring(state.paused) .. '.') end, {owner = self})
-    playgama.onAudioChanged(function(state) self:log('The platform turned the sound on: ' .. tostring(state.enabled) .. '.') end, {owner = self})
-    playgama.onBannerChanged(function(state) self:log('The banner is "' .. state.state .. '".') end, {owner = self})
+    playgama.on('pauseChanged', function(state) self:log('The platform paused the game: ' .. tostring(state.paused) .. '.') end, {owner = self})
+    playgama.on('audioChanged', function(state) self:log('The platform turned the sound on: ' .. tostring(state.enabled) .. '.') end, {owner = self})
+    playgama.on('bannerChanged', function(state) self:log('The banner is "' .. state.state .. '".') end, {owner = self})
 
     -- Gamepads and TV remotes move the focus, so the first button starts with it.
     self.gui:command('action1', 'focus')
