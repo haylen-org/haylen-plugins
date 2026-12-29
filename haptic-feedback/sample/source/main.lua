@@ -11,16 +11,16 @@ local kMaxLines = 40
 
 -- Each button plays one feedback with the Lua that calls it, and the last one passes a vibration that raises.
 Sample.actions = {
-    {id = 'short', text = 'Vibrate for 80 ms', code = 'hapticFeedback.vibrate(0.08)', play = function() return hapticFeedback.vibrate(0.08) end},
-    {id = 'long', text = 'Vibrate for 1 second', code = 'hapticFeedback.vibrate(1)', play = function() return hapticFeedback.vibrate(1) end},
-    {id = 'light', text = 'Light impact', code = "hapticFeedback.impact('light')", play = function() return hapticFeedback.impact('light') end},
-    {id = 'medium', text = 'Medium impact', code = "hapticFeedback.impact('medium')", play = function() return hapticFeedback.impact('medium') end},
-    {id = 'heavy', text = 'Heavy impact', code = "hapticFeedback.impact('heavy')", play = function() return hapticFeedback.impact('heavy') end},
-    {id = 'selection', text = 'Selection tick', code = 'hapticFeedback.selection()', play = function() return hapticFeedback.selection() end},
-    {id = 'success', text = 'Success', code = "hapticFeedback.notification('success')", play = function() return hapticFeedback.notification('success') end},
-    {id = 'warning', text = 'Warning', code = "hapticFeedback.notification('warning')", play = function() return hapticFeedback.notification('warning') end},
-    {id = 'error', text = 'Error', code = "hapticFeedback.notification('error')", play = function() return hapticFeedback.notification('error') end},
-    {id = 'invalid', text = 'Vibrate for 0 seconds', code = 'hapticFeedback.vibrate(0)', play = function() return hapticFeedback.vibrate(0) end},
+    {id = 'short', text = 'Vibrate for 80 ms', code = 'hapticFeedback.vibrateAsync(0.08)', play = function() return hapticFeedback.vibrateAsync(0.08) end},
+    {id = 'long', text = 'Vibrate for 1 second', code = 'hapticFeedback.vibrateAsync(1)', play = function() return hapticFeedback.vibrateAsync(1) end},
+    {id = 'light', text = 'Light impact', code = "hapticFeedback.impactAsync('light')", play = function() return hapticFeedback.impactAsync('light') end},
+    {id = 'medium', text = 'Medium impact', code = "hapticFeedback.impactAsync('medium')", play = function() return hapticFeedback.impactAsync('medium') end},
+    {id = 'heavy', text = 'Heavy impact', code = "hapticFeedback.impactAsync('heavy')", play = function() return hapticFeedback.impactAsync('heavy') end},
+    {id = 'selection', text = 'Selection tick', code = 'hapticFeedback.selectionAsync()', play = function() return hapticFeedback.selectionAsync() end},
+    {id = 'success', text = 'Success', code = "hapticFeedback.notificationAsync('success')", play = function() return hapticFeedback.notificationAsync('success') end},
+    {id = 'warning', text = 'Warning', code = "hapticFeedback.notificationAsync('warning')", play = function() return hapticFeedback.notificationAsync('warning') end},
+    {id = 'error', text = 'Error', code = "hapticFeedback.notificationAsync('error')", play = function() return hapticFeedback.notificationAsync('error') end},
+    {id = 'invalid', text = 'Vibrate for 0 seconds', code = 'hapticFeedback.vibrateAsync(0)', play = function() return hapticFeedback.vibrateAsync(0) end},
 }
 
 function Sample.new()

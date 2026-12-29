@@ -19,7 +19,7 @@ export default class HapticFeedbackPlugin {
     }
 
     static unsupported() {
-        throw Object.assign(new Error("Browsers offer pages no haptic engine, only the vibration of \"hapticFeedback.vibrate\"."), { code: "unsupported" });
+        throw Object.assign(new Error("Browsers offer pages no haptic engine, only the vibration of \"hapticFeedback.vibrateAsync\"."), { code: "unsupported" });
     }
 
     // Answers `haptic-feedback.vibrate` with `true` once the device vibrates. A browser vibrates only after an input of the person, such as a tap, and refuses before, which fails with the code `denied`.

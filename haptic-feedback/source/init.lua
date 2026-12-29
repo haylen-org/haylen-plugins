@@ -28,7 +28,7 @@ local function play(method, params)
 end
 
 -- Vibrates the device for `seconds`. Returns a promise, whose `await` gives `true` once the device vibrated, or `nil`, the reason and the failure, whose code is `unsupported` or `denied`.
-function hapticFeedback.vibrate(seconds)
+function hapticFeedback.vibrateAsync(seconds)
     if type(seconds) ~= 'number' or seconds ~= seconds or seconds <= 0 or seconds == math.huge then
         error('A vibration lasts a positive number of seconds.', 2)
     end
@@ -37,7 +37,7 @@ function hapticFeedback.vibrate(seconds)
 end
 
 -- Plays the tap of a light, medium or heavy impact on the haptic engine, `'medium'` by default, such as when two objects collide.
-function hapticFeedback.impact(strength)
+function hapticFeedback.impactAsync(strength)
     strength = strength or 'medium'
 
     if not kStrengths[strength] then
@@ -48,12 +48,12 @@ function hapticFeedback.impact(strength)
 end
 
 -- Plays the light tick of a selection that changes, such as the value of a picker.
-function hapticFeedback.selection()
+function hapticFeedback.selectionAsync()
     return play('selection', {})
 end
 
 -- Plays the feedback of a task that ended with a success, a warning or an error.
-function hapticFeedback.notification(kind)
+function hapticFeedback.notificationAsync(kind)
     if not kNotifications[kind] then
         error(string.format('The kind of a notification is "success", "warning" or "error", not "%s".', tostring(kind)), 2)
     end

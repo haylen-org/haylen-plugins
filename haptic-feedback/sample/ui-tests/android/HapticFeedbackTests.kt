@@ -7,16 +7,16 @@ import org.junit.Test
 class HapticFeedbackTests : HaylenUiTestCase() {
     companion object {
         val PLAYED = listOf(
-            "Vibrate for 80 ms" to "hapticFeedback.vibrate(0.08)",
-            "Vibrate for 1 second" to "hapticFeedback.vibrate(1)",
-            "Light impact" to "hapticFeedback.impact('light')",
-            "Medium impact" to "hapticFeedback.impact('medium')",
-            "Heavy impact" to "hapticFeedback.impact('heavy')",
-            "Selection tick" to "hapticFeedback.selection()",
+            "Vibrate for 80 ms" to "hapticFeedback.vibrateAsync(0.08)",
+            "Vibrate for 1 second" to "hapticFeedback.vibrateAsync(1)",
+            "Light impact" to "hapticFeedback.impactAsync('light')",
+            "Medium impact" to "hapticFeedback.impactAsync('medium')",
+            "Heavy impact" to "hapticFeedback.impactAsync('heavy')",
+            "Selection tick" to "hapticFeedback.selectionAsync()",
         )
         val NOTIFICATIONS = listOf(
-            "Success" to "hapticFeedback.notification('success')",
-            "Error" to "hapticFeedback.notification('error')",
+            "Success" to "hapticFeedback.notificationAsync('success')",
+            "Error" to "hapticFeedback.notificationAsync('error')",
         )
         const val BEFORE_ANDROID_11 = "Android plays the haptic feedback of a success or an error from Android 11."
     }
@@ -36,9 +36,9 @@ class HapticFeedbackTests : HaylenUiTestCase() {
             }
         }
         tap("Warning")
-        waitFor("The call \"hapticFeedback.notification('warning')\" failed with \"unsupported\": Android has no haptic feedback of a warning.")
+        waitFor("The call \"hapticFeedback.notificationAsync('warning')\" failed with \"unsupported\": Android has no haptic feedback of a warning.")
         tap("Vibrate for 0 seconds")
-        waitForStart("The call \"hapticFeedback.vibrate(0)\" raised: ")
+        waitForStart("The call \"hapticFeedback.vibrateAsync(0)\" raised: ")
         saveScreenshot("haptic-feedback")
     }
 }

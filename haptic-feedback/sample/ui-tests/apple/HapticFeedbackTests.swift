@@ -5,15 +5,15 @@ import XCTest
 // Every feedback of the sample answers, which is all that the haptic engine tells an app: an iPhone plays each one, an iPad and the simulator answer that they have no haptic engine, and a vibration of 0 seconds raises before it reaches the platform. The runner reads whether the device has a haptic engine from Core Haptics, as the plugin does.
 class HapticFeedbackTests: HaylenUiTestCase {
     static let calls = [
-        ("Vibrate for 80 ms", "hapticFeedback.vibrate(0.08)"),
-        ("Vibrate for 1 second", "hapticFeedback.vibrate(1)"),
-        ("Light impact", "hapticFeedback.impact('light')"),
-        ("Medium impact", "hapticFeedback.impact('medium')"),
-        ("Heavy impact", "hapticFeedback.impact('heavy')"),
-        ("Selection tick", "hapticFeedback.selection()"),
-        ("Success", "hapticFeedback.notification('success')"),
-        ("Warning", "hapticFeedback.notification('warning')"),
-        ("Error", "hapticFeedback.notification('error')"),
+        ("Vibrate for 80 ms", "hapticFeedback.vibrateAsync(0.08)"),
+        ("Vibrate for 1 second", "hapticFeedback.vibrateAsync(1)"),
+        ("Light impact", "hapticFeedback.impactAsync('light')"),
+        ("Medium impact", "hapticFeedback.impactAsync('medium')"),
+        ("Heavy impact", "hapticFeedback.impactAsync('heavy')"),
+        ("Selection tick", "hapticFeedback.selectionAsync()"),
+        ("Success", "hapticFeedback.notificationAsync('success')"),
+        ("Warning", "hapticFeedback.notificationAsync('warning')"),
+        ("Error", "hapticFeedback.notificationAsync('error')"),
     ]
 
     func testEveryFeedbackAnswers() throws {
@@ -27,7 +27,7 @@ class HapticFeedbackTests: HaylenUiTestCase {
             }
         }
         tap("Vibrate for 0 seconds")
-        waitFor(element(startingWith: "The call \"hapticFeedback.vibrate(0)\" raised: "))
+        waitFor(element(startingWith: "The call \"hapticFeedback.vibrateAsync(0)\" raised: "))
         try saveScreenshot("haptic-feedback")
     }
 }
