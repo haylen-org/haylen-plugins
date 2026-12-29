@@ -26,7 +26,7 @@ import dev.haylen.plugin.HaylenScreen
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Native part of the RevenueCat plugin on Android. It configures RevenueCat when the process starts with the parameter `androidApiKey`, answers with offerings and customer info as plain tables, and sells a package through the screen `purchase`, which covers the app while the sheet of Google Play shows. Customer info that changes on its own reaches the app as the retained event `customerInfoUpdated`.
+// Native part of the RevenueCat plugin on Android. It configures RevenueCat when the process starts with the parameter `androidApiKey`, answers with offerings and customer info as plain tables, and sells a package through the screen `purchase`, which covers the app while the sheet of Google Play shows. Customer info that changes on its own reaches the app as the retained event `customerInfoChanged`.
 class RevenueCatPlugin : HaylenPlugin() {
     private lateinit var context: HaylenPluginContext
 
@@ -39,7 +39,7 @@ class RevenueCatPlugin : HaylenPlugin() {
         val apiKey = config.getString("androidApiKey")
         Purchases.configure(PurchasesConfiguration.Builder(context.application(), apiKey).build())
         Purchases.sharedInstance.updatedCustomerInfoListener = UpdatedCustomerInfoListener { info ->
-            context.emit("customerInfoUpdated", describe(info), HaylenEmitOptions.RETAIN)
+            context.emit("customerInfoChanged", describe(info), HaylenEmitOptions.RETAIN)
         }
 
         addCustomerHandlers()

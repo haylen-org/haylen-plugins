@@ -60,10 +60,10 @@ The public API keys are meant to ship in apps, while the secret keys of RevenueC
 
 | Call | Apple platforms | Android |
 | --- | --- | --- |
-| `offerings` | The products of the App Store with their prices in the currency of the account of the store. | The products of Google Play, the same way. |
-| `purchase` | The sheet of the App Store, which covers the app until the person buys or closes it. | The sheet of Google Play, the same way. |
-| `restorePurchases` | Syncs the purchases of the Apple account, which may ask the person to sign in. | Syncs the purchases of the Google account. |
-| `customerInfo().managementUrl` | The page of the subscriptions of the Apple account. | The page of the subscriptions of Google Play. |
+| `offeringsAsync` | The products of the App Store with their prices in the currency of the account of the store. | The products of Google Play, the same way. |
+| `purchaseAsync` | The sheet of the App Store, which covers the app until the person buys or closes it. | The sheet of Google Play, the same way. |
+| `restorePurchasesAsync` | Syncs the purchases of the Apple account, which may ask the person to sign in. | Syncs the purchases of the Google account. |
+| The `managementUrl` of `customerInfoAsync` | The page of the subscriptions of the Apple account. | The page of the subscriptions of Google Play. |
 
 ## Platforms without the plugin
 
@@ -74,7 +74,7 @@ The public API keys are meant to ship in apps, while the secret keys of RevenueC
 | Windows, Linux | RevenueCat has no SDK for them. |
 | macOS in the desktop player | The player of `haylen app run` runs only the engine parts of plugins, and this plugin has none. The macOS app, `haylen app run --target macos`, runs the Apple part. |
 
-On these platforms the plugin has no native part, so `revenuecat.available` is `false` and every call fails with the code `noHandler`.
+On these platforms the plugin has no native part, so `revenuecat.supported()` is `false` and every call fails with the code `noHandler`.
 
 ## Lua API
 
@@ -97,11 +97,13 @@ The calls return promises of calls of `haylen.bridge`, whose `await` gives the a
 
 The other codes of RevenueCat keep their names in camelCase without the word `Error`, such as `receiptAlreadyInUse`, `invalidReceipt`, `missingReceiptFile`, `invalidAppUserId`, `operationAlreadyInProgress`, `logOutAnonymousUser`, `invalidSubscriberAttributes`, `customerInfo` and `signatureVerificationFailed`.
 
-### revenuecat.available
+The events of the plugin reach `revenuecat.on(event, listener, options)`, which raises `The plugin "revenuecat" has no event "<event>". Its only event is "customerInfoChanged".` for any other name.
+
+### revenuecat.supported()
 
 Whether the native part of the plugin runs on this platform. Without it every call fails with the code `noHandler`.
 
-### revenuecat.offerings()
+### revenuecat.offeringsAsync()
 
 The `await` gives `{current, all}`: the identifier of the current offering, and every offering with its `identifier`, `description` and `packages`. Each package has `identifier`, `productIdentifier`, `title`, `description`, `price`, a number, `priceString`, the price as the store writes it, and `currencyCode`.
 
@@ -110,7 +112,7 @@ local async = require('async')
 local revenuecat = require('revenuecat')
 
 async.spawn(function()
-    local offerings, message, failure = revenuecat.offerings():await()
+    local offerings, message, failure = revenuecat.offeringsAsync():await()
     if not offerings then
         print(failure.code, message)
         return
@@ -123,7 +125,7 @@ async.spawn(function()
 end)
 ```
 
-### revenuecat.purchase(package, offering)
+### revenuecat.purchaseAsync(package, offering)
 
 Buys the package `package` of the offering `offering`, or of the current offering when `offering` is `nil`, with the sheet of the store, which covers the app while it shows. The `await` gives `{productIdentifier, customerInfo}`. The call fails with the code `cancelled` when the person closes the sheet, `notFound` when the offering or the package does not exist, and the codes of RevenueCat otherwise. The sheet belongs to the store, so a call that gives up, such as one whose owner ends, fails at once, while the sheet stays until the person answers it.
 
@@ -132,7 +134,7 @@ local async = require('async')
 local revenuecat = require('revenuecat')
 
 async.spawn(function()
-    local bought, message, failure = revenuecat.purchase('$rc_monthly'):await()
+    local bought, message, failure = revenuecat.purchaseAsync('$rc_monthly'):await()
     if bought then
         print('Bought ' .. bought.productIdentifier .. '.')
     elseif failure.code ~= 'cancelled' then
@@ -141,7 +143,7 @@ async.spawn(function()
 end)
 ```
 
-### revenuecat.customerInfo()
+### revenuecat.customerInfoAsync()
 
 The `await` gives the customer info, `{appUserId, activeEntitlements, activeSubscriptions, purchasedProducts, managementUrl}`. The list `activeEntitlements` holds the identifiers of the entitlements that the user holds now, `activeSubscriptions` and `purchasedProducts` hold product identifiers, and `managementUrl` is the page where the person manages the subscriptions, or `nil`.
 
@@ -150,39 +152,39 @@ local async = require('async')
 local revenuecat = require('revenuecat')
 
 async.spawn(function()
-    local info = revenuecat.customerInfo():await()
+    local info = revenuecat.customerInfoAsync():await()
     for _, entitlement in ipairs(info and info.activeEntitlements or {}) do
         print('Active: ' .. entitlement)
     end
 end)
 ```
 
-### revenuecat.restorePurchases()
+### revenuecat.restorePurchasesAsync()
 
 Restores the purchases of the account of the store, which stores ask apps to offer behind a button. The `await` gives the customer info.
 
-### revenuecat.logIn(appUserId), revenuecat.logOut()
+### revenuecat.logInAsync(appUserId), revenuecat.logOutAsync()
 
-The function `logIn` names the user of the app in RevenueCat, so the purchases follow the account of the app across devices. Its `await` gives `{customerInfo, created}`, where `created` tells whether RevenueCat met the user for the first time. The function `logOut` goes back to an anonymous user, and its `await` gives the customer info of that user. It fails with the code `logOutAnonymousUser` while the user is anonymous already.
+The function `logInAsync` names the user of the app in RevenueCat, so the purchases follow the account of the app across devices. Its `await` gives `{customerInfo, created}`, where `created` tells whether RevenueCat met the user for the first time. The function `logOutAsync` goes back to an anonymous user, and its `await` gives the customer info of that user. It fails with the code `logOutAnonymousUser` while the user is anonymous already.
 
 ```lua
 local async = require('async')
 local revenuecat = require('revenuecat')
 
 async.spawn(function()
-    local signedIn, _, failure = revenuecat.logIn('player-42'):await()
+    local signedIn, _, failure = revenuecat.logInAsync('player-42'):await()
     print(signedIn and signedIn.customerInfo.appUserId or failure.code)
 end)
 ```
 
-### revenuecat.onCustomerInfo(listener, options)
+### revenuecat.on('customerInfoChanged', listener, options)
 
 Calls `listener(customerInfo)` whenever the customer info changes on its own, and returns the connection, whose `disconnect()` stops it. The table `options` may hold an `owner`, such as a scene, and the listener ends with it. The plugin sends the event retained, so the change that RevenueCat finds while the app starts waits for the first listener.
 
 ```lua
 local revenuecat = require('revenuecat')
 
-revenuecat.onCustomerInfo(function(info)
+revenuecat.on('customerInfoChanged', function(info)
     for _, entitlement in ipairs(info.activeEntitlements) do
         print('Active: ' .. entitlement)
     end
@@ -197,7 +199,7 @@ end)
 | `revenuecat.offerings` | `{}` | `{current, all}` |
 | `revenuecat.logIn` | `{appUserId}` | `{customerInfo, created}` |
 | `revenuecat.purchase` (screen) | `{package, offering}` | `{productIdentifier, customerInfo}` |
-| `revenuecat.customerInfoUpdated` (retained event) | `{appUserId, activeEntitlements, activeSubscriptions, purchasedProducts, managementUrl}` | |
+| `revenuecat.customerInfoChanged` (retained event) | `{appUserId, activeEntitlements, activeSubscriptions, purchasedProducts, managementUrl}` | |
 
 ## License
 

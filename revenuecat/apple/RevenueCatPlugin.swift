@@ -1,7 +1,7 @@
 import Foundation
 import RevenueCat
 
-// Native part of the RevenueCat plugin on Apple platforms. It configures RevenueCat while the app launches with the parameter `appleApiKey`, answers with offerings and customer info as plain tables, and sells a package through the screen `purchase`, which covers the app while the sheet of the App Store shows. Customer info that changes on its own, such as a renewal or a purchase made on another device, reaches the app as the retained event `customerInfoUpdated`. RevenueCat calls its delegate on the main thread, so the plugin conforms to the delegate protocol on the main actor.
+// Native part of the RevenueCat plugin on Apple platforms. It configures RevenueCat while the app launches with the parameter `appleApiKey`, answers with offerings and customer info as plain tables, and sells a package through the screen `purchase`, which covers the app while the sheet of the App Store shows. Customer info that changes on its own, such as a renewal or a purchase made on another device, reaches the app as the retained event `customerInfoChanged`. RevenueCat calls its delegate on the main thread, so the plugin conforms to the delegate protocol on the main actor.
 @objc(RevenueCatPlugin)
 final class RevenueCatPlugin: NSObject, HaylenPlugin, @MainActor PurchasesDelegate {
     struct Empty: Codable {}
@@ -176,7 +176,7 @@ final class RevenueCatPlugin: NSObject, HaylenPlugin, @MainActor PurchasesDelega
 
     func purchases(_ purchases: Purchases, receivedUpdated customerInfo: CustomerInfo) {
         do {
-            try context.emit("customerInfoUpdated", Customer(customerInfo), options: .retain)
+            try context.emit("customerInfoChanged", Customer(customerInfo), options: .retain)
         } catch {
             NSLog("The plugin \"revenuecat\" could not encode the customer info: \(error)")
         }

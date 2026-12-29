@@ -109,10 +109,10 @@ function Lab:enter()
             {'Load rewarded', function() return admob.loadRewardedAsync(units.rewarded) end},
             {'Rewarded', admob.showRewardedAsync},
         }),
-        self:section('RevenueCat', revenuecat.available, {
-            {'Customer', revenuecat.customerInfo},
-            {'Offerings', revenuecat.offerings},
-            {'Restore', revenuecat.restorePurchases},
+        self:section('RevenueCat', revenuecat.supported(), {
+            {'Customer', revenuecat.customerInfoAsync},
+            {'Offerings', revenuecat.offeringsAsync},
+            {'Restore', revenuecat.restorePurchasesAsync},
         }),
         self:section('Tracking', tracking.supported(), {
             {'Permission', function() return tracking.permissionAsync() end},
@@ -148,7 +148,7 @@ function Lab:enter()
     localNotifications.on('opened', function(event) self:log('Notification opened: ' .. json.encode(event)) end, {owner = self})
     admob.on('bannerLoaded', function(event) self:log('Banner loaded: ' .. json.encode(event)) end, {owner = self})
     admob.on('bannerFailed', function(event) self:log('Banner failed: ' .. json.encode(event)) end, {owner = self})
-    revenuecat.onCustomerInfo(function(info) self:log('Customer info: ' .. json.encode(info)) end, {owner = self})
+    revenuecat.on('customerInfoChanged', function(info) self:log('Customer info: ' .. json.encode(info)) end, {owner = self})
     playgama.on('pauseChanged', function(event) self:log('Pause: ' .. tostring(event.paused)) end, {owner = self})
     self:log('Sections: ' .. table.concat(self.titles, ', '))
     self:log('Plugins: ' .. json.encode(bridge.plugins()))
@@ -172,8 +172,8 @@ function Lab:runChecks(units)
         {'AdMob banner', function() return admob.showBannerAsync(units.banner, 'bottom') end},
         {'AdMob interstitial', function() return admob.loadInterstitialAsync(units.interstitial) end},
         {'AdMob rewarded', function() return admob.loadRewardedAsync(units.rewarded) end},
-        {'RevenueCat customer', revenuecat.customerInfo},
-        {'RevenueCat offerings', revenuecat.offerings},
+        {'RevenueCat customer', revenuecat.customerInfoAsync},
+        {'RevenueCat offerings', revenuecat.offeringsAsync},
         {'Tracking permission', function() return tracking.permissionAsync() end},
         {'Playgama platform', playgama.platformAsync},
         {'Playgama save', function() return playgama.storageSetAsync('lab', 'saved') end},

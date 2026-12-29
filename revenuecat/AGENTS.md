@@ -8,7 +8,7 @@ This folder is the RevenueCat plugin of Haylen: in-app purchases and subscriptio
 - It wraps the RevenueCat SDK alone, at its latest release, pinned exactly: the Swift package with `exactVersion` in `plugin.json` and the Gradle library with its version in `android/build.gradle.kts`. An update adopts the current API of the SDK everywhere and reads the migration notes of every major version.
 - The purchase is a screen of the plugin, so the engine covers the app while the sheet of the store shows. The app cannot close that sheet, so the screen sets an empty cancel handler.
 - Failures carry one vocabulary of codes on every platform: each error code of RevenueCat in camelCase without the word `Error`, from the tables of `RevenueCatErrors` in the Apple and Android parts, which name every case of the SDK, and `cancelled` for a purchase that the person closes. A new error code of the SDK gets its name in both tables.
-- Customer info that changes on its own reaches the app as the retained event `customerInfoUpdated`.
+- Customer info that changes on its own reaches the app as the retained event `customerInfoChanged`.
 - The Lua API of `source/init.lua` is the same on every platform. A platform without the plugin is a gap that `README.md` states with its reason.
 - The repository never holds an API key of RevenueCat. Checks use a placeholder key, from an environment variable or a plainly fake value, so the calls that need the backend fail with their typed codes.
 - Every change updates `README.md`, which documents the complete Lua API, the setup of each platform and what each platform answers.
