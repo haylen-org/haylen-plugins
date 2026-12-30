@@ -8,10 +8,11 @@ import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 
-// The media browser that a car connects to the media service of the app with, whose callbacks arrive on the main thread.
+// The media browser that a car connects to the media service of the app with, whose callbacks arrive on the main thread. A session lets only an app that the system trusts change what plays, as the hosts of a car are, so the browser holds a permission of the shell that the system gives such apps while it stays connected.
 class MediaCar(private val test: HaylenUiTestCase) {
     companion object {
         const val SERVICE = "com.haylen.plugins.audioplayer.AudioPlayerService"
+        const val TRUST = "android.permission.STATUS_BAR_SERVICE"
     }
 
     private val context = test.instrumentation.context
@@ -22,6 +23,7 @@ class MediaCar(private val test: HaylenUiTestCase) {
         get() = browser!!.root
 
     fun connect() {
+        test.instrumentation.uiAutomation.adoptShellPermissionIdentity(TRUST)
         val callback = object : MediaBrowser.ConnectionCallback() {
             override fun onConnected() {
                 connected.add(true)
@@ -59,5 +61,6 @@ class MediaCar(private val test: HaylenUiTestCase) {
 
     fun close() {
         test.instrumentation.runOnMainSync { browser?.disconnect() }
+        test.instrumentation.uiAutomation.dropShellPermissionIdentity()
     }
 }
