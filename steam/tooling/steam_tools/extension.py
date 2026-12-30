@@ -44,10 +44,8 @@ class Extension:
 
     @staticmethod
     def system(target: str) -> str:
-        """The system and the processor that a target runs on, such as `windows` or `linux-arm64`, which are those of this machine for the desktop player."""
-        if target != "player":
-            return target
-        system = Extension.SYSTEMS[platform.system()]
+        """The system and the processor that a target runs on, such as `windows` or `linux-arm64`. The desktop player runs on this machine, and a Linux app builds on a machine of its own processor, since the target `linux` names no processor."""
+        system = Extension.SYSTEMS[platform.system()] if target == "player" else target
         return f"{system}-arm64" if system == "linux" and platform.machine() == "aarch64" else system
 
     @staticmethod

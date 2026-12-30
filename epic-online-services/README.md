@@ -198,7 +198,7 @@ return scene
 
 | Platform | What it does |
 | --- | --- |
-| Windows, Linux and macOS | Everything above. A Linux build for ARM computers takes the library of the SDK for them. |
+| Windows, Linux and macOS | Everything above. A Linux app builds on a machine of its own processor, and one for ARM computers takes the library of the SDK for them, `libEOSSDK-LinuxArm64-Shipping.so`. |
 | iOS | Everything above. The account portal shows its page in a web session of the system over the app. Epic ships no SDK for the iOS simulator, so an app runs there without the service and `epicOnlineServices.statusAsync` says so. |
 | Android | Everything above. The account portal shows its page in a custom tab of the browser over the app, whose link `eos.<client id>` opens the app again. The SDK starts with the first app of the process that an activity shows, since it takes that activity first, so an app that a car or a background task starts without an activity answers `unsupported` until an activity of it was created. |
 | Web, tvOS and visionOS | Nothing, since Epic ships no SDK for them. `epicOnlineServices.supported()` is `false`. |

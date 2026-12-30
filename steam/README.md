@@ -209,7 +209,7 @@ return scene
 
 | Platform | What it does |
 | --- | --- |
-| Windows and Linux | Everything above. A Linux build for ARM computers takes the library of the SDK for them, which the newest SDKs hold. |
+| Windows and Linux | Everything above. A Linux app builds on a machine of its own processor, and one for ARM computers takes the library of the SDK for them, which the newest SDKs hold. |
 | macOS | Everything above. |
 
 ## Limits
