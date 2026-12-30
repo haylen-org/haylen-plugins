@@ -188,7 +188,7 @@ TEST_F(AugmentedRealityEngineTest, TellsWhyADeviceRunsNoAugmentedReality) {
     std::string reason;
     const std::vector<Runtime::Support> answers = askSupport(Runtime::Mode::ImmersiveAr, reason);
     ASSERT_EQ(answers.size(), 1U);
-    EXPECT_EQ(answers[0].state, Runtime::SupportState::Unsupported);
+    EXPECT_EQ(answers[0].state, haylen::platform::AnswerState::Unsupported);
     EXPECT_EQ(reason, "This device runs no augmented reality.");
 }
 
