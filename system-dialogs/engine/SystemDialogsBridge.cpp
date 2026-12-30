@@ -30,8 +30,13 @@ void SystemDialogsBridge::dismissed(std::uint64_t call) const {
     resolve(call, true, nullptr);
 }
 
-void SystemDialogsBridge::fail(std::uint64_t call, std::string_view code, std::string_view message) const {
-    resolve(call, false, {{"message", message}, {"code", code}});
+void SystemDialogsBridge::fail(std::uint64_t call, std::string_view code, std::string_view message, const nlohmann::json& data) const {
+    Json failure{{"message", message}, {"code", code}};
+    if (!data.is_null()) {
+        failure["data"] = data;
+    }
+
+    resolve(call, false, failure);
 }
 
 bool SystemDialogsBridge::hasOwnWindow() const {

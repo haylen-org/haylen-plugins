@@ -35,7 +35,7 @@ Without `--reference`, the command copies the plugin into `plugins/system-dialog
 | Web | `web/system-dialogs.js` | None. |
 | macOS in the desktop player | The engine part of `engine/`, C++ with Objective-C++ for AppKit | None. The tooling builds it with CMake against the SDK of the engine, the desktop player loads it as a library, and it joins every engine of the app. |
 | Windows | The engine part of `engine/`, C++ with the task dialog and the file dialogs of the shell | The application manifest selects version 6 of the Common Controls, as the Windows template of Haylen does. |
-| Linux | The engine part of `engine/`, C++ with GTK 3, which it loads when it runs | The system has GTK 3, which the desktops of Linux bring. The Debian package of an app does not name it, so on a system without it every dialog fails with the code `unsupported`. |
+| Linux | The engine part of `engine/`, C++ with GTK 3, which it loads when it runs | The system has GTK 3, which the desktops of Linux bring. The `.deb` of an app recommends its package, and on a system without it every dialog fails with the code `unsupported`. |
 
 ## Parameters
 
@@ -255,7 +255,7 @@ A failed dialog returns `nil`, the message and the failure of its call, a table 
 
 | Code | When |
 | --- | --- |
-| `unsupported` | The platform has no such dialog, or the app has no window of its own on a desktop, as a dedicated server and an embedded app have none. The message says why. |
+| `unsupported` | The platform has no such dialog, or the app has no window of its own on a desktop, as a dedicated server and an embedded app have none, or a Linux system lacks GTK 3, whose name is in `data.missing`. The message says why. |
 | `cancelled` | The owner of the dialog ended or its cancellation was cancelled. |
 | `timeout` | The `timeout` of the dialog passed first. |
 | `failed` | The platform could not show the dialog, write the file or copy the picked files, or another picker of Android still shows. The message gives the reason. |
@@ -291,7 +291,7 @@ These notes describe how each platform behaves:
 - **Restarts on the desktops.** A dialog of the engine part closes with the app that opened it, also when the app restarts, and answers nothing. A file that is being written then still ends whole, so the end of the app waits for it.
 - **Web.** Browsers open their file pickers only in the moments after a click, a tap or a key press of the person. So a web app asks for files, for photos and for the save picker from an input handler. A call without that activation fails with the code `denied`. A download needs no activation. The plugin closes a message that the app gives up. A picker of the browser stays open, since pages cannot close it, and its answer goes nowhere.
 - **Windows.** Windows shows the dialogs one after the other, on a thread of the engine part. A question whether to replace a file may stay after its app ended, until the person answers it, and then writes nothing. The window of the app keeps drawing but takes no input while one shows, as with every dialog of Windows.
-- **Linux.** The engine part loads GTK 3 with the first dialog. Without GTK 3 every dialog fails with the code `unsupported` and a message that names GTK 3. GTK runs on the frame thread, where the engine dispatches the main context of GLib once per frame.
+- **Linux.** The engine part loads GTK 3 with the first dialog. Without GTK 3 every dialog fails with the code `unsupported` and a message that names what the system lacks, which is in `data.missing` too. GTK runs on the frame thread, where the engine dispatches the main context of GLib once per frame.
 - **Android messages.** An Android app keeps running while a message shows. So a cancel or a timeout closes the message at once. A message that is still open when its activity goes away closes with it.
 - **Android pickers.** The pickers of Android belong to another app, whose activity pauses the app and its frames. So a cancel or a timeout of a picker takes effect once the picker closed. The app cannot close a picker, and one shows at a time, so a second one fails with the code `failed`. Devices without a document picker or a photo picker, as Android TV devices often are, fail the pickers with the code `unsupported`. A picker that answers after its activity or its process ended, which the stable keys of the Activity Result API allow, finds no call waiting, and its answer is logged and dropped.
 - **Apple queue.** macOS, iOS, iPadOS, Mac Catalyst, visionOS and tvOS show one dialog at a time, as Windows does. A dialog that the app asks for while another one shows waits until that one answers or the app gives it up, and a dialog that the app gives up while it waits never shows.

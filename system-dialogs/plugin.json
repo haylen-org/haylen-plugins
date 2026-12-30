@@ -21,6 +21,7 @@
         }
     },
     "contributions": [
+        {"type": "systemLibrary", "platforms": ["linux"], "name": "gtk", "files": ["libgtk-3.so.0"], "debian": "libgtk-3-0t64 | libgtk-3-0"},
         {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "PhotosUI.framework"},
         {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "UniformTypeIdentifiers.framework"},
         {"type": "apple.entitlements", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "values": {"com.apple.security.files.user-selected.read-write": "${macFiles}"}}

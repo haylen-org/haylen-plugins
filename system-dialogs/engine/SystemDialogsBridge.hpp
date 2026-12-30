@@ -35,7 +35,7 @@ class SystemDialogsBridge final {
     void saved(std::uint64_t call, const File& file) const;
     void folder(std::uint64_t call, std::string_view path) const;
     void dismissed(std::uint64_t call) const;
-    void fail(std::uint64_t call, std::string_view code, std::string_view message) const;
+    void fail(std::uint64_t call, std::string_view code, std::string_view message, const nlohmann::json& data = nullptr) const;
 
     // Whether the app has a window of its own, which a dedicated server and an embedded app never have.
     [[nodiscard]] bool hasOwnWindow() const;

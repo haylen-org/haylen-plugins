@@ -50,6 +50,13 @@ class LinuxDialogs final {
         DialogsRequest request;
     };
 
+    // Why no dialog shows, which every later dialog answers with too.
+    struct Failure {
+        std::string message;
+        std::string code;
+        nlohmann::json data;
+    };
+
     // A list of GLib, which the file choosers return their files in.
     struct List {
         void* data;
@@ -94,8 +101,8 @@ class LinuxDialogs final {
     };
 
     [[nodiscard]] bool load();
-    [[nodiscard]] bool findFunctions(void* library);
-    template <typename Function> static bool find(void* library, Function& function, const char* name);
+    // Loads the functions and returns what the system lacks.
+    [[nodiscard]] std::vector<std::string> findFunctions();
     void close(const Shown& closing) const;
     void showMessage(std::uint64_t call, DialogsRequest request);
     void showChooser(std::uint64_t call, DialogsRequest request);
@@ -117,7 +124,7 @@ class LinuxDialogs final {
     SystemDialogsBridge bridge;
     Gtk gtk{};
     bool loaded = false;
-    std::optional<std::pair<std::string, std::string>> failure;
+    std::optional<Failure> failure;
     void* parent = nullptr;
     std::unordered_map<std::uint64_t, Shown> shown;
     std::vector<std::future<void>> writes;

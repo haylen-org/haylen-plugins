@@ -1,11 +1,11 @@
 #include "LinuxDialogs.hpp"
 
-#include <dlfcn.h>
-
 #include <cctype>
 #include <chrono>
 #include <format>
 #include <fstream>
+
+#include <haylen/native/posix/SystemLibrary.hpp>
 
 namespace system_dialogs_plugin {
 
@@ -23,7 +23,7 @@ LinuxDialogs::~LinuxDialogs() {
 
 void LinuxDialogs::show(std::uint64_t call, DialogsRequest request) {
     if (!load()) {
-        bridge.fail(call, failure->first, failure->second);
+        bridge.fail(call, failure->code, failure->message, failure->data);
         return;
     }
     if (request.method == DialogsRequest::Method::Message) {
@@ -58,13 +58,9 @@ bool LinuxDialogs::load() {
     if (loaded || failure) {
         return loaded;
     }
-    void* library = dlopen("libgtk-3.so.0", RTLD_NOW | RTLD_LOCAL);
-    if (library == nullptr) {
-        failure = {"unsupported", "The dialogs of Linux need GTK 3, and the library \"libgtk-3.so.0\" could not be loaded."};
-        return false;
-    }
-    if (!findFunctions(library)) {
-        failure = {"unsupported", "The dialogs of Linux need GTK 3.20 or later."};
+    const std::vector<std::string> missing = findFunctions();
+    if (!missing.empty()) {
+        failure = {.message = "The dialogs of Linux need GTK 3.20 or later, and this system lacks \"" + missing.front() + "\". Install its package, such as \"libgtk-3-0t64\" on Debian and Ubuntu.", .code = "unsupported", .data = {{"missing", missing}}};
         return false;
     }
 
@@ -73,7 +69,7 @@ bool LinuxDialogs::load() {
         gtk.setAllowedBackends("x11");
         gtk.disableSetlocale();
         if (gtk.initCheck(nullptr, nullptr) == 0) {
-            failure = {"failed", "GTK 3 could not connect to the display of the app."};
+            failure = {.message = "GTK 3 could not connect to the display of the app.", .code = "failed", .data = nullptr};
             return false;
         }
     }
@@ -82,47 +78,42 @@ bool LinuxDialogs::load() {
 }
 
 // The library of GTK finds the functions of GDK, GObject and GLib through its dependencies.
-bool LinuxDialogs::findFunctions(void* library) {
-    bool found = true;
-    found = find(library, gtk.setAllowedBackends, "gdk_set_allowed_backends") && found;
-    found = find(library, gtk.disableSetlocale, "gtk_disable_setlocale") && found;
-    found = find(library, gtk.initCheck, "gtk_init_check") && found;
-    found = find(library, gtk.newMessageDialog, "gtk_message_dialog_new") && found;
-    found = find(library, gtk.setSecondaryText, "gtk_message_dialog_format_secondary_text") && found;
-    found = find(library, gtk.addButton, "gtk_dialog_add_button") && found;
-    found = find(library, gtk.setDefaultResponse, "gtk_dialog_set_default_response") && found;
-    found = find(library, gtk.realize, "gtk_widget_realize") && found;
-    found = find(library, gtk.getWindow, "gtk_widget_get_window") && found;
-    found = find(library, gtk.showWidget, "gtk_widget_show") && found;
-    found = find(library, gtk.destroyWidget, "gtk_widget_destroy") && found;
-    found = find(library, gtk.getDefaultDisplay, "gdk_display_get_default") && found;
-    found = find(library, gtk.newForeignWindow, "gdk_x11_window_foreign_new_for_display") && found;
-    found = find(library, gtk.setTransientFor, "gdk_window_set_transient_for") && found;
-    found = find(library, gtk.newChooser, "gtk_file_chooser_native_new") && found;
-    found = find(library, gtk.setChooserModal, "gtk_native_dialog_set_modal") && found;
-    found = find(library, gtk.showChooser, "gtk_native_dialog_show") && found;
-    found = find(library, gtk.destroyChooser, "gtk_native_dialog_destroy") && found;
-    found = find(library, gtk.setSelectMultiple, "gtk_file_chooser_set_select_multiple") && found;
-    found = find(library, gtk.setCurrentName, "gtk_file_chooser_set_current_name") && found;
-    found = find(library, gtk.setCurrentFolder, "gtk_file_chooser_set_current_folder") && found;
-    found = find(library, gtk.setOverwriteConfirmation, "gtk_file_chooser_set_do_overwrite_confirmation") && found;
-    found = find(library, gtk.getFilenames, "gtk_file_chooser_get_filenames") && found;
-    found = find(library, gtk.addFilter, "gtk_file_chooser_add_filter") && found;
-    found = find(library, gtk.newFilter, "gtk_file_filter_new") && found;
-    found = find(library, gtk.setFilterName, "gtk_file_filter_set_name") && found;
-    found = find(library, gtk.addPattern, "gtk_file_filter_add_pattern") && found;
-    found = find(library, gtk.addMimeType, "gtk_file_filter_add_mime_type") && found;
-    found = find(library, gtk.getSpecialFolder, "g_get_user_special_dir") && found;
-    found = find(library, gtk.connect, "g_signal_connect_data") && found;
-    found = find(library, gtk.unref, "g_object_unref") && found;
-    found = find(library, gtk.freeMemory, "g_free") && found;
-    found = find(library, gtk.freeList, "g_slist_free") && found;
-    return found;
-}
-
-template <typename Function> bool LinuxDialogs::find(void* library, Function& function, const char* name) {
-    function = reinterpret_cast<Function>(dlsym(library, name));
-    return function != nullptr;
+std::vector<std::string> LinuxDialogs::findFunctions() {
+    haylen::native::SystemLibrary library("libgtk-3.so.0");
+    library.find(gtk.setAllowedBackends, "gdk_set_allowed_backends");
+    library.find(gtk.disableSetlocale, "gtk_disable_setlocale");
+    library.find(gtk.initCheck, "gtk_init_check");
+    library.find(gtk.newMessageDialog, "gtk_message_dialog_new");
+    library.find(gtk.setSecondaryText, "gtk_message_dialog_format_secondary_text");
+    library.find(gtk.addButton, "gtk_dialog_add_button");
+    library.find(gtk.setDefaultResponse, "gtk_dialog_set_default_response");
+    library.find(gtk.realize, "gtk_widget_realize");
+    library.find(gtk.getWindow, "gtk_widget_get_window");
+    library.find(gtk.showWidget, "gtk_widget_show");
+    library.find(gtk.destroyWidget, "gtk_widget_destroy");
+    library.find(gtk.getDefaultDisplay, "gdk_display_get_default");
+    library.find(gtk.newForeignWindow, "gdk_x11_window_foreign_new_for_display");
+    library.find(gtk.setTransientFor, "gdk_window_set_transient_for");
+    library.find(gtk.newChooser, "gtk_file_chooser_native_new");
+    library.find(gtk.setChooserModal, "gtk_native_dialog_set_modal");
+    library.find(gtk.showChooser, "gtk_native_dialog_show");
+    library.find(gtk.destroyChooser, "gtk_native_dialog_destroy");
+    library.find(gtk.setSelectMultiple, "gtk_file_chooser_set_select_multiple");
+    library.find(gtk.setCurrentName, "gtk_file_chooser_set_current_name");
+    library.find(gtk.setCurrentFolder, "gtk_file_chooser_set_current_folder");
+    library.find(gtk.setOverwriteConfirmation, "gtk_file_chooser_set_do_overwrite_confirmation");
+    library.find(gtk.getFilenames, "gtk_file_chooser_get_filenames");
+    library.find(gtk.addFilter, "gtk_file_chooser_add_filter");
+    library.find(gtk.newFilter, "gtk_file_filter_new");
+    library.find(gtk.setFilterName, "gtk_file_filter_set_name");
+    library.find(gtk.addPattern, "gtk_file_filter_add_pattern");
+    library.find(gtk.addMimeType, "gtk_file_filter_add_mime_type");
+    library.find(gtk.getSpecialFolder, "g_get_user_special_dir");
+    library.find(gtk.connect, "g_signal_connect_data");
+    library.find(gtk.unref, "g_object_unref");
+    library.find(gtk.freeMemory, "g_free");
+    library.find(gtk.freeList, "g_slist_free");
+    return library.getMissing();
 }
 
 // The title leads the message in bold where there is one, and the buttons answer with their number.
