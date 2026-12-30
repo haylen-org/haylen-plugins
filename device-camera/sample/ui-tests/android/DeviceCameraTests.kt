@@ -16,7 +16,7 @@ class DeviceCameraTests : HaylenUiTestCase() {
         tap("Start the back camera")
         waitForStart("The call \"deviceCamera.startAsync({facing = 'back', owner = self})\" answered {")
         tap("Take a photo")
-        waitFor(Pattern.compile("The call \"deviceCamera\\.takePhoto\\(\\)\" answered a photo of [0-9]+ by [0-9]+\\."))
+        waitFor(Pattern.compile("The call \"deviceCamera\\.takePhotoAsync\\(\\)\" answered a photo of [0-9]+ by [0-9]+\\."))
         saveScreenshot("back-camera")
         tap("Start the front camera")
         waitForStart("The call \"deviceCamera.startAsync({facing = 'front', owner = self})\" answered {")
