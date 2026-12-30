@@ -4,6 +4,7 @@ import pathlib
 import platform
 import shutil
 import sys
+from typing import ClassVar
 
 
 class Extension:
@@ -15,7 +16,7 @@ class Extension:
         ("linux", "linux64", "libsteam_api.so"),
         ("macos", "osx", "libsteam_api.dylib"),
     )
-    SYSTEMS = {"Darwin": "macos", "Windows": "windows", "Linux": "linux"}
+    SYSTEMS: ClassVar[dict[str, str]] = {"Darwin": "macos", "Windows": "windows", "Linux": "linux"}
     DOWNLOAD = "https://partner.steamgames.com/downloads/list"
 
     @staticmethod

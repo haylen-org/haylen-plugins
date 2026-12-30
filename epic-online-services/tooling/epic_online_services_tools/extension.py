@@ -5,6 +5,7 @@ import pathlib
 import platform
 import shutil
 import sys
+from typing import ClassVar
 
 
 class Extension:
@@ -16,7 +17,7 @@ class Extension:
         ("linux", "libEOSSDK-Linux-Shipping.so"),
         ("macos", "libEOSSDK-Mac-Shipping.dylib"),
     )
-    SYSTEMS = {"Darwin": "macos", "Windows": "windows", "Linux": "linux"}
+    SYSTEMS: ClassVar[dict[str, str]] = {"Darwin": "macos", "Windows": "windows", "Linux": "linux"}
     DOWNLOAD = "https://dev.epicgames.com/portal"
     # The Android library of the SDK declares the activity that receives the end of the sign-in through the account portal, whose link scheme is this string resource of the app.
     LOGIN_SCHEME = """<?xml version="1.0" encoding="utf-8"?>
