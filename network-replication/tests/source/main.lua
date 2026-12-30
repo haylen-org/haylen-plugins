@@ -1,6 +1,7 @@
 -- The tests of the Network Replication plugin, which "haylen app build tests --target player" builds and the headless player runs. Each test plays a match of several players in this app over the local network of the engine, and the app quits with the status 1 when a test fails.
 local haylen = require('haylen')
 local networkReplication = require('network-replication')
+local Cable = require('cable')
 local Match = require('match')
 
 local Tests = {}
@@ -214,7 +215,7 @@ Tests.add('A player of another version of the plugin ends with the reason', func
 end)
 
 Tests.add('Players leave, freeze and are disconnected, and the match goes on', function()
-    local match = Match.new({players = 4, latency = 0.02, timeout = 2})
+    local match = Match.new({players = 4, latency = 0.02, timeout = 2, returnTime = 1})
     match:start()
     local unit = match:addUnit({owner = 2, pace = 1})
     match:play(30)
@@ -227,7 +228,7 @@ Tests.add('Players leave, freeze and are disconnected, and the match goes on', f
     assert(match.host.session.replicator:owner(unit.object) == nil, 'The object kept its owner.')
 
     match.frozen[3] = true
-    match:play(150)
+    match:play(210)
     assert(left[2].player == 3 and left[2].reason == 'timeout', 'The authority kept a silent player.')
     match.frozen[3] = nil
     match:play(5)
@@ -241,8 +242,137 @@ Tests.add('Players leave, freeze and are disconnected, and the match goes on', f
     assert(#players == 1 and players[1] == 5, 'The match does not go on with the player 5 alone.')
 
     match.frozen[1] = true
-    match:play(330)
+    match:play(390)
     assert(match.players[5].heard.ended[1].reason == 'timeout', 'The player went on with a silent authority.')
+end)
+
+Tests.add('A player that lost the connection comes back to its place and its objects', function()
+    local match = Match.new({players = 2, latency = 0.03, jitter = 0.01, seed = 6})
+    match:start()
+    local own, other, gone = match:addUnit({owner = 2, pace = 1}), match:addUnit({pace = 2}), match:addUnit()
+    match:play(120)
+    local lost = match.players[2]
+    lost.shown[own.object].aim = 12
+    match:play(60)
+
+    Cable.lose(match.cables, 2)
+    match:play(10)
+    match.host.session:call('explode', {object = own.object})
+    match:play(900)
+    local host = match.host
+    assert(#host.heard.away == 1 and host.heard.away[1].player == 2 and host.heard.away[1].returnTime == 60, 'The authority did not hear that the match waits for the player 2.')
+    assert(lost.heard.away[1].player == 1 and lost.session.state == 'running' and lost.session:awayPlayers()[1] == 1, 'The player does not wait for the authority.')
+    assert(host.session:awayPlayers()[1] == 2 and #host.session:players() == 2, 'The player that is away lost its place.')
+    assert(host.session.replicator:owner(own.object) == 2 and own.aim == 12, 'The object of the player that is away lost its owner or what it wrote.')
+    match:removeUnit(gone)
+    local added = match:addUnit({pace = 1})
+    other.health = 30
+
+    Cable.bring(match.cables, 2, true)
+    match:play(120)
+    assert(#host.heard.returned == 1 and host.heard.returned[1].player == 2 and #lost.heard.returned == 1, 'The two sides did not hear that the player is back.')
+    assert(#host.session:awayPlayers() == 0 and #lost.session:awayPlayers() == 0, 'The match still waits for a player that is back.')
+    assert(#host.heard.joined == 2 and #host.heard.left == 0 and #lost.heard.ended == 0, 'The player joined the match again instead of going on.')
+    assert(lost.shown[added.object] and not lost.shown[gone.object], 'The player does not show what came and went meanwhile.')
+    lost.shown[own.object].aim = 34
+    match:play(60)
+    assert(own.aim == 34, 'The authority does not hear what the player writes since it is back.')
+    match:checkAgreement()
+end)
+
+Tests.add('A player that loses the connection while it joins asks again', function()
+    local match = Match.new({players = 1, latency = 0.1})
+    match:addUnit({pace = 1})
+    match:waitFor('the authority welcomes the player', function() return #match.host.heard.joined == 1 end)
+    assert(match.players[2].session.side.playerNumber == nil, 'The welcome of the player arrived already, so the test loses nothing.')
+    Cable.lose(match.cables, 2)
+    match:play(60)
+    Cable.bring(match.cables, 2, true)
+    match:start()
+    match:checkAgreement()
+end)
+
+Tests.add('A player whose time to come back ran out leaves, and its late return changes nothing', function()
+    local match = Match.new({players = 2, latency = 0.02, returnTime = 3})
+    match:start()
+    local unit = match:addUnit({owner = 2})
+    match:play(60)
+    Cable.lose(match.cables, 2)
+    match:play(170)
+    assert(#match.host.heard.left == 0, 'The match gave the player up before its time ran out.')
+    match:play(30)
+    local left = match.host.heard.left
+    assert(#left == 1 and left[1].player == 2 and left[1].reason == 'timeout' and left[1].message == 'The player 2 did not come back within 3 seconds.', 'The authority did not hear that the time of the player ran out.')
+    assert(match.host.session.replicator:owner(unit.object) == nil and match.players[2].heard.ended[1].reason == 'timeout', 'The object kept its owner, or the player still waits.')
+    Cable.bring(match.cables, 2, true)
+    match:play(30)
+    assert(#match.host.session:players() == 1 and #match.host.heard.joined == 2, 'The player came back after its time.')
+    match:play(60)
+    assert(match.players[3].session.state == 'running', 'The match does not go on with the player 3.')
+end)
+
+Tests.add('A player that is gone for good or comes back as a new one leaves at once', function()
+    for _, act in ipairs({Cable.forget, function(cables, player) Cable.bring(cables, player, false) end}) do
+        local match = Match.new({players = 1, latency = 0.02})
+        match:start()
+        match:play(30)
+        Cable.lose(match.cables, 2)
+        match:play(60)
+        act(match.cables, 2)
+        match:play(5)
+        assert(match.host.heard.left[1].reason == 'left' and match.players[2].heard.ended[1].reason == 'left', 'A side of the match still waits.')
+    end
+end)
+
+Tests.add('A match that waits for nobody lets a player go with its connection', function()
+    local match = Match.new({players = 1, latency = 0.02, returnTime = 0})
+    match:start()
+    Cable.lose(match.cables, 2)
+    match:play(5)
+    assert(match.host.heard.left[1].reason == 'left' and match.players[2].heard.ended[1].reason == 'left' and #match.host.heard.away == 0, 'The match waited although "returnTime" is 0.')
+end)
+
+Tests.add('A silent player comes back to its place', function()
+    local match = Match.new({players = 1, latency = 0.03, timeout = 1})
+    match:start()
+    local unit = match:addUnit({owner = 2, pace = 1})
+    match:play(60)
+    match.frozen[2] = true
+    match:play(900)
+    assert(match.host.session:awayPlayers()[1] == 2, 'The authority does not wait for the silent player.')
+    match.frozen[2] = nil
+    match:play(120)
+    assert(#match.host.heard.returned == 1 and match.host.session.replicator:owner(unit.object) == 2, 'The silent player did not come back to its object.')
+    match:checkAgreement()
+end)
+
+Tests.add('Two members with a next host wait for each other, and the one that stays goes on alone', function()
+    local match = Match.new({players = 1, members = true, migration = true, latency = 0.02, returnTime = 5})
+    match:start()
+    match:addUnit({pace = 1})
+    match:play(60)
+    local other = match.players[2]
+    Cable.lose(match.cables, 1)
+    match:play(120)
+    assert(not other.session.isAuthority and other.session:awayPlayers()[1] == 1, 'The player took the match over instead of waiting for its host.')
+    Cable.bring(match.cables, 1, true)
+    match:play(120)
+    match:checkAgreement()
+
+    Cable.lose(match.cables, 1)
+    match:waitFor('the player goes on without the host', function() return other.session.isAuthority end, 330)
+    assert(other.heard.migrated[1].earlier == 1 and other.heard.left[1].reason == 'timeout', 'The next host did not hear why it decides the match.')
+end)
+
+Tests.add('A match with another member goes on at once without a host that lost its connection', function()
+    local match = Match.new({players = 2, members = true, migration = true, latency = 0.02})
+    match:start()
+    match:play(60)
+    Cable.lose(match.cables, 1)
+    match:play(60)
+    local second, third = match.players[2], match.players[3]
+    assert(second.session.authority == third.session.authority and second.session.authority ~= 1, 'The members did not agree on the next host.')
+    assert(second.session.state == 'running' and third.session.state == 'running', 'The match of a member ended.')
 end)
 
 Tests.add('A player with damaged packets leaves the match', function()

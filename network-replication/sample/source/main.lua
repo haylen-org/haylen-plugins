@@ -71,11 +71,18 @@ function Sample:host()
 end
 
 function Sample:join(address)
-    self.socket = net.connectWebSocket('ws://' .. address .. ':' .. Sample.kPort, {owner = self})
-    self.socket:on('error', function(failure) self:endMatch(failure.message) end, {owner = self})
+    self.socket = net.connectWebSocket('ws://' .. address .. ':' .. Sample.kPort, {reconnect = true, owner = self})
+    self.socket:on('error', function(failure) self:hearFailure(failure) end, {owner = self})
     self.peer = self.socket:addPeer()
     self:openSession()
     self:showNotice('Joining the match at ' .. address .. '.')
+end
+
+-- Goes back to the menu when nobody answers at the address. A connection that is lost later comes back by itself, and the match waits for it.
+function Sample:hearFailure(failure)
+    if self.session.state == 'waiting' then
+        self:endMatch(failure.message)
+    end
 end
 
 function Sample:openSession()
@@ -93,6 +100,8 @@ function Sample:openSession()
     local owner = {owner = self}
     self.session:on('started', function() self:startMatch() end, owner)
     self.session:on('joined', function(event) self:addBoat(event.player) end, owner)
+    self.session:on('away', function(event) self:showNotice('Waiting for the player ' .. event.player .. ' to come back.') end, owner)
+    self.session:on('returned', function() self:showNotice('') end, owner)
     self.session:on('left', function(event) self:removeBoat(event.player) end, owner)
     self.session:on('created', function(event) self:showItem(event.object, event.type) end, owner)
     self.session:on('removed', function(event) self.items[event.object] = nil end, owner)

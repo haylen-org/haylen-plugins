@@ -7,8 +7,8 @@ local Packet = require('network-rollback.packet')
 local Session = {}
 Session.__index = Session
 
-Session.kOptions = {peer = true, players = true, step = true, stepRate = true, minInputDelay = true, maxInputDelay = true, maxPrediction = true, commandSize = true, hashInterval = true, desync = true, timeout = true, snapshots = true}
-Session.kEvents = {started = true, stalled = true, resumed = true, desync = true, ended = true, message = true, joined = true, left = true}
+Session.kOptions = {peer = true, players = true, step = true, stepRate = true, minInputDelay = true, maxInputDelay = true, maxPrediction = true, commandSize = true, hashInterval = true, desync = true, timeout = true, returnTime = true, snapshots = true}
+Session.kEvents = {started = true, away = true, returned = true, stalled = true, resumed = true, desync = true, ended = true, message = true, joined = true, left = true}
 Session.kListenOptions = {owner = true}
 Session.kDesync = {report = true, ['end'] = true}
 Session.kAppStates = {}
@@ -20,6 +20,7 @@ Session.kMaxSteps = 1024
 Session.kPingInterval = 0.2
 Session.kMaxCatchUp = 8
 Session.kStallNotice = 0.25
+Session.kReturnTime = 60
 Session.kHashesKept = 8
 Session.kUnreliable = {channel = 'unreliable'}
 Session.kReliable = {channel = 'reliableOrdered'}
@@ -56,6 +57,17 @@ function Session.number(options, key, default, low, high)
     end
     if type(value) ~= 'number' or value ~= value or value <= low or value > high then
         error(string.format('The option "%s" of "networkRollback.newSession" is a number above %g and at most %g.', key, low, high), 3)
+    end
+    return value
+end
+
+-- Reads the seconds that the match waits for a player that lost the connection, where `0` waits for nobody.
+function Session.readReturnTime(value)
+    if value == nil then
+        return Session.kReturnTime
+    end
+    if type(value) ~= 'number' or not (value >= 0 and value <= 3600) then
+        error('The option "returnTime" of "networkRollback.newSession" is a number from 0 to 3600.', 3)
     end
     return value
 end
@@ -133,6 +145,7 @@ function Session.new(options)
     self.commandSize = Session.integer(options, 'commandSize', 16, 1, Session.kMaxCommandSize)
     self.hashInterval = Session.integer(options, 'hashInterval', 30, 1, 3600)
     self.timeout = Session.number(options, 'timeout', 5, 0, 3600)
+    self.returnTime = Session.readReturnTime(options.returnTime)
     self.desyncPolicy = options.desync or 'report'
     self.states = Session.readSnapshots(options.snapshots)
     self.window = math.min(Session.kMaxSteps, 2 * (self.maxPrediction + self.maxInputDelay) + 16)
@@ -150,6 +163,9 @@ function Session.new(options)
     self.delays = {}
     self.pinged = {}
     self.gone = {}
+
+    -- The time at which the match gives up each player that is out of reach, by the slot of the player.
+    self.awayUntil = {}
     self.remoteHashes = {}
     for slot = 1, #ids do
         self.received[slot] = 0
@@ -214,7 +230,7 @@ function Session:update(dt, command)
     if self.state == 'waiting' then
         self:tryStart()
     end
-    if self.localSlot ~= 1 or self.state == 'running' then
+    if self:movesClock() then
         self.clock:advance(dt)
     end
 
@@ -233,7 +249,7 @@ end
 function Session:on(event, fn, options)
     local listeners = self.signals[event]
     if listeners == nil then
-        error('The rollback session has no event "' .. tostring(event) .. '". Its events are "started", "stalled", "resumed", "desync", "ended", "message", "joined" and "left".', 2)
+        error('The rollback session has no event "' .. tostring(event) .. '". Its events are "started", "away", "returned", "stalled", "resumed", "desync", "ended", "message", "joined" and "left".', 2)
     end
     if type(fn) ~= 'function' then
         error('The listener of "session:on" is a function, not a ' .. type(fn) .. '.', 2)
@@ -242,6 +258,17 @@ function Session:on(event, fn, options)
         Session.checkKeys(options, Session.kListenOptions, 'session:on', 3)
     end
     return listeners:connect(fn, {owner = options and options.owner})
+end
+
+-- Returns the list of the IDs of the players that lost the connection or went silent, and that the match waits for.
+function Session:awayPlayers()
+    local players = {}
+    for slot, player in ipairs(self.peerPlayers) do
+        if self.awayUntil[slot] then
+            players[#players + 1] = player
+        end
+    end
+    return players
 end
 
 -- Ends the session without telling the other players, who hear the peer leave once the app closes it. The snapshots forget every step of the session.
@@ -259,8 +286,9 @@ end
 function Session:receive()
     local events = self.peer:receive()
     for _, event in ipairs(events) do
-        if event.kind == 'left' and self.slots[event.player] then
-            self.gone[self.slots[event.player]] = true
+        local slot = self.slots[event.player]
+        if slot and event.kind ~= 'received' then
+            self.gone[slot] = event.kind == 'left' or nil
         end
     end
 
@@ -273,15 +301,16 @@ function Session:receive()
             end
         elseif event.kind == 'joined' then
             self.signals.joined:emit(event)
+            self:playerJoined(event.player, event.returned)
         elseif event.kind == 'left' then
             self.signals.left:emit(event)
-            self:playerLeft(event.player)
+            self:playerLeft(event.player, event.mayReturn)
         end
     end
 end
 
--- Ends the session once a player of the match leaves. The server tells its clients first, since they reach each other only through it.
-function Session:playerLeft(player)
+-- Ends the session once a player of the match leaves for good, and waits for one that only lost its connection.
+function Session:playerLeft(player, mayReturn)
     local slot = self.slots[player]
     if slot == nil or self.state == 'ended' then
         return
@@ -289,14 +318,40 @@ function Session:playerLeft(player)
     if self.role == 'client' and slot ~= 1 then
         return
     end
-    if self.role == 'server' then
-        for other = 2, #self.peerPlayers do
-            if other ~= slot then
-                self:send(other, Packet.left(1, other, slot), Session.kReliable)
-            end
+    if mayReturn and self.returnTime > 0 then
+        self:wait(slot)
+        return
+    end
+    self:tellLeft(slot)
+    self:finish('playerLeft', string.format('The player %d left the match.', player), player)
+end
+
+-- Hears a player that the peer reaches again. One that comes back goes on with its next packet, and a new player that took its place knows nothing of the match.
+function Session:playerJoined(player, returned)
+    local slot = self.slots[player]
+    if slot and self.awayUntil[slot] and not returned then
+        self:playerLeft(player, false)
+    end
+end
+
+-- Tells the clients of the server that a player left the match for good, since they reach each other only through it.
+function Session:tellLeft(slot)
+    if self.role ~= 'server' then
+        return
+    end
+    for other = 2, #self.peerPlayers do
+        if other ~= slot then
+            self:send(other, Packet.left(1, other, slot), Session.kReliable)
         end
     end
-    self:finish('playerLeft', string.format('The player %d left the match.', player), player)
+end
+
+-- Holds the match for a player that is out of reach, until a packet of it arrives or its time runs out. Every packet repeats the commands that the other side has not acknowledged, so the match then goes on from the same step.
+function Session:wait(slot)
+    if self.awayUntil[slot] == nil then
+        self.awayUntil[slot] = self.time + self.returnTime
+        self.signals.away:emit({player = self.peerPlayers[slot], returnTime = self.returnTime})
+    end
 end
 
 function Session:readPacket(event)
@@ -331,7 +386,7 @@ function Session:readPacket(event)
         return
     end
 
-    self.heard[from] = self.time
+    self:hear(from)
     if kind == Packet.kCommands then
         self:readCommands(from, event.player)
     elseif kind == Packet.kPing and self.localSlot == 1 then
@@ -344,6 +399,15 @@ function Session:readPacket(event)
         self:readLeft(event.player)
     else
         self:invalid(event.player)
+    end
+end
+
+-- Notes that a packet of a player arrived, which brings back one that the match waits for.
+function Session:hear(slot)
+    self.heard[slot] = self.time
+    if self.awayUntil[slot] then
+        self.awayUntil[slot] = nil
+        self.signals.returned:emit({player = self.peerPlayers[slot], step = self.step})
     end
 end
 
@@ -456,12 +520,43 @@ function Session:checkTimeouts()
         return
     end
     for slot = 1, #self.peerPlayers do
-        if slot ~= self.localSlot and self.time - self.heard[slot] > self.timeout then
-            local player = self.peerPlayers[slot]
-            self:finish('timeout', string.format('The player %d sent nothing for %g seconds.', player, self.timeout), player)
+        if self.awayUntil[slot] then
+            self:checkReturn(slot)
+        elseif slot ~= self.localSlot and self.time - self.heard[slot] > self.timeout then
+            self:hearSilence(slot)
+        end
+        if self.state == 'ended' then
             return
         end
     end
+end
+
+-- Waits for a player that went silent in a running match. A player that sent nothing since the session was made never came, so nobody waits for its return.
+function Session:hearSilence(slot)
+    if self.state == 'running' and self.returnTime > 0 then
+        self:wait(slot)
+        return
+    end
+    local player = self.peerPlayers[slot]
+    self:finish('timeout', string.format('The player %d sent nothing for %g seconds.', player, self.timeout), player)
+end
+
+-- Ends the match once the time of a player that is out of reach ran out. The server decides it for its clients, which hear of each other only through it.
+function Session:checkReturn(slot)
+    if self.time < self.awayUntil[slot] or (self.role == 'client' and slot ~= 1) then
+        return
+    end
+    self:tellLeft(slot)
+    local player = self.peerPlayers[slot]
+    self:finish('timeout', string.format('The player %d did not come back within %g seconds.', player, self.returnTime), player)
+end
+
+-- Tells whether the time of the match goes on. The first player keeps it, so its clock stands still while the match waits, and every player goes on from the step where it stood.
+function Session:movesClock()
+    if self.localSlot ~= 1 then
+        return true
+    end
+    return self.state == 'running' and not self.stalled
 end
 
 -- Pings the first player, which keeps the time of the match, with the input delay of this machine.
@@ -710,12 +805,12 @@ end
 
 -- Sends a packet to the player of a slot, through the server when this machine is a client and the player another client.
 function Session:send(slot, data, options)
-    if self.gone[slot] then
-        return
-    end
     local target = slot
     if self.role == 'client' then
         target = 1
+    end
+    if self.gone[slot] or self.gone[target] then
+        return
     end
     self.peer:send(self.peerPlayers[target], data, options)
 end

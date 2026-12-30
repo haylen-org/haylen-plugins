@@ -141,11 +141,18 @@ end
 
 function Sample:join(address)
     self:leave()
-    self.socket = net.connectWebSocket('ws://' .. address .. ':' .. Sample.kPort, {owner = self})
-    self.socket:on('error', function(failure) self:endMatch(failure.message) end, {owner = self})
+    self.socket = net.connectWebSocket('ws://' .. address .. ':' .. Sample.kPort, {reconnect = true, owner = self})
+    self.socket:on('error', function(failure) self:hearFailure(failure) end, {owner = self})
     self.peer = self.socket:addPeer()
     self.phase = 'waiting'
     self:showNotice('Joining the match at ' .. address .. '.')
+end
+
+-- Goes back to the menu when nobody answers at the address. A connection that is lost later comes back by itself, and the match waits for it.
+function Sample:hearFailure(failure)
+    if self.phase == 'waiting' then
+        self:endMatch(failure.message)
+    end
 end
 
 -- Waits until the peer reaches the other player, then starts the session of the match. A packet of the session that arrives with the join is safe to leave, since the session repeats its commands until the other player acknowledges them and pings again.
@@ -177,6 +184,8 @@ function Sample:startMatch()
         desync = 'end',
     })
     self.session:on('started', function() self:showNotice('') end, {owner = self})
+    self.session:on('away', function(event) self:showNotice('Waiting for the player ' .. event.player .. ' to come back.') end, {owner = self})
+    self.session:on('returned', function() self:showNotice('') end, {owner = self})
     self.session:on('stalled', function(event) self:showNotice('Waiting for the player ' .. table.concat(event.players, ', ') .. '.') end, {owner = self})
     self.session:on('resumed', function() self:showNotice('') end, {owner = self})
     self.session:on('ended', function(ending) self:endMatch(ending.message) end, {owner = self})

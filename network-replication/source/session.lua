@@ -9,7 +9,7 @@ local Packet = require('network-replication.packet')
 local Session = {}
 Session.__index = Session
 
-Session.kEvents = {'started', 'joined', 'left', 'refused', 'created', 'removed', 'ownerChanged', 'changed', 'migrated', 'ended', 'message'}
+Session.kEvents = {'started', 'joined', 'away', 'returned', 'left', 'refused', 'created', 'removed', 'ownerChanged', 'changed', 'migrated', 'ended', 'message'}
 Session.kListenOptions = {owner = true}
 Session.kCallOptions = {object = true, arguments = true, player = true}
 Session.kMaxPacket = 1100
@@ -39,6 +39,7 @@ function Session.new(options)
     self.sendInterval = Options.integer(options, 'sendInterval', 2, 1, 10)
     self.bytesPerStep = Options.number(options, 'bytesPerStep', 0, 0, 65535)
     self.timeout = Options.positive(options, 'timeout', 5, 3600)
+    self.returnTime = Options.number(options, 'returnTime', 60, 0, 3600)
     self.minViewDelay = Options.number(options, 'minViewDelay', 0, 0, 1000)
     self.maxViewDelay = Options.number(options, 'maxViewDelay', math.max(30, self.minViewDelay), self.minViewDelay, 1000)
     self.calls, self.callsByName, self.callsText = Options.calls(options)
@@ -224,6 +225,21 @@ function Session:players()
     return self.side:getPlayers()
 end
 
+-- Returns the list of the IDs of the players that lost the connection or went silent, and that the match waits for.
+function Session:awayPlayers()
+    return self.side:getAwayPlayers()
+end
+
+-- Tells the app that the match waits for a player.
+function Session:tellAway(player)
+    self.signals.away:emit({player = player, returnTime = self.returnTime})
+end
+
+-- The sentence about a player whose time to come back ran out.
+function Session:describeLoss(player)
+    return string.format('The player %d did not come back within %g seconds.', player, self.returnTime)
+end
+
 -- Ends the session without telling the other players, who hear the peer leave once the app closes it.
 function Session:close()
     self.state = 'ended'
@@ -256,9 +272,9 @@ end
 
 function Session:readEvent(event)
     if event.kind == 'joined' then
-        self.side:joined(event.player)
+        self.side:joined(event.player, event.returned)
     elseif event.kind == 'left' then
-        self.side:left(event.player)
+        self.side:left(event.player, event.mayReturn)
     else
         self.side:readPacket(event.player, event.data)
     end

@@ -27,6 +27,7 @@ The command lists the plugin in the `plugins` section of the `haylen.json` of th
 - **Commands over the network.** The players send each other their commands in every update over the unreliable channel, and each packet repeats the commands that the other player has not acknowledged yet, so a lost packet costs no round trip.
 - **The time of the match.** The first player of the list keeps the time of the match, and the clock of every other player follows it through pings, so every player runs about the same step at the same moment.
 - **Waiting.** A player that ran as many steps past the last confirmed step as the game allows waits for the commands of the slowest player, and the event `stalled` tells it once a wait lasts longer than a moment.
+- **A lost connection.** A match waits for a player that lost its connection and goes on from the same step once the player is back, as [below](#when-a-player-loses-the-connection).
 - **Desyncs.** Every few steps the players send each other the hashes of the parts of the state of a step that every player confirmed. A hash that differs is a desync, which the event `desync` reports with the parts that differ, so a bug that makes the simulation differ between machines shows at once instead of drifting.
 
 The simulation must give the same state on every machine for the same commands. The [deterministic Lua guide](https://github.com/haylen-org/haylen/blob/main/docs/network/architecture.md#deterministic-lua) of Haylen lists what that takes: whole numbers or the deterministic math of `haylen.math`, a random generator that joins the snapshots, no clock of the machine and a fixed order of `pairs`.
@@ -84,8 +85,27 @@ Each game sets the options of `networkRollback.newSession` that fit how it plays
 | How far a player predicts | `maxPrediction` | More steps keep the game running through a longer spike of latency, and make each correction larger and each rollback longer. 8 steps, 133 milliseconds at 60 steps a second, suit most games. A game whose step costs much keeps it lower, since a rollback plays all those steps in one frame. |
 | How often the players compare their state | `hashInterval` | A short interval finds a desync sooner, and every comparison sends one small reliable message to each player. |
 | What a desync does | `desync` | `'report'` keeps the match running and only reports, which suits a game in development or one that can take the state of a player again. `'end'` ends the match, which suits a ranked match, where a desync means the result is not trustworthy. |
-| How long a silent player keeps the match | `timeout` | A short time ends a match whose player lost the connection quickly. A longer one lets a player through a short drop of the network. |
+| How soon a silent player counts as away | `timeout` | A short time tells the others quickly that the match waits. A longer one spares them the news of a short drop of the network. |
+| How long the match waits for a player | `returnTime` | A minute lets a phone through a lift or a change of network. A ranked match waits for a shorter time, and `0` ends the match at once. |
 | How large a command is | `commandSize` | The fewer bytes, the more commands fit in one packet. One byte holds eight buttons. |
+
+## When a player loses the connection
+
+A phone in a lift loses its connection for some seconds. The match then stands still on every machine, since no player can run a step without the commands of the others, and goes on from the same step with the same state once the player is back. The game writes nothing for it. It only tells the players what happens:
+
+```lua
+self.session:on('away', function(event)
+    self.notice = 'Waiting for the player ' .. event.player .. ', for up to ' .. event.returnTime .. ' seconds.'
+end, {owner = self})
+self.session:on('returned', function() self.notice = nil end, {owner = self})
+self.session:on('ended', function(ending) self.notice = ending.message end, {owner = self})
+```
+
+- **`away`** comes when the transport tells that the connection of a player was lost, or when a player of a running match sent nothing for `timeout` seconds, such as a phone whose app went to the background. The player that lost its own connection hears it too, about each player that it no longer reaches.
+- **`returned`** comes with the first packet of the player.
+- **`ended`** comes with the reason `'timeout'` when the player did not come back within `returnTime` seconds, and with `'playerLeft'` as soon as the transport tells that it is gone for good.
+
+The transport brings the player back, not the plugin. A UDP session does it by itself, and a WebSocket or a WebTransport session with the option `reconnect`, as the [multiplayer guide](https://github.com/haylen-org/haylen/blob/main/docs/network/multiplayer.md#when-a-player-loses-the-connection) of Haylen shows. The server holds the place of a player for its `resumeWindow`, `60` seconds by default, so a `returnTime` above it gains nothing.
 
 ## Transports
 
@@ -119,7 +139,8 @@ Makes a [`Session`](#session) for the peer of a match and returns it. It saves t
 | `commandSize` | integer | `16` | The largest command in bytes, from `1` to `4096`, which one unreliable message of the peer must carry with its packet. |
 | `hashInterval` | integer | `30` | The players compare the state of every step that is a multiple of this count, from `1` to `3600`. |
 | `desync` | string | `'report'` | What a desync does: `'report'` reports it, and `'end'` also ends the match. |
-| `timeout` | number | `5` | The seconds without a packet of a player after which the match ends, above `0` and at most `3600`. A player that has not been heard yet counts from the moment the session was made. |
+| `timeout` | number | `5` | The seconds without a packet of a player after which the match [waits for it](#when-a-player-loses-the-connection), above `0` and at most `3600`. A match that has not started ends instead, and a player that has not been heard yet counts from the moment the session was made. |
+| `returnTime` | number | `60` | The seconds that the match waits for a player that lost the connection or went silent, from `0` to `3600`, the same on every machine. With `0` it waits for nobody and ends at once. |
 | `snapshots` | [`Snapshots`](https://github.com/haylen-org/haylen/blob/main/docs/lua-api/snapshots.md#snapshots) | The snapshots of the app | The snapshots of the simulation, an object of `snapshots.newSnapshots` that holds the parts of this match alone. An app that runs several sessions at once, such as a test that plays every player, gives each session an object of its own. |
 
 ```lua
@@ -154,6 +175,16 @@ Listens to the event `event` of the session with the function `fn` and returns a
 
 ```lua
 session:on('stalled', function(event) print('Waiting for ' .. #event.players .. ' players.') end, {owner = self})
+```
+
+#### session:awayPlayers()
+
+Returns a new list with the IDs of the players that the match waits for.
+
+```lua
+for _, player in ipairs(session:awayPlayers()) do
+    print('The player ' .. player .. ' may come back.')
+end
 ```
 
 #### session:close()
@@ -192,18 +223,20 @@ print(string.format('Delay %d, %d rollbacks.', session.inputDelay, session.rollb
 | Event | Table | When |
 | --- | --- | --- |
 | `started` | `{step}` | The match starts. |
+| `away` | `{player, returnTime}` | The player lost the connection or went silent, and the match waits for it for `returnTime` seconds. |
+| `returned` | `{player, step}` | The player is back, and the match goes on from the step `step`. |
 | `stalled` | `{players}` | The session waits for the commands of the players with the IDs of the list `players` for longer than a moment. |
 | `resumed` | `{step}` | The session runs again after it stalled. |
 | `desync` | `{step, player, parts}` | The state of the step differs from the one of the player with the ID `player`. The list `parts` holds a table for each part of the snapshots that differs, with its `name`, the `hash` of this machine and the `remoteHash` of the other, where a side without a part of the name has no field. |
 | `ended` | `{reason, message, player}` | The match ended. The `reason` is `'playerLeft'`, `'timeout'`, `'desync'`, `'version'` or `'invalidPacket'`, the `message` says it in a sentence and `player` is the ID of the player it concerns. |
 | `message` | `{player, channel, data}` | A message of the peer that is not a packet of the session arrived. |
-| `joined` | `{player}` | The peer reaches the player. |
-| `left` | `{player}` | The peer no longer reaches the player. |
+| `joined` | `{player, returned}` | The peer reaches the player. The field `returned` tells whether it was there before. |
+| `left` | `{player, mayReturn}` | The peer no longer reaches the player. The field `mayReturn` tells whether it may come back. |
 
 | Reason | Sentence |
 | --- | --- |
 | `'playerLeft'` | `The player <player> left the match.` |
-| `'timeout'` | `The player <player> sent nothing for <seconds> seconds.` |
+| `'timeout'` | `The player <player> did not come back within <seconds> seconds.`, or `The player <player> sent nothing for <seconds> seconds.` in a match that has not started or waits for nobody |
 | `'desync'` | `The state of the step <step> differs from the one of the player <player> in the parts "<name>", "<name>".` |
 | `'version'` | `The player <player> plays with another version of the Network Rollback plugin. Every player of a match needs the same version.` |
 | `'invalidPacket'` | `The player <player> sent a packet of the session that is damaged or breaks the protocol of the plugin.` |
@@ -223,17 +256,18 @@ print(string.format('Delay %d, %d rollbacks.', session.inputDelay, session.rollb
 | `A client is not the first player of the session, which is its server.` | The peer of a client is the first player. |
 | `The option "<option>" of "networkRollback.newSession" is an integer from <low> to <high>.` | An integer option is out of its range. |
 | `The option "<option>" of "networkRollback.newSession" is a number above <low> and at most <high>.` | The option `stepRate` or `timeout` is out of its range. |
+| `The option "returnTime" of "networkRollback.newSession" is a number from 0 to 3600.` | The option `returnTime` is out of its range. |
 | `The option "desync" of "networkRollback.newSession" is "report" or "end", not "<value>".` | The option `desync` has another value. |
 | `The option "snapshots" of "networkRollback.newSession" is an object of "snapshots.newSnapshots", not a <type>.` | The option holds something else, such as the module `haylen.snapshots`, whose snapshots a session without the option takes. |
 | `A command of the session takes up to <size> bytes, which with its packet is more than the <size> bytes that the peer carries in one unreliable message. Lower the option "commandSize".` | The option `commandSize` is too large for the peer. |
 | `The seconds of "session:update" are a number of 0 or more.` | The seconds of a frame are negative or not a number. |
 | `The command of "session:update" is a string of at most <size> bytes, the option "commandSize" of the session.` | The command is not a string or is too long. |
 | `The rollback session ended. Make a new session for the next match.` | The function `session:update` ran after the session ended. |
-| `The rollback session has no event "<event>". Its events are "started", "stalled", "resumed", "desync", "ended", "message", "joined" and "left".` | The function `session:on` named another event. |
+| `The rollback session has no event "<event>". Its events are "started", "away", "returned", "stalled", "resumed", "desync", "ended", "message", "joined" and "left".` | The function `session:on` named another event. |
 
 ## Tests
 
-The app in `tests/` plays matches of two and three players in one app over the local network of the engine, with latency, jitter, the loss of a quarter of the packets, a server that relays, a player that freezes, a desync and a player that leaves, and checks that every player reaches the same state as a simulation that knew every command from the start. Build it for this machine and run the package that the build stages on the headless player of the desktop SDK, which exits with the status `1` when a test fails:
+The app in `tests/` plays matches of two and three players in one app over the local network of the engine, with latency, jitter, the loss of a quarter of the packets, a server that relays, a player that freezes, connections that are lost and come back, a desync and a player that leaves, and checks that every player reaches the same state as a simulation that knew every command from the start. Build it for this machine and run the package that the build stages on the headless player of the desktop SDK, which exits with the status `1` when a test fails:
 
 ```sh
 haylen --json app build tests --target player > build/network-rollback-tests.json

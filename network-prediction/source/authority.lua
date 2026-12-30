@@ -36,6 +36,13 @@ function Authority:add(player, number)
     self.players[player] = {number = number, commands = {}, last = {command = '', lag = 0}, missed = 0, received = self.session.match.step, heard = 0}
 end
 
+-- Holds the reports to a player that the match waits for, whose character goes on without a command.
+function Authority:setAway(player, away)
+    if self.players[player] then
+        self.players[player].away = away
+    end
+end
+
 function Authority:left(player)
     self.players[player] = nil
     self.commands[player] = nil
@@ -142,7 +149,9 @@ function Authority:finish()
 
     local shared, owned = self:listObjects()
     for player, entry in pairs(self.players) do
-        self:report(player, entry, shared, owned[player] or {})
+        if not entry.away then
+            self:report(player, entry, shared, owned[player] or {})
+        end
     end
 end
 

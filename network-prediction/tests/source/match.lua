@@ -2,6 +2,7 @@
 local net = require('haylen.net')
 local snapshots = require('haylen.snapshots')
 local networkPrediction = require('network-prediction')
+local Cable = require('cable')
 
 local Match = {}
 Match.__index = Match
@@ -19,7 +20,7 @@ Match.kTypes = {
     },
     {name = 'ball', fields = {{name = 'x', min = -5000, max = 5000, precision = 0.01, interpolate = true}}},
 }
-Match.kEvents = {'started', 'joined', 'left', 'refused', 'created', 'removed', 'ownerChanged', 'corrected', 'ended', 'message'}
+Match.kEvents = {'started', 'joined', 'away', 'returned', 'left', 'refused', 'created', 'removed', 'ownerChanged', 'corrected', 'ended', 'message'}
 
 function Match.new(options)
     local networkOptions = {}
@@ -32,7 +33,7 @@ function Match.new(options)
         end
     end
 
-    local self = setmetatable({network = net.newLocalNetwork(networkOptions), players = {}, frozen = {}, options = sessionOptions}, Match)
+    local self = setmetatable({network = net.newLocalNetwork(networkOptions), players = {}, frozen = {}, cables = {}, options = sessionOptions}, Match)
     self.server = self:addPlayer('server', {})
     self.ball = self:addObject('ball', {x = 0})
     for _ = 1, options.players do
@@ -43,8 +44,9 @@ function Match.new(options)
 end
 
 function Match:addPlayer(role, options)
-    local player = {peer = self.network:addPeer(role), objects = {}, predicted = {}, heard = {}, command = '', steps = 0, frame = Match.kFrame, waiting = 0}
+    local player = {peer = Cable.new(self.network:addPeer(role)), objects = {}, predicted = {}, heard = {}, command = '', steps = 0, frame = Match.kFrame, waiting = 0}
     self.players[#self.players + 1] = player
+    self.cables[#self.cables + 1] = player.peer
     local states = snapshots.newSnapshots()
     states:addTable('objects', player.predicted)
 

@@ -1,6 +1,7 @@
 -- A match of the tests: the authority and its players over a local network of the engine, played frame by frame at a fixed rate. The authority moves units in every step, and each player keeps the units that it shows in tables that its replicator fills, with everything that it heard.
 local net = require('haylen.net')
 local networkReplication = require('network-replication')
+local Cable = require('cable')
 
 local Match = {}
 Match.__index = Match
@@ -23,7 +24,7 @@ Match.kCalls = {
     {name = 'fire', caller = 'owner'},
     {name = 'cheer', caller = 'anyone'},
 }
-Match.kEvents = {'started', 'joined', 'left', 'refused', 'created', 'removed', 'changed', 'ownerChanged', 'migrated', 'ended', 'message'}
+Match.kEvents = {'started', 'joined', 'away', 'returned', 'left', 'refused', 'created', 'removed', 'changed', 'ownerChanged', 'migrated', 'ended', 'message'}
 
 -- Makes a match of an authority and `options.players` other players, members of the network when `options.members` is true and otherwise the clients of a server. The options of the network go to it, and the others to the session of the authority.
 function Match.new(options)
@@ -37,10 +38,10 @@ function Match.new(options)
         end
     end
 
-    local self = setmetatable({network = net.newLocalNetwork(networkOptions), players = {}, frozen = {}, units = {}, members = options.members, migration = options.migration}, Match)
+    local self = setmetatable({network = net.newLocalNetwork(networkOptions), players = {}, frozen = {}, cables = {}, units = {}, members = options.members, migration = options.migration}, Match)
     self.host = self:addPlayer(sessionOptions)
     for _ = 1, options.players do
-        self:addPlayer({})
+        self:addPlayer({returnTime = options.returnTime})
     end
     return self
 end
@@ -48,8 +49,9 @@ end
 -- Adds a player to the network with a session of its own, whose options replace those of the match. The first one is the authority.
 function Match:addPlayer(options)
     local role = self.members and 'member' or (self.host and 'client' or 'server')
-    local player = {peer = self.network:addPeer(role)}
+    local player = {peer = Cable.new(self.network:addPeer(role))}
     self.players[#self.players + 1] = player
+    self.cables[#self.cables + 1] = player.peer
     self:open(player, options)
     return player
 end

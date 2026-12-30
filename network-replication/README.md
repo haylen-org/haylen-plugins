@@ -107,7 +107,36 @@ scene.push(match)
 | How many bytes a player takes | `bytesPerStep` | A bound keeps the match within a slow connection, and the objects that matter most to the player go first. The answer of `accept` sets another bound for one player. |
 | Who sees what | The `groups` of `accept` and of each object | A player receives only the objects that it may see, so a hidden enemy never reaches the machine of the other side. |
 | How far back the authority looks | `history` | A shooter that checks a hit against what the player saw reads the past with `session.replicator:valueAt` and the `step` of the call, within this many steps. |
-| How long a silent player stays | `timeout` | A short time drops a lost connection quickly. A longer one lets a player through a short drop of the network. |
+| How soon a silent player counts as away | `timeout` | A short time tells the authority quickly that a player is gone from its screen. A longer one spares the news of a short drop of the network. |
+| How long the match keeps the place of a player | `returnTime` | A minute lets a phone through a lift or a change of network. A match that gives the place to somebody else waits for a shorter time, and `0` lets the player go at once. |
+
+## When a player loses the connection
+
+A phone in a lift loses its connection for some seconds. The match keeps the place of the player, with its objects, its groups and everything that it wrote, and the player goes on with them once it is back. It does not join again, so nobody hears `joined`, and what came, changed and went meanwhile reaches it at once. The game writes nothing for it. It only tells the players what happens:
+
+```lua
+self.session:on('away', function(event)
+    self.notice = 'Waiting for the player ' .. event.player .. ', for up to ' .. event.returnTime .. ' seconds.'
+end, {owner = self})
+self.session:on('returned', function() self.notice = nil end, {owner = self})
+```
+
+- **`away`** comes on the authority when the transport tells that the connection of a player was lost, or when a player sent nothing for `timeout` seconds, such as a phone whose app went to the background. The player that lost its connection hears it too, about the authority, and keeps the match on its screen as it was.
+- **`returned`** comes on both with the first packet that arrives again.
+- **`left`** comes on the authority, with the reason `'timeout'`, when the player did not come back within `returnTime` seconds, and with `'left'` as soon as the transport tells that it is gone for good. Its objects then have no owner. The player hears `ended`.
+- **Calls** that are made while the connection is lost do not reach the other side, since their moment is over. What a player must know once it is back belongs to a field of an object.
+
+The steps of the authority go on, so the others play on. A match of two that should stand still meanwhile leaves its objects where they are in those steps:
+
+```lua
+step = function()
+    if self.session.isAuthority and #self.session:awayPlayers() == 0 then
+        self:moveShips()
+    end
+end,
+```
+
+The transport brings the player back, not the plugin. A UDP session does it by itself, and a WebSocket or a WebTransport session with the option `reconnect`, as the [multiplayer guide](https://github.com/haylen-org/haylen/blob/main/docs/network/multiplayer.md#when-a-player-loses-the-connection) of Haylen shows. The server holds the place of a player for its `resumeWindow`, `60` seconds by default, so a `returnTime` above it gains nothing.
 
 ## When the host leaves
 
@@ -154,9 +183,10 @@ The game keeps these points in mind.
 - **The next host decides what it has.** An object that the next host never received leaves the match, and a field with the `audience` `'owner'` starts from its initial value unless the next host owns the object. Its replicator starts with no groups, viewpoints and priorities, which the game sets again on `migrated`.
 - **The function `accept` runs again.** The next host calls it for every player that goes on, with the `data` that the player gave its session, for the groups and the bytes of the player. The `data` that it returns reaches the player in its event `migrated`.
 - **A player that does not come back** within the time of the option `timeout` leaves the match, and the next host hears `left`.
+- **A host that lost its connection** is not waited for while a player still reaches another one, so the match goes on at once with the next host. A player that reaches nobody else, as in a match of two, [waits](#when-a-player-loses-the-connection) for `returnTime` seconds and then goes on as the host.
 - **A player that alone lost the host** ends its match with the event `ended`, and the others stay with the host.
 - **A player that joins later** names any player of the match in the option `authority`, which sends it on to the one that decides the match.
-- **A host that was only suspended**, such as a phone whose app was in the background for longer than `timeout`, comes back to a match without the others. It makes a new session to join them again.
+- **A host that was only suspended**, such as a phone whose app was in the background for longer than `timeout` while the others went on, comes back to a match without the others. It makes a new session to join them again.
 
 ## Transports
 
@@ -196,7 +226,8 @@ Makes a [`Session`](#session) for the peer of a match and returns it. The option
 | `history` | integer | `64` | The steps of the past that the session keeps, from `64` to `1024`. |
 | `extrapolation` | number | `6`, or three times `sendInterval` when that is more | The steps that an object goes on moving when its next state is late, from `0` to `1000`. |
 | `maxObjects` | integer | `16384` | The most objects at once, from `1` to `65536`. |
-| `timeout` | number | `5` | The seconds of silence after which a player leaves the match, above `0` and at most `3600`. |
+| `timeout` | number | `5` | The seconds of silence after which the match [waits for a player](#when-a-player-loses-the-connection), above `0` and at most `3600`. A player that has not been taken into the match yet ends its session instead. |
+| `returnTime` | number | `60` | The seconds that the match keeps the place of a player that lost the connection or went silent, from `0` to `3600`. With `0` the player leaves at once. The authority and each player count with their own option, so give every machine the same one. |
 | `migration` | boolean or function | `false` | Whether the match [goes on with another player](#when-the-host-leaves) once its authority leaves, for a peer of the role `'member'`: `true` for the next player in the order of the match, or a function that returns the ID of the player that decides the match, and `nil` while it does not know. |
 | `minViewDelay` | number | `0` | The fewest steps by which a player sees the state late, from `0` to `1000`. |
 | `maxViewDelay` | number | `30`, or `minViewDelay` when it is larger | The most steps by which a player sees the state late, from `minViewDelay` to `1000` and below `history`. |
@@ -298,10 +329,20 @@ session:disconnect(player)
 
 #### session:players()
 
-Returns a new list with the IDs of the other players of the match in the order that they joined. On a player that is not the authority, the list holds the authority alone once it joined.
+Returns a new list with the IDs of the other players of the match in the order that they joined, those that are away among them. On a player that is not the authority, the list holds the authority alone once it joined.
 
 ```lua
 print(#session:players() + 1 .. ' players in the match.')
+```
+
+#### session:awayPlayers()
+
+Returns a new list with the IDs of the players that the match waits for. On a player that is not the authority, the list holds the authority alone while it is out of reach.
+
+```lua
+for _, player in ipairs(session:awayPlayers()) do
+    print('The player ' .. player .. ' may come back.')
+end
 ```
 
 #### session:close()
@@ -340,6 +381,8 @@ print(string.format('Ping %.0f ms, %.1f steps behind.', session.roundTrip * 1000
 | --- | --- | --- |
 | `started` | `{step, data}` | The match runs. The `data` is what `accept` gave this player. On the authority it comes with the first update. |
 | `joined` | `{player, data}` | The authority took the player into the match. The `data` is what the player gave its session. |
+| `away` | `{player, returnTime}` | The player lost the connection or went silent, and the match keeps its place for `returnTime` seconds. The authority hears it about each player, and a player about the authority. |
+| `returned` | `{player}` | The player that was away is back. |
 | `left` | `{player, reason, message}` | The player left the match of the authority. The `reason` is `'left'`, `'timeout'`, `'invalidPacket'` or `'disconnected'`. |
 | `refused` | `{player, reason, message}` | The authority did not take a player. The `reason` is `'version'`, `'types'`, `'options'`, `'calls'`, `'refused'` or `'invalidPacket'`. |
 | `created` | `{kind, object, type}` | An object appears on a player that is not the authority, or was on its way to it as it became the authority. |
@@ -355,7 +398,7 @@ The events `created`, `removed`, `ownerChanged` and `changed` are the ones that 
 | Reason of `ended` | Sentence |
 | --- | --- |
 | `'left'` | `The player <player>, which decides the state of the match, left it or disconnected this player.` |
-| `'timeout'` | `The player <player>, which decides the state of the match, sent nothing for <seconds> seconds.` |
+| `'timeout'` | `The player <player> did not come back within <seconds> seconds.`, or `The player <player>, which decides the state of the match, sent nothing for <seconds> seconds.` in a match that has not started or waits for nobody |
 | `'refused'` | The sentence of the function `accept`, or `The authority refused the player.` |
 | `'version'` | `The player <player> plays with another version of the Network Replication plugin. Every player of a match needs the same version.` |
 | `'types'` | `The player <player> describes other types of objects in the option "types". Every player of a match needs the same version of the app.` |
@@ -392,7 +435,7 @@ The events `created`, `removed`, `ownerChanged` and `changed` are the ones that 
 | `The players show the state up to <steps> steps late, and the session keeps <steps> steps of it. Raise the option "history" or lower "maxViewDelay".` | The option `maxViewDelay` is not below `history`. |
 | `The seconds of "session:update" are a finite number of 0 or more.` | The seconds of a frame are negative or not a number. |
 | `The replication session ended. Make a new session for the next match.` | The function `session:update` ran after the session ended. |
-| `The replication session has no event "<event>". Its events are "started", "joined", "left", "refused", "created", "removed", "ownerChanged", "changed", "migrated", "ended", "message".` | The function `session:on` named another event. |
+| `The replication session has no event "<event>". Its events are "started", "joined", "away", "returned", "left", "refused", "created", "removed", "ownerChanged", "changed", "migrated", "ended", "message".` | The function `session:on` named another event. |
 | `The listener of "<method>" is a function, not a <type>.` | The function `session:on` or `session:onCall` received no function. |
 | `The replication session has no call "<name>". Name it in the option "calls" of "networkReplication.newSession" on every machine.` | A call that the options do not name. |
 | `The match of the replication session does not run, so nobody hears a call. Call after the event "started".` | A call before the match started or after it ended. |
@@ -411,7 +454,7 @@ An error in the description of `types` carries the sentence of the engine.
 
 ## Tests
 
-The app in `tests/` plays matches in one app over the local network of the engine, with latency, jitter and the loss of packets, and checks that every player shows the state of the authority, that calls arrive once and with their state, that players join, leave, freeze and break the protocol without harm to the others, and that the match goes on after its host left. Build it for this machine and run the package that the build stages on the headless player of the desktop SDK, which exits with the status `1` when a test fails:
+The app in `tests/` plays matches in one app over the local network of the engine, with latency, jitter and the loss of packets, and checks that every player shows the state of the authority, that calls arrive once and with their state, that players join, leave, freeze, lose the connection, come back to their place and break the protocol without harm to the others, and that the match goes on after its host left. Build it for this machine and run the package that the build stages on the headless player of the desktop SDK, which exits with the status `1` when a test fails:
 
 ```sh
 haylen --json app build tests --target player > build/network-replication-tests.json

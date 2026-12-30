@@ -2,6 +2,7 @@
 local haylen = require('haylen')
 local snapshots = require('haylen.snapshots')
 local networkPrediction = require('network-prediction')
+local Cable = require('cable')
 local Match = require('match')
 
 local Tests = {}
@@ -210,6 +211,32 @@ Tests.add('A player whose connection stops waits, and its runner on the server s
     match.frozen[2] = nil
     match:play(300)
     match:checkAgreement()
+end)
+
+Tests.add('A player that lost the connection plays on with its runner once it is back', function()
+    for _, frames in ipairs({30, 900}) do
+        local match = Match.new({players = 2, latency = 0.04, jitter = 0.01, seed = 3})
+        match:play(60)
+        local player = match.players[2]
+        player.command = 'r'
+        match:play(60)
+        Cable.lose(match.cables, 2)
+        match:play(frames)
+        assert(player.session.stalled and player.heard.away[1].player == 1, 'The player does not wait for the server.')
+        assert(match.server.heard.away[1].player == 2, 'The server does not wait for the player.')
+        local steps = player.steps
+        match:play(20)
+        assert(player.steps == steps, 'The player ran steps that nobody corrects.')
+
+        Cable.bring(match.cables, 2, true)
+        match:play(120)
+        assert(#match.server.heard.returned == 1 and #player.heard.returned == 1 and not player.session.stalled, 'The player did not go on with the match.')
+        assert(#match.server.heard.joined == 2 and #match.server.heard.left == 0 and match.server.objects[player.runner], 'The player lost its runner.')
+        local x = match.server.objects[player.runner].x
+        match:play(60)
+        assert(match.server.objects[player.runner].x > x, 'The server does not run the commands of the player.')
+        match:checkAgreement()
+    end
 end)
 
 Tests.add('A runner that changes its owner is predicted by the new one alone', function()

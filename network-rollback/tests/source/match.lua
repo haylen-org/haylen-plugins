@@ -2,6 +2,7 @@
 local net = require('haylen.net')
 local snapshots = require('haylen.snapshots')
 local networkRollback = require('network-rollback')
+local Cable = require('cable')
 local Game = require('game')
 
 local Match = {}
@@ -30,10 +31,11 @@ function Match.new(options)
         if options.server then
             role = slot == 1 and 'server' or 'client'
         end
-        peers[slot] = self.network:addPeer(role)
+        peers[slot] = Cable.new(self.network:addPeer(role))
         ids[slot] = peers[slot].localPlayer
     end
 
+    self.cables = peers
     for slot = 1, options.players do
         self.players[slot] = self:addPlayer(slot, peers[slot], ids, sessionOptions)
     end
@@ -44,7 +46,7 @@ function Match:addPlayer(slot, peer, ids, sessionOptions)
     local game = Game.new(#ids)
     local states = snapshots.newSnapshots()
     game:join(states)
-    local player = {slot = slot, peer = peer, game = game, desyncs = {}, stalls = 0, resumes = 0}
+    local player = {slot = slot, peer = peer, game = game, desyncs = {}, stalls = 0, resumes = 0, away = {}, returned = {}}
 
     local options = {peer = peer, players = ids, snapshots = states}
     for key, value in pairs(sessionOptions) do
@@ -55,6 +57,8 @@ function Match:addPlayer(slot, peer, ids, sessionOptions)
     player.session = networkRollback.newSession(options)
     player.session:on('desync', function(report) player.desyncs[#player.desyncs + 1] = report end)
     player.session:on('ended', function(ending) player.ending = ending end)
+    player.session:on('away', function(event) player.away[#player.away + 1] = event end)
+    player.session:on('returned', function(event) player.returned[#player.returned + 1] = event end)
     player.session:on('stalled', function() player.stalls = player.stalls + 1 end)
     player.session:on('resumed', function() player.resumes = player.resumes + 1 end)
     return player

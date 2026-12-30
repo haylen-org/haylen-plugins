@@ -43,14 +43,21 @@ function Client.new(session)
     self.number = math.random(1, Client.kMaxNumber)
     self.asked = session.data == nil and '' or net.encodeMessagePack(session.data)
     self.heard = 0
+
+    -- The time at which this player gives up an authority that is out of reach and may come back.
+    self.awayUntil = nil
     for player in pairs(session.reached) do
         self:joined(player)
     end
     return self
 end
 
-function Client:joined(player)
+function Client:joined(player, returned)
     local session = self.session
+    if self.awayUntil and player == session.authority and not returned then
+        self:loseAuthority('left', self:describeLeave(player))
+        return
+    end
     if session.authority == nil then
         session.authority = player
     end
@@ -60,16 +67,52 @@ function Client:joined(player)
     end
 end
 
-function Client:left(player)
-    if player == self.session.authority and not self.waits then
-        self:loseAuthority('left', string.format('The player %d, which decides the state of the match, left it or disconnected this player.', player))
+function Client:left(player, mayReturn)
+    if player ~= self.session.authority or self.waits then
+        return
     end
+    if mayReturn and self:canWait() then
+        self:wait()
+    else
+        self:loseAuthority('left', self:describeLeave(player))
+    end
+end
+
+function Client:describeLeave(player)
+    return string.format('The player %d, which decides the state of the match, left it or disconnected this player.', player)
+end
+
+-- Tells whether this player waits for an authority that is out of reach. A match that goes on with another authority does not wait while this player reaches one of the others.
+function Client:canWait()
+    local session = self.session
+    if session.returnTime <= 0 or session.isMigrating then
+        return false
+    end
+    for _, player in ipairs(session.migration and self.players or {}) do
+        if player ~= session.authority and player ~= session.peer.localPlayer and session.reached[player] then
+            return false
+        end
+    end
+    return true
+end
+
+-- Keeps the match as it is until the authority is heard again or its time runs out.
+function Client:wait()
+    if self.awayUntil == nil then
+        self.awayUntil = self.session.time + self.session.returnTime
+        self.session:tellAway(self.session.authority)
+    end
+end
+
+function Client:getAwayPlayers()
+    return self.awayUntil and {self.session.authority} or {}
 end
 
 -- Goes on with the next authority after the one of the match left, or ends the match.
 function Client:loseAuthority(reason, message)
     local session = self.session
     self.lost[session.authority] = true
+    self.awayUntil = nil
     if not session.migration or session.state ~= 'running' then
         session:finish(reason, message)
         return
@@ -157,6 +200,10 @@ function Client:update(dt)
     local session = self.session
     if self.waits then
         self:goOn()
+    elseif self.awayUntil then
+        if session.time >= self.awayUntil then
+            self:loseAuthority('timeout', session:describeLoss(session.authority))
+        end
     elseif self:reachesAuthority() and session.time - self.heard > session.timeout then
         self:hearSilence()
     end
@@ -205,6 +252,10 @@ function Client:hearSilence()
     local session = self.session
     if session.isMigrating then
         session:finish(self.loss.reason, self.loss.message)
+        return
+    end
+    if session.state == 'running' and self:canWait() then
+        self:wait()
         return
     end
     self:loseAuthority('timeout', string.format('The player %d, which decides the state of the match, sent nothing for %g seconds.', session.authority, session.timeout))
@@ -341,18 +392,24 @@ function Client:readPacket(player, data)
     end
 
     local valid = true
+    local heard = false
     if self.playerNumber == nil then
         if number == self.number and kind == Packet.kWelcome then
             valid = self:readWelcome(reader)
+            heard = true
         elseif number == self.number and kind == Packet.kRefuse then
             valid = self:readRefuse(player, reader)
         end
     elseif number == self.playerNumber then
         self.heard = session.time
         valid = self:readMatch(player, kind, reader)
+        heard = true
     end
     if not valid then
         self.session:finish('invalidPacket', string.format('The player %d sent a packet of the session that is damaged or breaks the protocol of the plugin.', player))
+    elseif heard and self.awayUntil then
+        self.awayUntil = nil
+        session.signals.returned:emit({player = player})
     end
 end
 
@@ -468,6 +525,10 @@ function Client:call(call, object, player, arguments)
     end
     if call.caller == 'owner' and session.replicator:owner(object) ~= session.peer.localPlayer then
         return string.format('The call "%s" belongs to the owner of the object %d, which this player is not.', call.name, object)
+    end
+    -- A call that a lost connection cannot carry reaches nobody, since its moment is over once the player is back.
+    if not self:reachesAuthority() then
+        return nil
     end
     session.outgoing[#session.outgoing + 1] = {call = call, body = Packet.callBody(session.viewStep, call.index, object or 0, arguments)}
     return nil

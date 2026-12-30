@@ -3,7 +3,7 @@ local Packet = require('network-replication.packet')
 
 local Options = {}
 
-Options.kSession = {peer = true, authority = true, players = true, types = true, calls = true, step = true, accept = true, data = true, stepRate = true, sendInterval = true, bytesPerStep = true, packetSize = true, history = true, extrapolation = true, maxObjects = true, timeout = true, migration = true, minViewDelay = true, maxViewDelay = true}
+Options.kSession = {peer = true, authority = true, players = true, types = true, calls = true, step = true, accept = true, data = true, stepRate = true, sendInterval = true, bytesPerStep = true, packetSize = true, history = true, extrapolation = true, maxObjects = true, timeout = true, returnTime = true, migration = true, minViewDelay = true, maxViewDelay = true}
 Options.kCall = {name = true, caller = true, reliable = true}
 Options.kCallers = {authority = true, owner = true, anyone = true}
 Options.kMaxCalls = 255

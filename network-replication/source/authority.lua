@@ -38,12 +38,15 @@ function Authority.takeOver(session, earlier, players, reason, message)
 end
 
 function Authority.make(session)
-    -- The players of the match by their IDs with the number, the time of the last packet and the number of the packet that asked to join, and their IDs in the order they joined.
+    -- The players of the match by their IDs with the number, the time of the last packet and, for one that the match waits for, the time at which it gives the player up, and their IDs in the order they joined.
     local self = setmetatable({session = session, state = session.replicator, players = {}, order = {}}, Authority)
 
     -- The numbers of the packets that asked to join and were answered, and the players whose connection ends with this update.
     self.answered = {}
     self.dropping = {}
+
+    -- The players that left the match while their connection was lost, whose place the peer still holds.
+    self.released = {}
 
     -- The players of an earlier authority that have not asked this one yet.
     self.returning = {}
@@ -87,21 +90,62 @@ function Authority:runSteps(dt)
         session.viewStep = step
         if step % session.sendInterval == 0 then
             for _, player in ipairs(self.order) do
-                session:sendState(player, self.players[player].number)
+                if session.reached[player] then
+                    session:sendState(player, self.players[player].number)
+                end
             end
             self:sendCalls()
         end
     end
 end
 
-function Authority:joined()
-    -- A player asks to join with a packet of its session.
+-- Hears that the peer reaches a player. A new one asks to join with a packet of its session, and one that comes back goes on with its next packet, unless the match let it go meanwhile.
+function Authority:joined(player, returned)
+    local released = self.released[player]
+    self.released[player] = nil
+    if returned and released then
+        self.dropping[player] = true
+    elseif not returned and self:isAway(player) then
+        self:remove(player, 'left', string.format('The player %d left the match.', player))
+    end
 end
 
-function Authority:left(player)
+-- Hears that the peer no longer reaches a player, which keeps its place for as long as it may come back. An answer to a packet that asked to join may be lost with the connection, so the player asks again.
+function Authority:left(player, mayReturn)
     self.answered[player] = nil
     self.dropping[player] = nil
+    if mayReturn and self.players[player] and self.session.returnTime > 0 then
+        self:wait(player)
+        return
+    end
+    self.released[player] = mayReturn and self.players[player] ~= nil or nil
     self:remove(player, 'left', string.format('The player %d left the match.', player))
+end
+
+-- Keeps the place and the objects of a player that is out of reach, until it is heard again or its time runs out.
+function Authority:wait(player)
+    local entry = self.players[player]
+    if entry.awayUntil then
+        return
+    end
+    entry.awayUntil = self.session.time + self.session.returnTime
+    self:tellPlayers()
+    self.session:tellAway(player)
+end
+
+function Authority:isAway(player)
+    local entry = self.players[player]
+    return entry ~= nil and entry.awayUntil ~= nil
+end
+
+function Authority:getAwayPlayers()
+    local players = {}
+    for _, player in ipairs(self.order) do
+        if self:isAway(player) then
+            players[#players + 1] = player
+        end
+    end
+    return players
 end
 
 function Authority:hasPlayer(player)
@@ -177,22 +221,29 @@ function Authority:getReturning()
     return players
 end
 
--- Tells every player who goes on as the authority once this one leaves.
+-- Tells every player who goes on as the authority once this one leaves, which is nobody that the match waits for.
 function Authority:tellPlayers()
     local session = self.session
     if not session.migration then
         return
     end
+    local present = {}
     for _, player in ipairs(self.order) do
-        session:send(player, Packet.players(self.players[player].number, self.order), Packet.kReliable)
+        if not self:isAway(player) then
+            present[#present + 1] = player
+        end
+    end
+    for _, player in ipairs(present) do
+        session:send(player, Packet.players(self.players[player].number, present), Packet.kReliable)
     end
 end
 
--- Takes a player out of the match and ends its connection.
+-- Takes a player out of the match and ends its connection, now or once it comes back.
 function Authority:drop(player, reason)
     self.dropping[player] = true
+    self.released[player] = self:isAway(player) and not self.session.reached[player] or nil
     local messages = {
-        timeout = string.format('The player %d sent nothing for %g seconds.', player, self.session.timeout),
+        timeout = self:isAway(player) and self.session:describeLoss(player) or string.format('The player %d sent nothing for %g seconds.', player, self.session.timeout),
         invalidPacket = string.format('The player %d sent a packet of the session that is damaged or breaks the protocol of the plugin.', player),
         disconnected = string.format('The authority disconnected the player %d.', player),
     }
@@ -216,9 +267,21 @@ end
 function Authority:checkTimeouts()
     for _, player in ipairs(self:getPlayers()) do
         local entry = self.players[player]
-        if entry and self.session.time - entry.heard > self.session.timeout then
-            self:drop(player, 'timeout')
+        if entry and entry.awayUntil then
+            if self.session.time >= entry.awayUntil then
+                self:drop(player, 'timeout')
+            end
+        elseif entry and self.session.time - entry.heard > self.session.timeout then
+            self:hearSilence(player)
         end
+    end
+end
+
+function Authority:hearSilence(player)
+    if self.session.returnTime > 0 then
+        self:wait(player)
+    else
+        self:drop(player, 'timeout')
     end
 end
 
@@ -255,6 +318,10 @@ function Authority:readPacket(player, data)
     end
     if not valid then
         self:drop(player, 'invalidPacket')
+    elseif entry.awayUntil and self.players[player] == entry then
+        entry.awayUntil = nil
+        self:tellPlayers()
+        self.session.signals.returned:emit({player = player})
     end
 end
 

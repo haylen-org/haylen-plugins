@@ -15,7 +15,7 @@ Client.kKept = 16
 
 function Client.new(session)
     -- The commands and their lag by step, and the objects that the authority says rest as this player has them.
-    return setmetatable({session = session, commands = {}, given = {}, held = {}, reported = 0, received = 0, sent = 0, floor = 0}, Client)
+    return setmetatable({session = session, commands = {}, given = {}, held = {}, reported = 0, received = 0, sent = 0, floor = 0, away = false}, Client)
 end
 
 function Client:check(player)
@@ -24,6 +24,11 @@ end
 
 function Client:left()
     -- The session of the match ends with the authority.
+end
+
+-- Stands still while the match waits for the authority, since nobody hears the commands of this player or corrects what it predicts.
+function Client:setAway(_, away)
+    self.away = away
 end
 
 function Client:update()
@@ -85,6 +90,11 @@ function Client:finish(dt, command)
     local session = self.session
     session.lead = session.match.clock.inputDelay + Client.kMargin
     self:fadeOffsets(dt)
+    if self.away then
+        session.stalled = true
+        session.alpha = 0
+        return
+    end
     self:correct()
     self:catchUp(dt, command)
     self:run(self:target(), command)

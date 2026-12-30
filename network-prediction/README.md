@@ -162,6 +162,20 @@ end
 
 The option `maxRewind` bounds how far back a shot reaches. With a small bound a player with a slow connection must aim ahead of its target, and with a large one a target may be hit just after it went behind a wall.
 
+## When a player loses the connection
+
+The match keeps the place and the objects of a player that lost its connection, and the player goes on with them once it is back, as the [Network Replication](../network-replication/README.md#when-a-player-loses-the-connection) plugin describes. The session hands over the same events `away`, `returned` and `left`, and `session.match:awayPlayers()` lists who is away.
+
+- **On the authority**, the commands of the player stop, so its character goes on with the last one for half a second and then stands still.
+- **The player** stands still too, with `stalled` set to `true`, since nobody hears its commands. Once it is back, it takes the state of that moment and runs ahead of the authority again.
+
+```lua
+self.session:on('away', function(event) self.notice = 'Waiting for the player ' .. event.player .. '.' end, {owner = self})
+self.session:on('returned', function() self.notice = nil end, {owner = self})
+```
+
+A match of two that should stand still for both meanwhile tells it in a field of an object, such as `paused` of its score, which the authority sets from `awayPlayers` and which the function `step` reads on every machine.
+
 ## The choices of each game
 
 | Choice | Option | Guidance |
@@ -169,7 +183,8 @@ The option `maxRewind` bounds how far back a shot reaches. With a small bound a 
 | What everybody predicts | `predicted` | List the types that players push or hit, such as a ball. Each player corrects them more often, since it does not know the commands of the others. |
 | How a correction shows | `smoothing` and `snapDistance` of a field | A tenth of a second hides most corrections. A teleport farther than `snapDistance` shows at once. |
 | How exact a prediction must be | `tolerances` | The precision of a field by default. A higher value spares corrections that nobody sees, at the cost of a small lasting error. |
-| How long a player goes on alone | `maxPrediction` | At 60 steps a player keeps moving through one second of a dead connection and then waits. |
+| How long a player goes on alone | `maxPrediction` | At 60 steps a player keeps moving through one second of silence and then waits. |
+| How long the match keeps the place of a player | `returnTime` | The option of the Network Replication plugin, `60` seconds by default, and `0` lets the player go at once. |
 | How fair a hit is | `maxRewind` | The steps of a round trip that the game still wants to be fair to, plus the view delay. |
 
 ## Lua API
@@ -297,7 +312,7 @@ The session refreshes its properties in every update. The game reads them and ne
 | `alpha` | number | How far the frame is between the last step and the next one, from `0` to below `1`. |
 | `corrections` | integer | How many times this player corrected itself. |
 | `lastCorrection` | integer | The steps that the last correction ran again. |
-| `stalled` | boolean | Whether this player waits, since it heard nothing of the authority for `maxPrediction` steps. |
+| `stalled` | boolean | Whether this player waits, since it heard nothing of the authority for `maxPrediction` steps or lost the connection to it. |
 
 ```lua
 print(string.format('%d steps ahead, %d corrections.', session.lead, session.corrections))
@@ -354,7 +369,7 @@ The match of a player that the authority refuses for its prediction ends with th
 
 ## Tests
 
-The app in `tests/` plays matches in one app over the local network of the engine, with latency, jitter and the loss of packets, and checks that a player moves at once, ends where the authority says, never sees a correction as a jump and hits what it saw, also through a silent connection, a new owner and a player that breaks the protocol. Build it for this machine and run the package that the build stages on the headless player of the desktop SDK, which exits with the status `1` when a test fails:
+The app in `tests/` plays matches in one app over the local network of the engine, with latency, jitter and the loss of packets, and checks that a player moves at once, ends where the authority says, never sees a correction as a jump and hits what it saw, also through a silent connection, a connection that is lost and comes back, a new owner and a player that breaks the protocol. Build it for this machine and run the package that the build stages on the headless player of the desktop SDK, which exits with the status `1` when a test fails:
 
 ```sh
 haylen --json app build tests --target player > build/network-prediction-tests.json

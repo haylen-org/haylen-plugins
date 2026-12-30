@@ -1,5 +1,6 @@
 -- The tests of the Network Rollback plugin, which "haylen app build tests --target player" builds and the headless player runs. Each test plays a match of several players in this app over the local network of the engine, and the app quits with the status 1 when a test fails.
 local haylen = require('haylen')
+local Cable = require('cable')
 local Match = require('match')
 
 local Tests = {}
@@ -78,6 +79,97 @@ Tests.add('A player that leaves ends the match of the others', function()
         local ending = match.players[slot].ending
         assert(ending and ending.reason == 'playerLeft' and ending.player == id, 'The player ' .. slot .. ' did not end its match when the player 3 left.')
     end
+end)
+
+-- Loses the connection of a player for a while and checks that the match stood still and went on from the same step with the same state.
+function Tests.loseAndReturn(options, lost, frames)
+    local match = Match.new(options)
+    match:play(300)
+    Cable.lose(match.cables, lost)
+    match:play(60)
+    local steps = {}
+    for slot, player in ipairs(match.players) do
+        assert(#player.away > 0, 'The player ' .. slot .. ' did not hear that the match waits.')
+        steps[slot] = player.session.step
+    end
+
+    match:play(frames)
+    for slot, player in ipairs(match.players) do
+        assert(player.session.state == 'running' and player.session.step == steps[slot], 'The match of the player ' .. slot .. ' did not stand still.')
+    end
+
+    Cable.bring(match.cables, lost, true)
+    match:play(300)
+    for slot, player in ipairs(match.players) do
+        assert(#player.returned == #player.away and #player.session:awayPlayers() == 0, 'The player ' .. slot .. ' did not hear that everybody is back.')
+        assert(player.session.step >= steps[slot] + 240 and player.session.step <= steps[slot] + 330, 'The match of the player ' .. slot .. ' went on for ' .. player.session.step - steps[slot] .. ' steps in 300 frames.')
+    end
+    match:settle(steps[1] + 240)
+    match:checkAgreement()
+    return match
+end
+
+Tests.add('Two players go on from the same step after a connection was lost for 40 seconds', function()
+    local match = Tests.loseAndReturn({players = 2, latency = 0.04, jitter = 0.01, seed = 5}, 2, 2400)
+    local away = match.players[1].away[1]
+    assert(away.player == 2 and away.returnTime == 60, 'The event "away" does not name the player and its time.')
+end)
+
+Tests.add('The first player comes back to the match whose time it keeps', function()
+    Tests.loseAndReturn({players = 2, latency = 0.04, jitter = 0.01, seed = 5}, 1, 900)
+end)
+
+Tests.add('The clients of a server wait for one of them and go on together', function()
+    Tests.loseAndReturn({players = 3, server = true, latency = 0.03, seed = 8, timeout = 0.5}, 3, 900)
+end)
+
+Tests.add('A player that only went silent comes back to the match', function()
+    local match = Match.new({players = 2, latency = 0.03, timeout = 1})
+    match:play(300)
+    match.frozen[2] = true
+    match:play(600)
+    local first = match.players[1]
+    assert(first.session.state == 'running' and first.session:awayPlayers()[1] == 2, 'The match does not wait for the silent player.')
+    match.frozen[2] = nil
+    match:play(300)
+    assert(#first.returned == 1, 'The player 1 did not hear that the silent player is back.')
+    match:settle(500)
+    match:checkAgreement()
+end)
+
+Tests.add('The match ends once the time of a player that is away ran out', function()
+    local match = Match.new({players = 3, server = true, latency = 0.03, timeout = 0.5, returnTime = 3})
+    match:play(200)
+    Cable.lose(match.cables, 3)
+    match:play(150)
+    assert(not match.players[1].ending, 'The match ended before the time ran out.')
+    match:play(120)
+    local ending = match.players[1].ending
+    assert(ending and ending.reason == 'timeout' and ending.player == 3 and string.find(ending.message, 'did not come back within 3 seconds', 1, true), 'The server did not end the match with the reason "timeout".')
+    for slot = 2, 3 do
+        assert(match.players[slot].ending, 'The match of the player ' .. slot .. ' did not end.')
+    end
+end)
+
+Tests.add('A player that is gone for good or that came back as a new one ends the match', function()
+    for _, act in ipairs({Cable.forget, function(cables, player) Cable.bring(cables, player, false) end}) do
+        local match = Match.new({players = 2, latency = 0.03})
+        match:play(200)
+        Cable.lose(match.cables, 2)
+        match:play(60)
+        act(match.cables, 2)
+        match:play(10)
+        local ending = match.players[1].ending
+        assert(ending and ending.reason == 'playerLeft' and ending.player == 2, 'The match did not end when the player 2 was gone.')
+    end
+end)
+
+Tests.add('A match that waits for nobody ends with the lost connection', function()
+    local match = Match.new({players = 2, returnTime = 0})
+    match:play(200)
+    Cable.lose(match.cables, 2)
+    match:play(5)
+    assert(match.players[1].ending.reason == 'playerLeft' and #match.players[1].away == 0, 'The match waited although "returnTime" is 0.')
 end)
 
 function Tests.main()
