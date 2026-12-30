@@ -21,14 +21,14 @@ struct MicrophoneDevice::System {
             std::unique_ptr<Recording> recording;
             std::string message;
             std::string code = "microphoneFailed";
-            DeviceMicrophoneBridge::Json data;
+            DeviceMicrophoneBridge::Json data = nullptr;
         };
 
         // Opens the default capture device for mono floats at the rate, or returns the reason it does not. A system without ALSA or without a capture device answers `unsupported`.
         static Opened open(const DeviceMicrophoneBridge& bridge, int sampleRate) {
-            const std::shared_ptr<const AlsaLibrary> alsa = AlsaLibrary::load();
-            if (alsa == nullptr) {
-                return {.recording = nullptr, .message = std::string("The microphone records through ALSA, and this system lacks its library \"") + AlsaLibrary::kName + "\". Install the package of ALSA of the distribution.", .code = "unsupported", .data = {{"missing", {AlsaLibrary::kName}}}};
+            const std::shared_ptr<const AlsaLibrary> alsa = std::make_shared<const AlsaLibrary>();
+            if (!alsa->getMissing().empty()) {
+                return {.recording = nullptr, .message = "The microphone records through ALSA, and this system lacks \"" + alsa->getMissing().front() + "\". Install the package of ALSA of the distribution.", .code = "unsupported", .data = {{"missing", alsa->getMissing()}}};
             }
 
             AlsaLibrary::Pcm* opened = nullptr;

@@ -1,6 +1,7 @@
 #pragma once
 
-#include <memory>
+#include <string>
+#include <vector>
 
 namespace device_microphone_plugin {
 
@@ -10,14 +11,17 @@ class AlsaLibrary final {
     // The device of ALSA, which only the library looks into.
     struct Pcm;
 
-    static constexpr const char* kName = "libasound.so.2";
     static constexpr int kCapture = 1;
     static constexpr int kNonBlocking = 1;
     static constexpr int kFloatLittleEndian = 14;
     static constexpr int kInterleavedReads = 3;
 
-    // Returns the functions, or nothing on a system that lacks the library or one of them.
-    static std::shared_ptr<const AlsaLibrary> load();
+    // Loads the functions, all of them unless `getMissing` names what the system lacks.
+    AlsaLibrary();
+
+    [[nodiscard]] const std::vector<std::string>& getMissing() const noexcept {
+        return missing;
+    }
 
     int (*open)(Pcm** device, const char* name, int stream, int mode) = nullptr;
     int (*close)(Pcm* device) = nullptr;
@@ -29,7 +33,7 @@ class AlsaLibrary final {
     const char* (*describe)(int error) = nullptr;
 
   private:
-    template <typename Function> static bool find(void* library, Function& function, const char* name);
+    std::vector<std::string> missing;
 };
 
 } // namespace device_microphone_plugin

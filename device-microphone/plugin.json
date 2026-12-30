@@ -29,6 +29,7 @@
         }
     },
     "contributions": [
+        {"type": "systemLibrary", "platforms": ["linux"], "name": "alsa", "files": ["libasound.so.2"], "debian": "libasound2t64 | libasound2"},
         {"type": "apple.framework", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "name": "AVFoundation.framework"},
         {"type": "apple.infoPlist", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "values": {"NSMicrophoneUsageDescription": "${microphoneUsage}"}},
         {"type": "apple.entitlements", "platforms": ["ios", "catalyst", "tvos", "visionos", "macos"], "values": {"com.apple.security.device.audio-input": "${macEntitlement}"}}
