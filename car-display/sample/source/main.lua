@@ -299,19 +299,19 @@ function Sample:render()
             local dark = output.appearance == 'dark'
             self.camera.x, self.camera.y = output.width / 2, output.height / 2
             graphics2d.beginTarget(output.target, self.camera, {clear = dark and '#FF141B3A' or '#FFE9DFC7'})
-            local step = Sample.kGridStep * output.scale
+            local step = Sample.kGridStep * output.pixelDensity
             local street = dark and '#FF2A3566' or '#FFFFFFFF'
             for x = 0, output.width, step do
-                graphics2d.drawRect({x, 0, 4 * output.scale, output.height}, street)
+                graphics2d.drawRect({x, 0, 4 * output.pixelDensity, output.height}, street)
             end
             for y = 0, output.height, step do
-                graphics2d.drawRect({0, y, output.width, 4 * output.scale}, street)
+                graphics2d.drawRect({0, y, output.width, 4 * output.pixelDensity}, street)
             end
             local area = output.workArea
             for _, place in ipairs(Sample.kPlaces) do
-                local x = (area.x + area.width * place.x) * output.scale
-                local y = (area.y + area.height * place.y) * output.scale
-                graphics2d.drawCircle(x, y, 10 * output.scale, '#FFE4572E')
+                local x = (area.x + area.width * place.x) * output.pixelDensity
+                local y = (area.y + area.height * place.y) * output.pixelDensity
+                graphics2d.drawCircle(x, y, 10 * output.pixelDensity, '#FFE4572E')
             end
         end
     end

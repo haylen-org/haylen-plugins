@@ -139,7 +139,7 @@ function Map.render()
     Map.camera.x, Map.camera.y = output.width / 2, output.height / 2
     graphics2d.beginTarget(output.target, Map.camera, {clear = output.appearance == 'dark' and '#FF141B3A' or '#FFE9DFC7'})
     local area = output.workArea
-    graphics2d.drawCircle((area.x + area.width / 2) * output.scale, (area.y + area.height / 2) * output.scale, 12 * output.scale, '#FFFFC93C')
+    graphics2d.drawCircle((area.x + area.width / 2) * output.pixelDensity, (area.y + area.height / 2) * output.pixelDensity, 12 * output.pixelDensity, '#FFFFC93C')
 end
 ```
 
