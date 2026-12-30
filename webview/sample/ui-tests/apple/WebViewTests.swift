@@ -18,13 +18,15 @@ class WebViewTests: HaylenUiTestCase {
     }
 
     func testTheHistoryGoesBackAndForward() {
+        let link = app.webViews.links["Open a page of the web"]
         waitFor(element("The page is ready."))
-        waitFor(app.webViews.links["Open a page of the web"]).tap()
-        waitFor(app.webViews.staticTexts["Example Domain"])
+        waitFor(link).tap()
+        waitFor(element("Loaded https://example.com/"))
+        waitUntil("The first page still shows after its link.") { !link.exists }
         tap("Back")
-        waitFor(app.webViews.links["Open a page of the web"])
+        waitFor(link)
         tap("Forward")
-        waitFor(app.webViews.staticTexts["Example Domain"])
+        waitUntil("The first page still shows after the button that goes forward.") { !link.exists }
     }
 
     func testAReloadStartsThePageAgain() {

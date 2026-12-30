@@ -3,6 +3,8 @@ local assets = require('haylen.assets')
 local async = require('async')
 local bridge = require('haylen.bridge')
 local events = require('haylen.events')
+local haylen = require('haylen')
+local input = require('haylen.input')
 local json = require('json')
 local signal = require('haylen.signal')
 local storage = require('haylen.storage')
@@ -354,14 +356,26 @@ function WebView:attach(number)
     self.number = number
     self.state.attached = true
     if self.backButton and not self.back then
-        self.back = events.on('backRequested', function()
-            if self.state.canGoBack then
-                self:goBack()
-                return true
-            end
-            return false
-        end, {owner = self.owner})
+        self.back = self:takeBack()
     end
+end
+
+-- Takes the back button of the system while the page can go back, and returns the connections that do. The platform asks in every frame whether somebody takes the next press, so the answer only tells, and the press itself, which arrives as an escape, goes back. The platform asks the page only while the UI does not take back itself, such as for an open popup, so an escape goes back only right after the page answered that it takes the press, and the escape of a keyboard on a platform without a back button stays with the app.
+function WebView:takeBack()
+    local taken
+    local asked = events.on('backRequested', function()
+        taken = self.state.canGoBack and haylen.frameIndex() or nil
+        return self.state.canGoBack
+    end, {owner = self.owner})
+    local pressed = input.addFilter(function(event)
+        if event.type ~= 'keyDown' or event.key ~= 'escape' or event['repeat'] or not taken or haylen.frameIndex() - taken > 1 then
+            return false
+        end
+        taken = nil
+        self:goBack()
+        return true
+    end, {owner = {processMode = 'always'}})
+    return {asked, pressed}
 end
 
 -- Forgets the page of a node that left its GUI or failed, so nothing calls a page that is gone.
@@ -372,7 +386,9 @@ function WebView:detach()
     self.state.canGoBack = false
     self.state.canGoForward = false
     if self.back then
-        self.back:disconnect()
+        for _, connection in ipairs(self.back) do
+            connection:disconnect()
+        end
         self.back = nil
     end
 end

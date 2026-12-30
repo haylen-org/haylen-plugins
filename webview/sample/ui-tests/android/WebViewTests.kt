@@ -4,6 +4,10 @@ import org.junit.Test
 
 // The page of the package talks with the app both ways, answers the scripts of the app, moves in its history with the back button and the buttons of the app and loads again, and a second page shows over it, hides and closes, which the log of the app and the pages show.
 class WebViewTests : HaylenUiTestCase() {
+    companion object {
+        const val LINK = "Open a page of the web"
+    }
+
     @Test
     fun thePageTalksWithTheApp() {
         waitFor("The page is ready.")
@@ -24,12 +28,13 @@ class WebViewTests : HaylenUiTestCase() {
     @Test
     fun theHistoryGoesBackAndForward() {
         waitFor("The page is ready.")
-        tap("Open a page of the web")
-        waitFor("Example Domain")
+        tap(LINK)
+        waitFor("Loaded https://example.com/")
+        waitUntil("The first page still shows after its link.") { element(LINK) == null }
         device.pressBack()
-        waitFor("Open a page of the web")
+        waitFor(LINK)
         tap("Forward")
-        waitFor("Example Domain")
+        waitUntil("The first page still shows after the button that goes forward.") { element(LINK) == null }
     }
 
     @Test
