@@ -28,5 +28,10 @@
         "playgama": {
             "path": ".."
         }
+    },
+    "platforms": {
+        "web": {
+            "files": {"playgama-bridge-config.json": "web/playgama-bridge-config.json"}
+        }
     }
 }
