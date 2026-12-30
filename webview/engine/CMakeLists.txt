@@ -1,4 +1,4 @@
-# The engine part of the Web View plugin, a plugin of the engine contract that the Windows and Linux apps of the plugin link in and that the desktop player loads as a library. The tooling builds the target `haylen-plugin-webview` against the SDK of the engine, whose target `haylen::native` gives it the headers of the contract and nlohmann/json. On Windows it shows pages through WebView2, whose SDK the build downloads from NuGet at one version checked by its SHA-256, with the loader linked in statically, and whose runtime Windows 11 holds and Windows 10 installs. On Linux it shows pages through WebKitGTK for GTK 3, whose headers come with the package `libwebkit2gtk-4.1-dev` of Debian and Ubuntu and `webkit2gtk4.1-devel` of Fedora.
+# The engine part of the Web View plugin, a plugin of the engine contract that the Windows and Linux apps of the plugin link in and that the desktop player loads as a library. The tooling builds the target `haylen-plugin-webview` against the SDK of the engine, whose target `haylen::native` gives it the headers of the contract and nlohmann/json. On Windows it shows pages through WebView2, whose SDK the build downloads from NuGet at one version checked by its SHA-256, with the loader linked in statically, and whose runtime Windows 11 holds and Windows 10 installs. On Linux it shows pages through WebKitGTK for GTK 3, which it opens while the app runs, so the build takes only GLib and X11 from the sysroot of the engine.
 cmake_minimum_required(VERSION 3.28...4.4)
 project(webview-engine LANGUAGES CXX)
 
@@ -25,8 +25,8 @@ if(WIN32)
   target_link_libraries(haylen-plugin-webview PRIVATE "${WEBVIEW2_DIR}/build/native/${WEBVIEW2_ARCHITECTURE}/WebView2LoaderStatic.lib" shlwapi shell32 user32 version advapi32 ole32)
 else()
   find_package(PkgConfig REQUIRED)
-  pkg_check_modules(WEBKIT REQUIRED IMPORTED_TARGET webkit2gtk-4.1 gtk+-x11-3.0 atk)
-  target_sources(haylen-plugin-webview PRIVATE linux/WebViewPage.cpp)
-  target_link_libraries(haylen-plugin-webview PRIVATE PkgConfig::WEBKIT)
+  pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0 x11)
+  target_sources(haylen-plugin-webview PRIVATE linux/WebKitLibrary.cpp linux/WebViewPage.cpp)
+  target_link_libraries(haylen-plugin-webview PRIVATE PkgConfig::GIO)
 endif()
 set_target_properties(haylen-plugin-webview PROPERTIES CXX_EXTENSIONS OFF CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)

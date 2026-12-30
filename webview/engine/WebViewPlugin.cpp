@@ -24,7 +24,7 @@ void WebViewPlugin::handle(const HaylenPlatformNativeCallsCall& call) {
             bridge.succeed(call.id, *result);
         }
     } catch (const WebViewFailure& failure) {
-        bridge.fail(call.id, failure.what(), failure.getCode());
+        bridge.fail(call.id, failure.what(), failure.getCode(), failure.getData());
     }
 }
 

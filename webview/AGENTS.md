@@ -19,5 +19,5 @@ This folder is the Web View plugin of Haylen: a web page inside a native view of
 - Apple: `swiftc -typecheck` of `apple/*.swift` with the Swift helpers and the plugin headers of the engine for the SDKs of the iOS simulator, macOS and the visionOS simulator.
 - Android: a compile of the Kotlin and the lint of the module `android/` against the `haylen-plugin-api` library of the engine.
 - Web: `node --check` of `web/*.js` and of `sample/content/web/page.js`.
-- Engine part: `clang-format --dry-run --Werror` of `engine/`, and a build of the app on Windows with MSVC and on Linux with Clang and the WebKitGTK development packages.
+- Engine part: `clang-format --dry-run --Werror` of `engine/`, and a build of the app on Windows with MSVC and on Linux with Clang, which needs no package of WebKitGTK.
 - The sample: `haylen app run sample` with `--target` on the iOS simulator, the Android emulator, the web, Windows and Linux on X11, and its UI tests with `haylen app test sample` and the targets `ios-simulator`, `android`, `web`, `windows` and `linux`, which open `https://example.com`.

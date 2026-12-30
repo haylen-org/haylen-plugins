@@ -13,6 +13,7 @@
         "engine": {"platforms": ["windows", "linux"], "cmake": "engine", "entry": "haylen_plugin_webview"}
     },
     "contributions": [
+        {"type": "systemLibrary", "platforms": ["linux"], "name": "webkit", "files": ["libwebkit2gtk-4.1.so.0", "libwebkit2gtk-4.0.so.37"], "debian": "libwebkit2gtk-4.1-0 | libwebkit2gtk-4.0-37"},
         {"type": "apple.framework", "platforms": ["ios", "catalyst", "visionos", "macos"], "name": "WebKit.framework"},
         {"type": "web.serviceWorker", "platforms": ["web"], "file": "web/webview-worker.js"}
     ]

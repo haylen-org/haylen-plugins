@@ -13,8 +13,13 @@ void WebViewBridge::succeed(std::uint64_t call, const nlohmann::json& value) con
     resolve(call, true, value);
 }
 
-void WebViewBridge::fail(std::uint64_t call, std::string_view message, std::string_view code) const {
-    resolve(call, false, {{"message", message}, {"code", code}});
+void WebViewBridge::fail(std::uint64_t call, std::string_view message, std::string_view code, const nlohmann::json& data) const {
+    nlohmann::json failure{{"message", message}, {"code", code}};
+    if (!data.is_null()) {
+        failure["data"] = data;
+    }
+
+    resolve(call, false, failure);
 }
 
 void WebViewBridge::resolve(std::uint64_t call, bool ok, const nlohmann::json& value) const {

@@ -1,9 +1,5 @@
 #include "../WebViewPage.hpp"
 
-#include <gtk/gtk.h>
-#include <gtk/gtkx.h>
-#include <webkit2/webkit2.h>
-
 #include <X11/extensions/XInput2.h>
 
 #include <map>
@@ -11,6 +7,7 @@
 #include <utility>
 
 #include "../WebViewFailure.hpp"
+#include "WebKitLibrary.hpp"
 
 namespace webview_plugin {
 
@@ -21,15 +18,24 @@ struct WebViewPage::State {
     static constexpr const char* kChannel = "haylenWebView";
     static constexpr const char* kPageKey = "haylen-webview-page";
 
+    using Library = std::shared_ptr<const WebKitLibrary>;
+
+    // What an asynchronous call of WebKitGTK answers to, which outlives the page.
+    struct Pending {
+        Library library;
+        Done done;
+    };
+
     std::uint64_t id = 0;
     WebViewSettings settings;
     std::unique_ptr<WebViewEvents> events;
+    Library library = std::make_shared<const WebKitLibrary>();
     Window parent = 0;
-    GtkWidget* plug = nullptr;
-    WebKitWebView* web = nullptr;
-    AtkObject* accessible = nullptr;
+    WebKitLibrary::Widget* plug = nullptr;
+    WebKitLibrary::Widget* web = nullptr;
+    WebKitLibrary::Accessible* accessible = nullptr;
     GCancellable* cancellable = nullptr;
-    std::map<int, WebKitURISchemeRequest*> waiting;
+    std::map<int, WebKitLibrary::FileRequest*> waiting;
     int next = 0;
     // Whether the view takes the keyboard once its window shows, since the X server focuses no hidden window.
     bool awaitsFocus = false;
@@ -37,38 +43,38 @@ struct WebViewPage::State {
     State(std::uint64_t value, const WebViewSettings& given, std::unique_ptr<WebViewEvents> sink) : id(value), settings(given), events(std::move(sink)) {}
 
     // Starts GTK on X11 once for the process, unless another plugin did, without the locale of the person, since Lua formats its numbers with that of the process, and registers the scheme of the files of the package on the default web context once for the process.
-    static void prepare() {
-        if (gdk_display_get_default() == nullptr) {
-            gdk_set_allowed_backends("x11");
-            gtk_disable_setlocale();
-            if (gtk_init_check(nullptr, nullptr) == FALSE) {
+    static void prepare(const Library& functions) {
+        if (functions->gdkDisplayGetDefault() == nullptr) {
+            functions->gdkSetAllowedBackends("x11");
+            functions->gtkDisableSetlocale();
+            if (functions->gtkInitCheck(nullptr, nullptr) == FALSE) {
                 throw WebViewFailure("GTK did not start on the X11 display of the app, which a web view of Linux needs.", "unsupported");
             }
         }
-        WebKitWebContext* context = webkit_web_context_get_default();
-        WebKitSecurityManager* security = webkit_web_context_get_security_manager(context);
-        if (webkit_security_manager_uri_scheme_is_secure(security, kScheme.data()) == TRUE) {
+        WebKitLibrary::Context* context = functions->webkitWebContextGetDefault();
+        WebKitLibrary::SecurityManager* security = functions->webkitWebContextGetSecurityManager(context);
+        if (functions->webkitSecurityManagerUriSchemeIsSecure(security, kScheme.data()) == TRUE) {
             return;
         }
-        webkit_web_context_register_uri_scheme(context, kScheme.data(), &State::requested, nullptr, nullptr);
-        webkit_security_manager_register_uri_scheme_as_secure(security, kScheme.data());
-        webkit_security_manager_register_uri_scheme_as_cors_enabled(security, kScheme.data());
+        functions->webkitWebContextRegisterUriScheme(context, kScheme.data(), &State::requested, new Library(functions), &State::released);
+        functions->webkitSecurityManagerRegisterUriSchemeAsSecure(security, kScheme.data());
+        functions->webkitSecurityManagerRegisterUriSchemeAsCorsEnabled(security, kScheme.data());
     }
 
     void open(Window appWindow) {
         if (settings.transparent) {
             throw WebViewFailure("A web view shows no transparent background on Linux, where the X server paints the window of the view with its own pixels over the window of the app.", "unsupported");
         }
-        prepare();
+        prepare(library);
 
-        WebKitUserContentManager* content = webkit_user_content_manager_new();
-        WebKitUserScript* script = webkit_user_script_new(settings.script.c_str(), WEBKIT_USER_CONTENT_INJECT_TOP_FRAME, WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START, nullptr, nullptr);
-        webkit_user_content_manager_add_script(content, script);
-        webkit_user_script_unref(script);
-        webkit_user_content_manager_register_script_message_handler(content, kChannel);
+        WebKitLibrary::ContentManager* content = library->webkitUserContentManagerNew();
+        WebKitLibrary::UserScript* script = library->webkitUserScriptNew(settings.script.c_str(), WebKitLibrary::kTopFrame, WebKitLibrary::kDocumentStart, nullptr, nullptr);
+        library->webkitUserContentManagerAddScript(content, script);
+        library->webkitUserScriptUnref(script);
+        library->webkitUserContentManagerRegisterScriptMessageHandler(content, kChannel);
         g_signal_connect(content, "script-message-received::haylenWebView", G_CALLBACK(&State::received), this);
 
-        web = WEBKIT_WEB_VIEW(webkit_web_view_new_with_user_content_manager(content));
+        web = library->webkitWebViewNewWithUserContentManager(content);
         g_object_unref(content);
         g_object_set_data(G_OBJECT(web), kPageKey, this);
         cancellable = g_cancellable_new();
@@ -77,20 +83,20 @@ struct WebViewPage::State {
         g_signal_connect(web, "load-failed", G_CALLBACK(&State::loadFailed), this);
         g_signal_connect(web, "notify::uri", G_CALLBACK(&State::uriChanged), this);
         g_signal_connect(web, "notify::title", G_CALLBACK(&State::titleChanged), this);
-        g_signal_connect(webkit_web_view_get_back_forward_list(web), "changed", G_CALLBACK(&State::historyChanged), this);
+        g_signal_connect(library->webkitWebViewGetBackForwardList(web), "changed", G_CALLBACK(&State::historyChanged), this);
 
         parent = appWindow;
-        plug = gtk_plug_new(parent);
-        gtk_container_add(GTK_CONTAINER(plug), GTK_WIDGET(web));
+        plug = library->gtkPlugNew(parent);
+        library->gtkContainerAdd(plug, web);
         g_signal_connect(web, "button-press-event", G_CALLBACK(&State::pressed), this);
         g_signal_connect(plug, "map-event", G_CALLBACK(&State::mapped), this);
         g_signal_connect(plug, "focus", G_CALLBACK(&State::focusLeft), this);
-        gtk_widget_add_events(plug, GDK_FOCUS_CHANGE_MASK);
-        gtk_widget_show_all(plug);
-        gdk_window_add_filter(gtk_widget_get_window(plug), &State::filtered, this);
+        library->gtkWidgetAddEvents(plug, WebKitLibrary::kFocusChanges);
+        library->gtkWidgetShowAll(plug);
+        library->gdkWindowAddFilter(library->gtkWidgetGetWindow(plug), &State::filtered, this);
         selectKeys(false);
-        accessible = atk_plug_new();
-        atk_plug_set_child(ATK_PLUG(accessible), gtk_widget_get_accessible(GTK_WIDGET(web)));
+        accessible = library->atkPlugNew();
+        library->atkPlugSetChild(accessible, library->gtkWidgetGetAccessible(web));
 
         events->send("attached", {{"view", id}});
         events->ready();
@@ -99,23 +105,25 @@ struct WebViewPage::State {
 
     // Moves the keyboard from the window of the app to the page. A plug waits for its embedder to hand it the focus and its keys, as XEMBED describes, while the window of the app embeds nothing, so the view takes the focus of the X server itself.
     void takeFocus() {
-        GdkWindow* window = gtk_widget_get_window(plug);
+        WebKitLibrary::Window* window = library->gtkWidgetGetWindow(plug);
         XWindowAttributes attributes{};
-        XGetWindowAttributes(GDK_WINDOW_XDISPLAY(window), GDK_WINDOW_XID(window), &attributes);
+        Display* display = library->gdkX11DisplayGetXdisplay(library->gdkWindowGetDisplay(window));
+        const Window xid = library->gdkX11WindowGetXid(window);
+        XGetWindowAttributes(display, xid, &attributes);
         awaitsFocus = attributes.map_state != IsViewable;
         if (awaitsFocus) {
             return;
         }
-        gtk_widget_grab_focus(GTK_WIDGET(web));
-        XSetInputFocus(GDK_WINDOW_XDISPLAY(window), GDK_WINDOW_XID(window), RevertToParent, CurrentTime);
+        library->gtkWidgetGrabFocus(web);
+        XSetInputFocus(display, xid, RevertToParent, CurrentTime);
     }
 
-    static gboolean pressed(GtkWidget*, GdkEventButton*, gpointer user) {
+    static gboolean pressed(WebKitLibrary::Widget*, void*, gpointer user) {
         static_cast<State*>(user)->takeFocus();
         return FALSE;
     }
 
-    static gboolean mapped(GtkWidget*, GdkEventAny*, gpointer user) {
+    static gboolean mapped(WebKitLibrary::Widget*, void*, gpointer user) {
         auto* state = static_cast<State*>(user);
         if (state->awaitsFocus) {
             state->takeFocus();
@@ -124,65 +132,72 @@ struct WebViewPage::State {
     }
 
     // Reads the focus of the plug from the X server, since GDK also counts the focus of the window of the app while the mouse is over the page. A change that a grab makes, such as the one of a menu of the page, gives the focus back when the grab ends.
-    static GdkFilterReturn filtered(GdkXEvent* native, GdkEvent*, gpointer user) {
+    static int filtered(void* native, void*, gpointer user) {
         const auto* event = static_cast<const XEvent*>(native);
         if (event->type != GenericEvent || (event->xcookie.evtype != XI_FocusIn && event->xcookie.evtype != XI_FocusOut)) {
-            return GDK_FILTER_CONTINUE;
+            return WebKitLibrary::kContinue;
         }
         const auto* change = static_cast<const XIFocusInEvent*>(event->xcookie.data);
         const bool onPlug = change->detail == XINotifyAncestor || change->detail == XINotifyInferior || change->detail == XINotifyNonlinear;
         if (onPlug && change->mode != XINotifyGrab && change->mode != XINotifyUngrab) {
             static_cast<const State*>(user)->changeFocus(event->xcookie.evtype == XI_FocusIn);
         }
-        return GDK_FILTER_CONTINUE;
+        return WebKitLibrary::kContinue;
     }
 
     // Hands the change to the window class of GTK, whose handler a plug replaces with one that drops it, so the page draws its caret and hears the keys as in any window.
     void changeFocus(bool focused) const {
         selectKeys(focused);
-        const GtkWidgetClass* window = GTK_WIDGET_CLASS(g_type_class_peek(GTK_TYPE_WINDOW));
-        GdkEvent* event = gdk_event_new(GDK_FOCUS_CHANGE);
-        event->focus_change.window = GDK_WINDOW(g_object_ref(gtk_widget_get_window(plug)));
-        event->focus_change.in = focused ? 1 : 0;
+        const auto* window = static_cast<const WebKitLibrary::WidgetClass*>(g_type_class_peek(library->gtkWindowGetType()));
+        WebKitLibrary::FocusEvent* event = library->gdkEventNew(WebKitLibrary::kFocusChange);
+        event->window = static_cast<WebKitLibrary::Window*>(g_object_ref(library->gtkWidgetGetWindow(plug)));
+        event->focused = focused ? 1 : 0;
         if (focused) {
-            window->focus_in_event(plug, &event->focus_change);
+            window->focusIn(plug, event);
             events->focused();
         } else {
-            window->focus_out_event(plug, &event->focus_change);
+            window->focusOut(plug, event);
             events->blurred();
         }
-        gdk_event_free(event);
+        library->gdkEventFree(event);
     }
 
     // The X server gives the keys of a window to the window under the mouse inside it, so the page asks for keys only while it has the focus, and the app keeps its keys while the mouse is over the page.
     void selectKeys(bool selected) const {
-        constexpr int kKeys = GDK_KEY_PRESS_MASK | GDK_KEY_RELEASE_MASK;
-        GdkWindow* window = gtk_widget_get_window(plug);
-        const int others = gdk_window_get_events(window) & ~kKeys;
-        gdk_window_set_events(window, static_cast<GdkEventMask>(selected ? others | kKeys : others));
+        constexpr int kKeys = WebKitLibrary::kKeyPresses | WebKitLibrary::kKeyReleases;
+        WebKitLibrary::Window* window = library->gtkWidgetGetWindow(plug);
+        const int others = library->gdkWindowGetEvents(window) & ~kKeys;
+        library->gdkWindowSetEvents(window, selected ? others | kKeys : others);
     }
 
     // WebKitGTK moves the focus of the window that holds the page once Tab leaves the last control of the page or Shift and Tab leave its first, which gives the keyboard back to the window of the app.
-    static gboolean focusLeft(GtkWidget* plug, GtkDirectionType direction, gpointer user) {
+    static gboolean focusLeft(WebKitLibrary::Widget* plug, int direction, gpointer user) {
         const auto* state = static_cast<const State*>(user);
-        XSetInputFocus(GDK_WINDOW_XDISPLAY(gtk_widget_get_window(plug)), state->parent, RevertToParent, CurrentTime);
-        state->events->focusLeft(direction != GTK_DIR_TAB_BACKWARD);
+        const WebKitLibrary& functions = *state->library;
+        XSetInputFocus(functions.gdkX11DisplayGetXdisplay(functions.gdkWindowGetDisplay(functions.gtkWidgetGetWindow(plug))), state->parent, RevertToParent, CurrentTime);
+        state->events->focusLeft(direction != WebKitLibrary::kTabBackward);
         return TRUE;
     }
 
+    // Lets go of the functions that the scheme of the files of the package holds, once the web context drops the scheme.
+    static void released(gpointer user) {
+        delete static_cast<Library*>(user);
+    }
+
     // Answers a request of a page for a file of the package through the Lua of the app.
-    static void requested(WebKitURISchemeRequest* request, gpointer) {
-        auto* found = static_cast<State*>(g_object_get_data(G_OBJECT(webkit_uri_scheme_request_get_web_view(request)), kPageKey));
+    static void requested(WebKitLibrary::FileRequest* request, gpointer user) {
+        const WebKitLibrary* functions = static_cast<const Library*>(user)->get();
+        auto* found = static_cast<State*>(g_object_get_data(G_OBJECT(functions->webkitUriSchemeRequestGetWebView(request)), kPageKey));
         if (found == nullptr) {
             GError* error = g_error_new_literal(G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "The web view of the request is gone.");
-            webkit_uri_scheme_request_finish_error(request, error);
+            functions->webkitUriSchemeRequestFinishError(request, error);
             g_error_free(error);
             return;
         }
         State& state = *found;
         state.next += 1;
-        state.waiting[state.next] = WEBKIT_URI_SCHEME_REQUEST(g_object_ref(request));
-        gchar* path = g_uri_unescape_string(webkit_uri_scheme_request_get_path(request), nullptr);
+        state.waiting[state.next] = static_cast<WebKitLibrary::FileRequest*>(g_object_ref(request));
+        gchar* path = g_uri_unescape_string(functions->webkitUriSchemeRequestGetPath(request), nullptr);
         const std::string text = path != nullptr ? path : "";
         g_free(path);
         state.events->send("fileRequested", {{"request", state.next}, {"path", text.starts_with('/') ? text.substr(1) : text}});
@@ -195,11 +210,11 @@ struct WebViewPage::State {
         }
         GBytes* body = g_bytes_new(bytes.data(), bytes.size());
         GInputStream* stream = g_memory_input_stream_new_from_bytes(body);
-        WebKitURISchemeResponse* response = webkit_uri_scheme_response_new(stream, static_cast<gint64>(bytes.size()));
-        webkit_uri_scheme_response_set_status(response, static_cast<guint>(status), nullptr);
+        WebKitLibrary::FileResponse* response = library->webkitUriSchemeResponseNew(stream, static_cast<gint64>(bytes.size()));
+        library->webkitUriSchemeResponseSetStatus(response, static_cast<guint>(status), nullptr);
         const std::string mediaType(type);
-        webkit_uri_scheme_response_set_content_type(response, mediaType.c_str());
-        webkit_uri_scheme_request_finish_with_response(found->second, response);
+        library->webkitUriSchemeResponseSetContentType(response, mediaType.c_str());
+        library->webkitUriSchemeRequestFinishWithResponse(found->second, response);
         g_object_unref(response);
         g_object_unref(stream);
         g_bytes_unref(body);
@@ -217,69 +232,71 @@ struct WebViewPage::State {
     }
 
     // Decides every navigation of the view and of its frames by the list, and opens a link that asks for a new window in this view when the list allows it.
-    static gboolean decide(WebKitWebView* view, WebKitPolicyDecision* decision, WebKitPolicyDecisionType type, gpointer user) {
+    static gboolean decide(WebKitLibrary::Widget* view, WebKitLibrary::PolicyDecision* decision, int type, gpointer user) {
         auto* state = static_cast<State*>(user);
-        if (type != WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION && type != WEBKIT_POLICY_DECISION_TYPE_NEW_WINDOW_ACTION) {
+        if (type != WebKitLibrary::kNavigation && type != WebKitLibrary::kNewWindow) {
             return FALSE;
         }
-        WebKitNavigationAction* action = webkit_navigation_policy_decision_get_navigation_action(WEBKIT_NAVIGATION_POLICY_DECISION(decision));
-        const std::string url = webkit_uri_request_get_uri(webkit_navigation_action_get_request(action));
+        WebKitLibrary::NavigationAction* action = state->library->webkitNavigationPolicyDecisionGetNavigationAction(decision);
+        const std::string url = state->library->webkitUriRequestGetUri(state->library->webkitNavigationActionGetRequest(action));
         const bool allowed = state->settings.allows(url, kPackageOrigin);
-        if (allowed && type == WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION) {
-            webkit_policy_decision_use(decision);
+        if (allowed && type == WebKitLibrary::kNavigation) {
+            state->library->webkitPolicyDecisionUse(decision);
             return TRUE;
         }
-        webkit_policy_decision_ignore(decision);
+        state->library->webkitPolicyDecisionIgnore(decision);
         if (allowed) {
-            webkit_web_view_load_uri(view, url.c_str());
+            state->library->webkitWebViewLoadUri(view, url.c_str());
             return TRUE;
         }
         state->block(url);
         return TRUE;
     }
 
-    static void loadChanged(WebKitWebView* view, WebKitLoadEvent event, gpointer user) {
+    static void loadChanged(WebKitLibrary::Widget* view, int event, gpointer user) {
         const auto* state = static_cast<const State*>(user);
-        const char* uri = webkit_web_view_get_uri(view);
-        if (event == WEBKIT_LOAD_STARTED) {
+        const char* uri = state->library->webkitWebViewGetUri(view);
+        if (event == WebKitLibrary::kLoadStarted) {
             state->events->send("loadStarted", {{"url", uri != nullptr ? uri : ""}});
-        } else if (event == WEBKIT_LOAD_FINISHED) {
+        } else if (event == WebKitLibrary::kLoadFinished) {
             state->events->send("loaded", {{"url", uri != nullptr ? uri : ""}});
         }
     }
 
-    static gboolean loadFailed(WebKitWebView*, WebKitLoadEvent, gchar* uri, GError* error, gpointer user) {
+    static gboolean loadFailed(WebKitLibrary::Widget*, int, gchar* uri, GError* error, gpointer user) {
         const auto* state = static_cast<const State*>(user);
-        const bool cancelled = g_error_matches(error, WEBKIT_NETWORK_ERROR, WEBKIT_NETWORK_ERROR_CANCELLED) == TRUE;
+        const bool cancelled = g_error_matches(error, state->library->webkitNetworkErrorQuark(), WebKitLibrary::kCancelled) == TRUE;
         state->events->send("loadFailed", {{"url", uri != nullptr ? uri : ""}, {"code", cancelled ? "cancelled" : "loadFailed"}, {"message", error->message}});
         return FALSE;
     }
 
-    static void uriChanged(WebKitWebView* view, GParamSpec*, gpointer user) {
-        const char* uri = webkit_web_view_get_uri(view);
-        static_cast<const State*>(user)->events->send("urlChanged", {{"url", uri != nullptr ? uri : ""}});
-    }
-
-    static void titleChanged(WebKitWebView* view, GParamSpec*, gpointer user) {
-        const char* title = webkit_web_view_get_title(view);
-        static_cast<const State*>(user)->events->send("titleChanged", {{"title", title != nullptr ? title : ""}});
-    }
-
-    static void historyChanged(WebKitBackForwardList*, WebKitBackForwardListItem*, gpointer, gpointer user) {
+    static void uriChanged(WebKitLibrary::Widget* view, GParamSpec*, gpointer user) {
         const auto* state = static_cast<const State*>(user);
-        state->events->send("navigation", {{"canGoBack", webkit_web_view_can_go_back(state->web) == TRUE}, {"canGoForward", webkit_web_view_can_go_forward(state->web) == TRUE}});
+        const char* uri = state->library->webkitWebViewGetUri(view);
+        state->events->send("urlChanged", {{"url", uri != nullptr ? uri : ""}});
+    }
+
+    static void titleChanged(WebKitLibrary::Widget* view, GParamSpec*, gpointer user) {
+        const auto* state = static_cast<const State*>(user);
+        const char* title = state->library->webkitWebViewGetTitle(view);
+        state->events->send("titleChanged", {{"title", title != nullptr ? title : ""}});
+    }
+
+    static void historyChanged(WebKitLibrary::History*, void*, gpointer, gpointer user) {
+        const auto* state = static_cast<const State*>(user);
+        state->events->send("navigation", {{"canGoBack", state->library->webkitWebViewCanGoBack(state->web) == TRUE}, {"canGoForward", state->library->webkitWebViewCanGoForward(state->web) == TRUE}});
     }
 
     // Takes the messages of a page that the list allows. WebKitGTK tells no frame of a message, so a frame inside an allowed page reaches the app too.
-    static void received(WebKitUserContentManager*, WebKitJavascriptResult* result, gpointer user) {
+    static void received(WebKitLibrary::ContentManager*, WebKitLibrary::ScriptResult* result, gpointer user) {
         const auto* state = static_cast<const State*>(user);
-        const char* uri = webkit_web_view_get_uri(state->web);
+        const char* uri = state->library->webkitWebViewGetUri(state->web);
         const std::string url = uri != nullptr ? uri : "";
-        JSCValue* value = webkit_javascript_result_get_js_value(result);
-        if (!state->settings.allows(url, kPackageOrigin) || jsc_value_is_string(value) == FALSE) {
+        WebKitLibrary::Value* value = state->library->webkitJavascriptResultGetJsValue(result);
+        if (!state->settings.allows(url, kPackageOrigin) || state->library->jscValueIsString(value) == FALSE) {
             return;
         }
-        gchar* text = jsc_value_to_string(value);
+        gchar* text = state->library->jscValueToString(value);
         state->events->send("message", {{"text", text}, {"url", url}});
         g_free(text);
     }
@@ -287,16 +304,16 @@ struct WebViewPage::State {
     void load(const nlohmann::json& page) {
         if (page.contains("file")) {
             const std::string url = std::string(kPackageOrigin) + page["file"].get<std::string>();
-            webkit_web_view_load_uri(web, url.c_str());
+            library->webkitWebViewLoadUri(web, url.c_str());
             return;
         }
         if (page.contains("html")) {
             const std::string base = page.value("base", std::string());
             const std::string url = std::string(kPackageOrigin) + (base.empty() ? "" : base + "/");
-            webkit_web_view_load_html(web, page["html"].get<std::string>().c_str(), url.c_str());
+            library->webkitWebViewLoadHtml(web, page["html"].get<std::string>().c_str(), url.c_str());
             return;
         }
-        webkit_web_view_load_uri(web, page.value("url", std::string("about:blank")).c_str());
+        library->webkitWebViewLoadUri(web, page.value("url", std::string("about:blank")).c_str());
     }
 
     void close() {
@@ -304,48 +321,46 @@ struct WebViewPage::State {
         g_object_unref(cancellable);
         for (const auto& entry : waiting) {
             GError* error = g_error_new_literal(G_IO_ERROR, G_IO_ERROR_CANCELLED, "The web view went away.");
-            webkit_uri_scheme_request_finish_error(entry.second, error);
+            library->webkitUriSchemeRequestFinishError(entry.second, error);
             g_error_free(error);
             g_object_unref(entry.second);
         }
         waiting.clear();
         g_signal_handlers_disconnect_by_data(web, this);
         g_signal_handlers_disconnect_by_data(plug, this);
-        gdk_window_remove_filter(gtk_widget_get_window(plug), &State::filtered, this);
-        g_signal_handlers_disconnect_by_data(webkit_web_view_get_back_forward_list(web), this);
-        g_signal_handlers_disconnect_by_data(webkit_web_view_get_user_content_manager(web), this);
+        library->gdkWindowRemoveFilter(library->gtkWidgetGetWindow(plug), &State::filtered, this);
+        g_signal_handlers_disconnect_by_data(library->webkitWebViewGetBackForwardList(web), this);
+        g_signal_handlers_disconnect_by_data(library->webkitWebViewGetUserContentManager(web), this);
         g_object_set_data(G_OBJECT(web), kPageKey, nullptr);
         g_object_unref(accessible);
-        gtk_widget_destroy(plug);
+        library->gtkWidgetDestroy(plug);
     }
 
     // Answers a script that WebKitGTK ran, unless the page went away meanwhile, which cancels the call.
     static void evaluated(GObject* source, GAsyncResult* result, gpointer user) {
-        auto* done = static_cast<Done*>(user);
+        const std::unique_ptr<const Pending> pending(static_cast<const Pending*>(user));
         GError* error = nullptr;
-        JSCValue* value = webkit_web_view_evaluate_javascript_finish(WEBKIT_WEB_VIEW(source), result, &error);
+        WebKitLibrary::Value* value = pending->library->webkitWebViewEvaluateJavascriptFinish(reinterpret_cast<WebKitLibrary::Widget*>(source), result, &error);
         if (value == nullptr) {
-            (*done)(false, error->message);
+            pending->done(false, error->message);
             g_error_free(error);
         } else {
-            gchar* text = jsc_value_to_string(value);
-            (*done)(true, text);
+            gchar* text = pending->library->jscValueToString(value);
+            pending->done(true, text);
             g_free(text);
             g_object_unref(value);
         }
-        delete done;
     }
 
     static void cleared(GObject* source, GAsyncResult* result, gpointer user) {
-        auto* done = static_cast<Done*>(user);
+        const std::unique_ptr<const Pending> pending(static_cast<const Pending*>(user));
         GError* error = nullptr;
-        if (webkit_website_data_manager_clear_finish(WEBKIT_WEBSITE_DATA_MANAGER(source), result, &error) == FALSE) {
-            (*done)(false, error->message);
+        if (pending->library->webkitWebsiteDataManagerClearFinish(reinterpret_cast<WebKitLibrary::DataManager*>(source), result, &error) == FALSE) {
+            pending->done(false, error->message);
             g_error_free(error);
         } else {
-            (*done)(true, {});
+            pending->done(true, {});
         }
-        delete done;
     }
 };
 
@@ -360,11 +375,11 @@ WebViewPage::~WebViewPage() {
 }
 
 std::uint64_t WebViewPage::getWindow() const {
-    return gdk_x11_window_get_xid(gtk_widget_get_window(state->plug));
+    return state->library->gdkX11WindowGetXid(state->library->gtkWidgetGetWindow(state->plug));
 }
 
 std::string WebViewPage::getAccessible() const {
-    gchar* id = atk_plug_get_id(ATK_PLUG(state->accessible));
+    gchar* id = state->library->atkPlugGetId(state->accessible);
     std::string result = id != nullptr ? id : "";
     g_free(id);
     return result;
@@ -375,7 +390,7 @@ void WebViewPage::setParams(const WebViewSettings& settings) {
 }
 
 void WebViewPage::setVisible(bool visible) {
-    gtk_widget_set_visible(state->plug, visible ? TRUE : FALSE);
+    state->library->gtkWidgetSetVisible(state->plug, visible ? TRUE : FALSE);
 }
 
 void WebViewPage::focus(bool) {
@@ -387,29 +402,29 @@ void WebViewPage::load(const nlohmann::json& page) {
 }
 
 void WebViewPage::goBack() {
-    webkit_web_view_go_back(state->web);
+    state->library->webkitWebViewGoBack(state->web);
 }
 
 void WebViewPage::goForward() {
-    webkit_web_view_go_forward(state->web);
+    state->library->webkitWebViewGoForward(state->web);
 }
 
 void WebViewPage::reload() {
-    webkit_web_view_reload(state->web);
+    state->library->webkitWebViewReload(state->web);
 }
 
 void WebViewPage::stopLoading() {
-    webkit_web_view_stop_loading(state->web);
+    state->library->webkitWebViewStopLoading(state->web);
 }
 
 void WebViewPage::post(std::string_view text) {
     const std::string script = "window.haylen && window.haylen.deliver(" + WebViewSettings::literal(text) + ")";
-    webkit_web_view_evaluate_javascript(state->web, script.c_str(), -1, nullptr, nullptr, state->cancellable, nullptr, nullptr);
+    state->library->webkitWebViewEvaluateJavascript(state->web, script.c_str(), -1, nullptr, nullptr, state->cancellable, nullptr, nullptr);
 }
 
 void WebViewPage::evaluate(std::string_view script, Done done) {
     const std::string text(script);
-    webkit_web_view_evaluate_javascript(state->web, text.c_str(), -1, nullptr, nullptr, state->cancellable, &State::evaluated, new Done(std::move(done)));
+    state->library->webkitWebViewEvaluateJavascript(state->web, text.c_str(), -1, nullptr, nullptr, state->cancellable, &State::evaluated, new State::Pending{state->library, std::move(done)});
 }
 
 void WebViewPage::respond(int request, int status, std::string_view type, std::vector<std::byte> bytes) {
@@ -418,15 +433,16 @@ void WebViewPage::respond(int request, int status, std::string_view type, std::v
 
 // WebKitGTK keeps the data of every page of the default context in one manager, which clears it without a view.
 void WebViewPage::clearData(const Kinds& kinds, const std::string&, std::uint64_t, Done done) {
-    State::prepare();
+    const auto library = std::make_shared<const WebKitLibrary>();
+    State::prepare(library);
     int types = 0;
-    types |= kinds.cookies ? WEBKIT_WEBSITE_DATA_COOKIES : 0;
-    types |= kinds.cache ? WEBKIT_WEBSITE_DATA_MEMORY_CACHE | WEBKIT_WEBSITE_DATA_DISK_CACHE : 0;
-    types |= kinds.storage ? WEBKIT_WEBSITE_DATA_LOCAL_STORAGE | WEBKIT_WEBSITE_DATA_SESSION_STORAGE | WEBKIT_WEBSITE_DATA_INDEXEDDB_DATABASES | WEBKIT_WEBSITE_DATA_SERVICE_WORKER_REGISTRATIONS : 0;
-    WebKitWebsiteDataManager* manager = webkit_web_context_get_website_data_manager(webkit_web_context_get_default());
+    types |= kinds.cookies ? WebKitLibrary::kCookies : 0;
+    types |= kinds.cache ? WebKitLibrary::kMemoryCache | WebKitLibrary::kDiskCache : 0;
+    types |= kinds.storage ? WebKitLibrary::kLocalStorage | WebKitLibrary::kSessionStorage | WebKitLibrary::kDatabases | WebKitLibrary::kServiceWorkers : 0;
+    WebKitLibrary::DataManager* manager = library->webkitWebContextGetWebsiteDataManager(library->webkitWebContextGetDefault());
     // The manager makes its store with the first page or the first setting read from it, and clearing it before that ends the process.
-    static_cast<void>(webkit_website_data_manager_get_itp_enabled(manager));
-    webkit_website_data_manager_clear(manager, static_cast<WebKitWebsiteDataTypes>(types), 0, nullptr, &State::cleared, new Done(std::move(done)));
+    static_cast<void>(library->webkitWebsiteDataManagerGetItpEnabled(manager));
+    library->webkitWebsiteDataManagerClear(manager, types, 0, nullptr, &State::cleared, new State::Pending{library, std::move(done)});
 }
 
 } // namespace webview_plugin

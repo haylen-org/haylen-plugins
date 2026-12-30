@@ -8,7 +8,7 @@ The Web View plugin for [Haylen](https://github.com/haylen-org/haylen) apps show
 | Android | The library module in `android/` | `android.webkit.WebView` with the AndroidX WebKit library, which needs an Android System WebView from Google Play that offers document start scripts and web message listeners. |
 | Web | `web/` | An `iframe` of the page, with the files of the package served by a service worker of the site. |
 | Windows | The engine part in `engine/` | WebView2, which runs on the WebView2 Runtime of the computer. |
-| Linux | The engine part in `engine/` | WebKitGTK 4.1 on X11. |
+| Linux | The engine part in `engine/` | WebKitGTK 2.40 or newer for GTK 3 on X11. |
 | tvOS | None | None, since tvOS has no web view. The module loads, `webview.supported()` is `false` and `webview.clearDataAsync` rejects with the code `unsupported`, so one app runs everywhere. |
 
 ## Installation
@@ -40,7 +40,7 @@ The command lists the plugin in the `plugins` section of the `haylen.json` of th
 ```
 
 - **Windows.** Windows 11 ships the WebView2 Runtime, and on Windows 10 the person installs the Evergreen WebView2 Runtime from Microsoft where the computer lacks it. Without it, the node fails with a sentence that says so. The build downloads the WebView2 SDK, pinned with its SHA-256, and links its loader into the app.
-- **Linux.** The build needs the development packages of WebKitGTK 4.1, GTK 3 and ATK, such as `libwebkit2gtk-4.1-dev` on Debian and Ubuntu and `webkit2gtk4.1-devel` on Fedora, and the computer of the person needs WebKitGTK 4.1. The sysroot that the engine builds every Linux app against holds none of these packages, so the Linux part of this plugin does not build yet. The web view is an X11 window inside the window of the app, so it shows when the app runs on X11 or XWayland, and on Wayland the node fails with a sentence that says so.
+- **Linux.** The plugin opens WebKitGTK while the app runs, so the build needs no package of it. The computer of the person needs the interface 4.1 or 4.0 of WebKitGTK, which are for GTK 3, such as the package `libwebkit2gtk-4.1-0` of Debian and Ubuntu or `webkit2gtk4.1` of Fedora, and the `.deb` of the app recommends it. The app starts without it, and the web view then fails with the code `unsupported` and a sentence that names what the system lacks. A system with the interface 6.0 alone, which is for GTK 4, fails the same way, since GTK 4 shows no window inside the window of another program. The web view is an X11 window inside the window of the app, so it shows when the app runs on X11 or XWayland, and on Wayland the node fails with a sentence that says so.
 
 ## Lua API
 
@@ -153,7 +153,7 @@ A wrong option raises a sentence at the call, such as `The option "url" is an ab
 | Code | When |
 | --- | --- |
 | `cancelled` | The cancellation of the call came first. |
-| `unsupported` | The platform has no web view, the browser does not let the app act on a page of another site, or the app has no window of its own, as a dedicated server and an embedded app have none. |
+| `unsupported` | The platform has no web view, the browser does not let the app act on a page of another site, the app has no window of its own, as a dedicated server and an embedded app have none, or a Linux system lacks WebKitGTK, whose names are in `data.missing` of the promises. |
 | `unavailable` | The view shows no page, since its node left its GUI or never showed. |
 | `scriptFailed` | The script of `view:evaluateAsync` threw an error, which the message holds. |
 | `failed` | The system refused the call, with its reason. |

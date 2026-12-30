@@ -18,7 +18,7 @@ class WebViewBridge final {
     WebViewBridge(std::shared_ptr<WebViewReplies> engine, HaylenObject processLog);
 
     void succeed(std::uint64_t call, const nlohmann::json& value) const;
-    void fail(std::uint64_t call, std::string_view message, std::string_view code) const;
+    void fail(std::uint64_t call, std::string_view message, std::string_view code, const nlohmann::json& data = nullptr) const;
 
     // Writes a failure that no caller hears to the log of the engine.
     void logError(std::string_view message) const noexcept;
