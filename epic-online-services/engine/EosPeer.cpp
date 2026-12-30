@@ -115,13 +115,15 @@ void EosPeer::removePlayer(std::uint32_t player) {
         return;
     }
 
+    // The SDK tells the closed connection while the call runs, which reads the players again, so the player leaves them first.
+    const EOS_ProductUserId remote = found->second.id;
+    players.erase(found);
     EOS_P2P_CloseConnectionOptions options{};
     options.ApiVersion = EOS_P2P_CLOSECONNECTION_API_LATEST;
     options.LocalUserId = local;
-    options.RemoteUserId = found->second.id;
+    options.RemoteUserId = remote;
     options.SocketId = &socket;
     client.getApi().p2pCloseConnection(client.getInterfaces().p2p, &options);
-    players.erase(found);
     arrivals.push_back({HAYLEN_NET_PEER_EVENT_KIND_LEFT, player, 0, {}});
 }
 
