@@ -49,6 +49,8 @@ SteamClient::Start SteamClient::start(const HaylenVariant& parameters, std::stri
     findInterfaces();
     interfaces.networking->InitRelayNetworkAccess();
     interfaces.networking->SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_TimeoutInitial, kSessionMilliseconds);
+    // The library reports the state of its connections to the Steam client for a diagnostics view from a thread of its own, and a report that meets the shutdown of the API ends the whole program.
+    interfaces.networking->SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_EnableDiagnosticsUI, 0);
     interfaces.input->Init(true);
     running = true;
     return Start::Running;
