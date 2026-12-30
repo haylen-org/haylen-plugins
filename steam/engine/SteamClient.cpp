@@ -48,6 +48,7 @@ SteamClient::Start SteamClient::start(const HaylenVariant& parameters, std::stri
     pipe = getPipe();
     findInterfaces();
     interfaces.networking->InitRelayNetworkAccess();
+    interfaces.networking->SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_TimeoutInitial, kSessionMilliseconds);
     interfaces.input->Init(true);
     running = true;
     return Start::Running;

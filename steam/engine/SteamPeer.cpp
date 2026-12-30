@@ -63,8 +63,10 @@ void SteamPeer::refresh() {
     }
 }
 
+// Steam tells the request of a session once, which may come before the news that its player entered the lobby, so a player that joins takes the session that waits.
 void SteamPeer::addPlayer(CSteamID member) {
     if (players.try_emplace(member.GetAccountID(), Player{member}).second) {
+        client.getInterfaces().messages->AcceptSessionWithUser(identify(member));
         arrivals.push_back({HAYLEN_NET_PEER_EVENT_KIND_JOINED, member.GetAccountID(), 0, {}});
     }
 }

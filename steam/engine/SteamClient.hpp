@@ -85,6 +85,9 @@ class SteamClient final {
     }
 
   private:
+    // Steam gives up a session that does not stand within 10 seconds, while a program that just started may look for the relay network of Steam for longer.
+    static constexpr std::int32_t kSessionMilliseconds = 60'000;
+
     using InitFunction = ESteamAPIInitResult(const char* versions, SteamErrMsg* message);
     using RestartFunction = bool(std::uint32_t app);
     using ShutdownFunction = void();
