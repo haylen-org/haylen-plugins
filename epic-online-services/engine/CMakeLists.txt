@@ -18,7 +18,7 @@ set(EOS_SOURCES
     EosClient.cpp
     EosLobbies.cpp
     EosLobby.cpp
-  EosLobbySearch.cpp
+    EosLobbySearch.cpp
     EosNetwork.cpp
     EosOverlay.cpp
     EosPeer.cpp
@@ -29,20 +29,10 @@ set(EOS_SOURCES
     EpicOnlineServicesBridge.cpp
     EpicOnlineServicesEngine.cpp)
 set(EOS_INCLUDE "${EOS_SDK_DIR}/Include")
-set(EOS_LIBRARY "")
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
   list(APPEND EOS_SOURCES windows/EosModule.cpp system/EosSystem.cpp)
-  set(EOS_LIBRARY "${EOS_SDK_DIR}/Bin/EOSSDK-Win64-Shipping.dll")
-elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+elseif(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Darwin)$")
   list(APPEND EOS_SOURCES posix/EosModule.cpp system/EosSystem.cpp)
-  if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64|ARM64")
-    set(EOS_LIBRARY "${EOS_SDK_DIR}/Bin/libEOSSDK-LinuxArm64-Shipping.so")
-  else()
-    set(EOS_LIBRARY "${EOS_SDK_DIR}/Bin/libEOSSDK-Linux-Shipping.so")
-  endif()
-elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-  list(APPEND EOS_SOURCES posix/EosModule.cpp system/EosSystem.cpp)
-  set(EOS_LIBRARY "${EOS_SDK_DIR}/Bin/libEOSSDK-Mac-Shipping.dylib")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
   enable_language(OBJCXX)
   list(APPEND EOS_SOURCES posix/EosModule.cpp ios/EosSystem.mm ios/HaylenEosPresentation.mm)
@@ -54,9 +44,6 @@ else()
 endif()
 if(NOT EXISTS "${EOS_INCLUDE}/eos_sdk.h")
   message(FATAL_ERROR "The folder \"${EOS_SDK_DIR}\" holds no headers of the SDK of Epic Online Services for this platform in \"${EOS_INCLUDE}\". ${EOS_DOWNLOAD}")
-endif()
-if(NOT EOS_LIBRARY STREQUAL "" AND NOT EXISTS "${EOS_LIBRARY}")
-  message(FATAL_ERROR "The SDK of Epic Online Services in \"${EOS_SDK_DIR}\" has no library for this system and processor, \"${EOS_LIBRARY}\". ${EOS_DOWNLOAD}")
 endif()
 
 add_library(haylen-plugin-epic-online-services ${EOS_SOURCES})
@@ -71,9 +58,3 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
   target_link_libraries(haylen-plugin-epic-online-services PRIVATE "-framework CoreFoundation" "-framework Foundation" "-framework UIKit" "-framework AuthenticationServices")
 endif()
 set_target_properties(haylen-plugin-epic-online-services PROPERTIES CXX_EXTENSIONS OFF CXX_VISIBILITY_PRESET hidden OBJCXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
-
-# The desktop player loads the part as a library, which finds the library of the SDK in its own folder, while a built app takes it from the build step of the plugin.
-get_target_property(EOS_TARGET_TYPE haylen-plugin-epic-online-services TYPE)
-if(EOS_TARGET_TYPE STREQUAL "SHARED_LIBRARY" AND NOT EOS_LIBRARY STREQUAL "")
-  add_custom_command(TARGET haylen-plugin-epic-online-services POST_BUILD COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${EOS_LIBRARY}" "$<TARGET_FILE_DIR:haylen-plugin-epic-online-services>")
-endif()

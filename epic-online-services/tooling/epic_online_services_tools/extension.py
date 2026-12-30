@@ -2,18 +2,21 @@ import html
 import json
 import os
 import pathlib
+import platform
 import shutil
 import sys
 
 
 class Extension:
-    """The tool extensions of the plugin of Epic Online Services: the build step `epicOnlineServicesFiles` of Windows and Linux, which puts the library of the SDK next to the executable of the app, and the preparation step `epicOnlineServicesLoginScheme` of Android, which gives the Android project the scheme of the links that bring the sign-in through the account portal back to the app."""
+    """The tool extensions of the plugin of Epic Online Services: the build step `epicOnlineServicesFiles`, which puts the library of the SDK next to the executable of a Windows or Linux app and next to the engine part that the desktop player loads, while the Xcode project of an Apple app takes it through a build phase of its own, and the preparation step `epicOnlineServicesLoginScheme` of Android, which gives the Android project the scheme of the links that bring the sign-in through the account portal back to the app."""
 
     LIBRARIES = (
         ("windows", "EOSSDK-Win64-Shipping.dll"),
         ("linux-arm64", "libEOSSDK-LinuxArm64-Shipping.so"),
         ("linux", "libEOSSDK-Linux-Shipping.so"),
+        ("macos", "libEOSSDK-Mac-Shipping.dylib"),
     )
+    SYSTEMS = {"Darwin": "macos", "Windows": "windows", "Linux": "linux"}
     DOWNLOAD = "https://dev.epicgames.com/portal"
     # The Android library of the SDK declares the activity that receives the end of the sign-in through the account portal, whose link scheme is this string resource of the app.
     LOGIN_SCHEME = """<?xml version="1.0" encoding="utf-8"?>
@@ -38,15 +41,18 @@ class Extension:
 
     @staticmethod
     def place(start: dict) -> None:
-        program_folder = pathlib.Path(start["request"]["executable"]).parent
-        name = Extension.library(start["target"])
+        libraries = start["request"].get("libraries")
+        if libraries is None:
+            return
+
+        name = Extension.library(Extension.system(start["target"]))
         sdk = os.environ.get("EOS_SDK_DIR", "")
         source = pathlib.Path(sdk) / "Bin" / name
         if not sdk or not source.is_file():
             raise ValueError(
                 f'The plugin of Epic Online Services needs the SDK of Epic Online Services. Download it from the Developer Portal of Epic at {Extension.DOWNLOAD}, unpack it and set the environment variable "EOS_SDK_DIR" to its folder "SDK".'
             )
-        shutil.copy2(source, program_folder / name)
+        shutil.copy2(source, pathlib.Path(libraries) / name)
         Extension.write({"message": "log", "level": "info", "text": f"Placed the library {name} of Epic Online Services next to the app."})
 
     @staticmethod
@@ -62,12 +68,20 @@ class Extension:
         Extension.write({"message": "log", "level": "info", "text": f'Gave the Android project the link scheme "{scheme}" of the sign-in through the account portal of Epic.'})
 
     @staticmethod
+    def system(target: str) -> str:
+        """The system and the processor that a target runs on, such as `windows` or `linux-arm64`, which are those of this machine for the desktop player."""
+        if target != "player":
+            return target
+        system = Extension.SYSTEMS[platform.system()]
+        return f"{system}-arm64" if system == "linux" and platform.machine() == "aarch64" else system
+
+    @staticmethod
     def library(target: str) -> str:
         """The name of the library of the SDK for a target, such as `EOSSDK-Win64-Shipping.dll`."""
         for prefix, name in Extension.LIBRARIES:
             if target.startswith(prefix):
                 return name
-        raise ValueError(f'The build step of the plugin "epic-online-services" runs only for Windows and Linux, not for the target "{target}".')
+        raise ValueError(f'The build step of the plugin "epic-online-services" runs only for the desktops, not for the target "{target}".')
 
     @staticmethod
     def write(message: dict) -> None:

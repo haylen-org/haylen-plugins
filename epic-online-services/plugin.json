@@ -1,5 +1,5 @@
 {
-    "contract": 618,
+    "contract": 623,
     "id": "epic-online-services",
     "name": "Epic Online Services",
     "version": "1.0.0",
@@ -20,7 +20,7 @@
         "clientSecret": {"type": "string", "platforms": ["ios", "macos", "android", "windows", "linux"], "required": true, "secret": true, "environment": "EOS_CLIENT_SECRET", "engine": true, "description": "The secret of that client, from the environment variable EOS_CLIENT_SECRET of the build, which the program of every copy of the app carries too, so it never belongs to a client of a trusted server."}
     },
     "contributions": [
-        {"type": "toolExtension", "platforms": ["windows", "linux"], "name": "epicOnlineServicesFiles", "kinds": ["buildStep"], "python": {"module": "epic_online_services_tools.extension"}},
+        {"type": "toolExtension", "platforms": ["macos", "windows", "linux"], "name": "epicOnlineServicesFiles", "kinds": ["buildStep"], "python": {"module": "epic_online_services_tools.extension"}},
         {"type": "toolExtension", "platforms": ["android"], "name": "epicOnlineServicesLoginScheme", "kinds": ["preparationStep"], "python": {"module": "epic_online_services_tools.extension"}},
         {
             "type": "apple.buildScript",

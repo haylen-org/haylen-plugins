@@ -1,18 +1,21 @@
 import json
 import os
 import pathlib
+import platform
 import shutil
 import sys
 
 
 class Extension:
-    """The build step of the Steam plugin on Windows and Linux, which puts the Steam API library of the Steamworks SDK next to the executable of the app."""
+    """The build step of the Steam plugin, which puts the Steam API library of the Steamworks SDK next to the executable of a Windows or Linux app and next to the engine part that the desktop player loads. The Xcode project of a macOS app takes it through a build phase of its own."""
 
     LIBRARIES = (
         ("windows", "win64", "steam_api64.dll"),
         ("linux-arm64", "linuxarm64", "libsteam_api.so"),
         ("linux", "linux64", "libsteam_api.so"),
+        ("macos", "osx", "libsteam_api.dylib"),
     )
+    SYSTEMS = {"Darwin": "macos", "Windows": "windows", "Linux": "linux"}
     DOWNLOAD = "https://partner.steamgames.com/downloads/list"
 
     @staticmethod
@@ -27,14 +30,25 @@ class Extension:
 
     @staticmethod
     def place(start: dict) -> None:
-        program_folder = pathlib.Path(start["request"]["executable"]).parent
-        folder, name = Extension.library(start["target"])
+        libraries = start["request"].get("libraries")
+        if libraries is None:
+            return
+
+        folder, name = Extension.library(Extension.system(start["target"]))
         sdk = os.environ.get("STEAMWORKS_SDK_DIR", "")
         source = pathlib.Path(sdk) / "redistributable_bin" / folder / name
         if not sdk or not source.is_file():
             raise ValueError(f'The Steam plugin needs the Steamworks SDK. Download it from {Extension.DOWNLOAD}, unpack it and set the environment variable "STEAMWORKS_SDK_DIR" to its folder "sdk".')
-        shutil.copy2(source, program_folder / name)
+        shutil.copy2(source, pathlib.Path(libraries) / name)
         Extension.write({"message": "log", "level": "info", "text": f"Placed the Steam API library {name} next to the app."})
+
+    @staticmethod
+    def system(target: str) -> str:
+        """The system and the processor that a target runs on, such as `windows` or `linux-arm64`, which are those of this machine for the desktop player."""
+        if target != "player":
+            return target
+        system = Extension.SYSTEMS[platform.system()]
+        return f"{system}-arm64" if system == "linux" and platform.machine() == "aarch64" else system
 
     @staticmethod
     def library(target: str) -> tuple[str, str]:

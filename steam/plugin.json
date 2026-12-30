@@ -1,5 +1,5 @@
 {
-    "contract": 618,
+    "contract": 623,
     "id": "steam",
     "name": "Steam",
     "version": "1.0.0",
@@ -14,7 +14,7 @@
     },
     "contributions": [
         {"type": "developmentEnvironment", "platforms": ["macos", "windows", "linux"], "HAYLEN_STEAM_DEBUG_RUN": "true"},
-        {"type": "toolExtension", "platforms": ["windows", "linux"], "name": "steamFiles", "kinds": ["buildStep"], "python": {"module": "steam_tools.extension"}},
+        {"type": "toolExtension", "platforms": ["macos", "windows", "linux"], "name": "steamFiles", "kinds": ["buildStep"], "python": {"module": "steam_tools.extension"}},
         {
             "type": "apple.buildScript",
             "platforms": ["macos"],
