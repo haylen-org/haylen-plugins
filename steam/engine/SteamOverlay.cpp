@@ -10,6 +10,12 @@ SteamOverlay::SteamOverlay(SteamClient& value, SteamBridge events, std::uint64_t
 
 void SteamOverlay::run(std::string_view method, const Json& params, const SteamReply& reply) {
     ISteamFriends* friends = client.getInterfaces().friends;
+    const bool opens = method == "openOverlay" || method == "openOverlayPage" || method == "openStore" || method == "inviteToLobby";
+    if (opens && !client.getInterfaces().utils->IsOverlayEnabled()) {
+        reply.reject("unsupported", "The overlay of Steam does not run over the app. Steam puts it over an app that starts from the Steam client, once the user allows it in the settings of Steam and a few seconds after the start.");
+        return;
+    }
+
     if (method == "openOverlay") {
         friends->ActivateGameOverlay(params.value("dialog", std::string("friends")).c_str());
     } else if (method == "openOverlayPage") {
