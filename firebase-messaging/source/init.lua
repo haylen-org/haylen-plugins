@@ -19,12 +19,12 @@ end
 
 -- Registers the app instance with Cloud Messaging and returns a promise whose `await` gives `{installationId}`, the Firebase installation ID that the server of the app sends messages to. It fails with the code `unavailable` while Firebase cannot register, such as on a device without the services of Google, and on the web with the code `denied` until the person allows notifications.
 function messaging.addDeviceAsync()
-    return handle:callAsync('register')
+    return handle:callAsync('addDevice')
 end
 
 -- Unregisters the app instance, so messages to its installation ID no longer arrive. Returns a promise whose `await` gives `{installationId}`.
 function messaging.removeDeviceAsync()
-    return handle:callAsync('unregister')
+    return handle:callAsync('removeDevice')
 end
 
 -- Subscribes the device to a topic. Returns a promise whose `await` gives `{topic}`. The web fails it with the code `unsupported`, since its subscriptions go through the server of the app.
