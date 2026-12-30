@@ -638,9 +638,9 @@ function audioPlayer.playFromLibraryAsync(parent, id, options)
             error({code = 'failed', message = string.format('The folder "%s" of the library holds no item "%s".', parent, id)}, 0)
         end
 
-        local done, message, failure = audioPlayer.setQueueAsync(items, {index = index, owner = options.owner, cancel = options.cancel}):await()
-        if not done then
-            error(failure or message, 0)
+        local _, _, failure = audioPlayer.setQueueAsync(items, {index = index, owner = options.owner, cancel = options.cancel}):await()
+        if failure then
+            error(failure, 0)
         end
         return true
     end)

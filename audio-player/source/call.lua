@@ -21,8 +21,8 @@ function Call.start(options, work)
         end
 
         local done, result
-        local finished = haylen.spawn(function() done, result = pcall(work) end, {owner = options.owner}).promise:await()
-        if not finished or (options.cancel and options.cancel.cancelled) then
+        haylen.spawn(function() done, result = pcall(work) end, {owner = options.owner}).promise:await()
+        if done == nil or (options.cancel and options.cancel.cancelled) then
             error(cancelled, 0)
         end
         if not done then
