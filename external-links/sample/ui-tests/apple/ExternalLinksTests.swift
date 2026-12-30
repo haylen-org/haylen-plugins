@@ -1,12 +1,11 @@
 import XCTest
 
 #if os(iOS)
-// A web page opens in Safari over the app, and an address that no app takes fails with its reason.
+// A web page opens in the browser that the person chose, such as Safari, over the app, and an address that no app takes fails with its reason.
 class ExternalLinksTests: HaylenUiTestCase {
-    func testAWebPageOpensInSafari() {
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+    func testAWebPageOpensInTheBrowser() {
         tap("Open a web page")
-        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: HaylenUiTestCase.timeout), "Safari does not show after the app opened a web page.")
+        waitUntil("The app stays in front after it opened a web page.") { app.state != .runningForeground }
         app.activate()
         waitFor(element(startingWith: "An app took \"https://example.com\" after "))
     }
