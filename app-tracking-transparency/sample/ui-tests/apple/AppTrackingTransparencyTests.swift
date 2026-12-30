@@ -16,7 +16,7 @@ class AppTrackingTransparencyTests: HaylenUiTestCase {
         waitFor(element("Tracking is \"granted\"."))
 
         activate("Read the advertising identifier")
-        waitFor(element(matching: "The call \"tracking\\.advertisingId\\(\\)\" answered \\{\"id\":\"[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}\"\\}\\."))
+        waitFor(element(matching: "The call \"tracking\\.advertisingIdAsync\\(\\)\" answered \\{\"id\":\"[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}\"\\}\\."))
         try saveScreenshot("tracking-allowed")
     }
 
