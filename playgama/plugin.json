@@ -12,5 +12,8 @@
             "default": "https://cdn.jsdelivr.net/npm/@playgama/bridge@2.4.1/dist/playgama-bridge.js",
             "description": "The address of the script of Playgama Bridge, by default the file of its npm release 2.4.1, which a site may also serve next to its page."
         }
-    }
+    },
+    "contributions": [
+        {"type": "web.policy", "platforms": ["web"], "values": {"contentSecurityPolicy": {"script-src": ["https:"], "style-src": ["https:"], "img-src": ["https:"], "media-src": ["https:"], "font-src": ["https:"], "frame-src": ["https:"]}}}
+    ]
 }

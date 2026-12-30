@@ -20,6 +20,7 @@
         }
     },
     "contributions": [
+        {"type": "web.policy", "platforms": ["web"], "values": {"contentSecurityPolicy": {"script-src": ["https://www.gstatic.com", "https://*.googletagmanager.com"], "img-src": ["https://*.google-analytics.com", "https://*.googletagmanager.com"]}}},
         {"type": "apple.swiftPackage", "platforms": ["ios"], "name": "Firebase", "url": "https://github.com/firebase/firebase-ios-sdk.git", "exactVersion": "13.1.1", "products": ["FirebaseAnalytics"]},
         {"type": "apple.infoPlist", "platforms": ["ios"], "values": {"FIREBASE_ANALYTICS_COLLECTION_ENABLED": "${collectionEnabled}"}},
         {"type": "android.manifestPlaceholder", "platforms": ["android"], "name": "firebaseAnalyticsCollectionEnabled", "value": "${collectionEnabled}"}

@@ -13,5 +13,8 @@
             "default": "granted",
             "description": "The consent that the page starts with for the storage of Analytics and of ads, granted or denied, which setConsent changes once the person chose."
         }
-    }
+    },
+    "contributions": [
+        {"type": "web.policy", "platforms": ["web"], "values": {"contentSecurityPolicy": {"script-src": ["https://*.googletagmanager.com"], "img-src": ["https://*.google-analytics.com", "https://*.googletagmanager.com"]}}}
+    ]
 }

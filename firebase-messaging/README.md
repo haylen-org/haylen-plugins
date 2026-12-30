@@ -121,7 +121,7 @@ Devices and emulators need the services of Google Play to receive messages.
 
 ### Web
 
-1. Generate a key pair for web push in the Cloud Messaging settings of the Firebase project, and give its public key to `vapidKey`.
+1. Generate a key pair for web push in the Cloud Messaging settings of the Firebase project, and give its public key to `vapidKey`. The plugin adds `https://www.gstatic.com`, which the Firebase SDK comes from, to the `script-src` of the Content Security Policy of the site.
 2. The page is served over HTTPS, or from `localhost`, for the service worker of the plugin, which shows the notifications of messages that arrive while the page is in the background. The site serves it from `plugins/firebase-messaging/`.
 3. The web SDK has no topics, so the server of the app subscribes the app instance of the page with the Admin SDK of Firebase.
 

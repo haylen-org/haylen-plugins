@@ -67,7 +67,7 @@ The plugin copies the file of `servicesJson` to `app/google-services.json` of th
 
 ### Web
 
-The plugin initializes the default Firebase app from `webConfig` before the app starts. A `webConfig` without `apiKey` or `appId` stops the page from loading with the code `notConfigured`.
+The plugin initializes the default Firebase app from `webConfig` before the app starts. A `webConfig` without `apiKey` or `appId` stops the page from loading with the code `notConfigured`. The page loads the Firebase SDK from `https://www.gstatic.com`, which the plugin adds to the `script-src` of the Content Security Policy of the site.
 
 ## What each platform answers
 

@@ -59,6 +59,8 @@ Without `--reference`, the commands copy the plugins into `plugins/firebase/` an
 2. Download the configuration files again after that, since they then carry the identifiers of Analytics, and give the web app its `measurementId` in the `webConfig` of the plugin `firebase`.
 3. Where the law asks for consent, start with `collectionEnabled` set to `false`, and call `setConsentAsync` and `setCollectionEnabledAsync(true)` once the person agrees.
 
+On the web, the plugin adds the servers of the Firebase SDK and of Google Analytics to the `script-src` and the `img-src` of the Content Security Policy of the site.
+
 The DebugView of the Firebase console shows the events of a device that runs in debug mode. On iOS the argument `-FIRDebugEnabled` of the launch turns it on, on Android the command `adb shell setprop debug.firebase.analytics.app <identifier>`, and on the web the debugger extension of Google Analytics in the browser.
 
 ## What each platform answers

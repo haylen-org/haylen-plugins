@@ -53,6 +53,8 @@ An app that leaves `bridgeUrl` out takes the default of the version of the plugi
 
 The script of the bridge must load before the app starts. A page that cannot load it, such as one without the network, shows the error of the loading page and does not start, since the app needs the bridge for its ads and its storage.
 
+The bridge loads the SDK of the platform that the game runs on, and that SDK loads ads from servers that only the platform knows. So the plugin lets the Content Security Policy of the site take scripts, styles, pictures, sounds, fonts and frames from any server over HTTPS.
+
 The interstitial and rewarded ads are screens of the plugin, so the engine covers the app while they show: the game stands still and stays silent until the ad closes. Platforms also pause the game and turn its sound off on their own, which the event `pauseChanged` and the event `audioChanged` report.
 
 ## What each platform answers

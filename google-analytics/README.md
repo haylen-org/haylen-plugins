@@ -48,7 +48,7 @@ Google serves gtag.js only from `https://www.googletagmanager.com/gtag/js?id=<me
 2. Where the law asks for consent, start with `consentDefault` set to `denied` and call `setConsentAsync` once the person chose.
 3. Check the events in the Realtime report or in the DebugView of the property.
 
-The plugin loads gtag.js while the app starts and does not wait for it. A page that cannot load it, such as one whose browser blocks trackers, starts anyway, logs `The page could not load gtag.js of Google Analytics, so it sends no events.` on the console, and fails every call with the code `unavailable`.
+The plugin loads gtag.js while the app starts and does not wait for it. A page that cannot load it, such as one whose browser blocks trackers, starts anyway, logs `The page could not load gtag.js of Google Analytics, so it sends no events.` on the console, and fails every call with the code `unavailable`. The plugin adds the servers of gtag.js and of Google Analytics to the `script-src` and the `img-src` of the Content Security Policy of the site.
 
 Apps on iOS and Android send their events through the plugin [`firebase-analytics`](../firebase-analytics), which reports to the same Analytics property once the Firebase project links it, so one property shows every platform.
 
