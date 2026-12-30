@@ -24,6 +24,7 @@ namespace epic_online_services_plugin {
 class EpicOnlineServicesEngineTest : public testing::Test {
   protected:
     void SetUp() override {
+        lifetimes.answers.create = [](const haylen::core::LifetimesClient::Options&) { return HaylenOwner{7}; };
         // clang-format off
         log.answers.write = [this](const haylen::core::LogClient::Record& record) {
             if (record.level == haylen::core::LogClient::Level::Warning) {
@@ -42,7 +43,7 @@ class EpicOnlineServicesEngineTest : public testing::Test {
 
     void setParametersWithout(std::string_view left) {
         std::vector<std::pair<std::string, haylen::core::Variant>> entries;
-        for (const std::string_view name : {"clientId", "clientSecret", "deploymentId", "productId", "productName", "sandboxId"}) {
+        for (const std::string_view name : {"clientId", "clientSecret", "deploymentId", "productId", "productName", "productVersion", "sandboxId"}) {
             if (name != left) {
                 entries.emplace_back(std::string(name), haylen::core::Variant::fromString("value-of-" + std::string(name)));
             }

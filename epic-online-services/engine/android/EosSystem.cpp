@@ -1,6 +1,8 @@
 #include "EosSystem.hpp"
 
-#include <eos_android.h>
+#include <memory>
+
+#include <Android/eos_Android.h>
 
 #include "EosModule.hpp"
 

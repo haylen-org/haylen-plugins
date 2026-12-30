@@ -38,7 +38,7 @@ class Extension:
 
     @staticmethod
     def place(start: dict) -> None:
-        product = pathlib.Path(start["request"]["product"])
+        program_folder = pathlib.Path(start["request"]["executable"]).parent
         name = Extension.library(start["target"])
         sdk = os.environ.get("EOS_SDK_DIR", "")
         source = pathlib.Path(sdk) / "Bin" / name
@@ -46,7 +46,7 @@ class Extension:
             raise ValueError(
                 f'The plugin of Epic Online Services needs the SDK of Epic Online Services. Download it from the Developer Portal of Epic at {Extension.DOWNLOAD}, unpack it and set the environment variable "EOS_SDK_DIR" to its folder "SDK".'
             )
-        shutil.copy2(source, product / name)
+        shutil.copy2(source, program_folder / name)
         Extension.write({"message": "log", "level": "info", "text": f"Placed the library {name} of Epic Online Services next to the app."})
 
     @staticmethod

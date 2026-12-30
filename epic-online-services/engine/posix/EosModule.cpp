@@ -11,7 +11,7 @@
 
 namespace epic_online_services_plugin {
 
-// Android loads the library by its name, since the Android part of the plugin loaded it from the libraries of the app before the engine started, and the other systems load it from the folders of the app.
+// Android loads the library by its name, since the Android part of the plugin loaded it from the libraries of the app before the engine started, the iOS simulator has none, and the other systems load it from the folders of the app.
 std::unique_ptr<EosModule> EosModule::load(std::string& failure) {
 #if defined(__ANDROID__)
     void* opened = open("libEOSSDK.so");
@@ -20,6 +20,9 @@ std::unique_ptr<EosModule> EosModule::load(std::string& failure) {
     }
 
     failure = "The library of Epic Online Services did not load, since the SDK has no library for the processor of this device.";
+    return nullptr;
+#elif defined(__APPLE__) && TARGET_OS_SIMULATOR
+    failure = "Epic ships no SDK for the iOS simulator. Run the app on an iPhone or an iPad.";
     return nullptr;
 #else
 #if defined(__APPLE__) && TARGET_OS_IPHONE

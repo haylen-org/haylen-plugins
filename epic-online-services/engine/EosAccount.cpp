@@ -65,7 +65,7 @@ std::optional<EosAccount::Request> EosAccount::read(HaylenVariant options, std::
         {"deviceId", Method::DeviceId},
         {"external", Method::External},
     }};
-    const auto* found = std::ranges::find(kMethods, std::string_view(method), &std::pair<std::string_view, Method>::first);
+    const auto found = std::ranges::find(kMethods, std::string_view(method), &std::pair<std::string_view, Method>::first);
     if (found == kMethods.end()) {
         failure = "The sign-in of Epic Online Services has no method \"" + method + "\". Use \"accountPortal\", \"persistent\", \"exchangeCode\", \"developer\", \"deviceId\" or \"external\".";
         return std::nullopt;
@@ -84,7 +84,7 @@ std::optional<EOS_EExternalCredentialType> EosAccount::readType(const std::strin
         {"discordAccessToken", EOS_EExternalCredentialType::EOS_ECT_DISCORD_ACCESS_TOKEN},
         {"itchioJwt", EOS_EExternalCredentialType::EOS_ECT_ITCHIO_JWT},
     }};
-    const auto* found = std::ranges::find(kTypes, std::string_view(type), &std::pair<std::string_view, EOS_EExternalCredentialType>::first);
+    const auto found = std::ranges::find(kTypes, std::string_view(type), &std::pair<std::string_view, EOS_EExternalCredentialType>::first);
     if (found == kTypes.end()) {
         return std::nullopt;
     }

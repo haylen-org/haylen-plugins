@@ -10,6 +10,7 @@ namespace epic_online_services_plugin {
 // The settings of the product that the SDK starts with, from the parameters of the plugin, which the engine part reads through the service `haylen.core.PluginParameters` as the process starts.
 struct EosSettings {
     std::string productName;
+    std::string productVersion;
     std::string productId;
     std::string sandboxId;
     std::string deploymentId;

@@ -1,6 +1,6 @@
 #include "EosSystem.hpp"
 
-#include <eos_ios.h>
+#include <eos_IOS.h>
 
 #import <Foundation/Foundation.h>
 

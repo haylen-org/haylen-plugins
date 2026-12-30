@@ -33,7 +33,7 @@ bool EosClient::start(const EosSettings& value, std::string& failure, EOS_LogMes
     EOS_InitializeOptions initialize{};
     initialize.ApiVersion = EOS_INITIALIZE_API_LATEST;
     initialize.ProductName = settings.productName.c_str();
-    initialize.ProductVersion = nullptr;
+    initialize.ProductVersion = settings.productVersion.c_str();
     initialize.SystemInitializeOptions = const_cast<void*>(system.getInitializeOptions());
     const EOS_EResult initialized = api.initialize(&initialize);
     if (initialized != EOS_EResult::EOS_Success) {

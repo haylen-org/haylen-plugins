@@ -11,8 +11,9 @@ namespace epic_online_services_plugin {
 // The tooling hands every parameter that applies to the platform, so a setting without a value is an empty text of `haylen.json` or a secret whose variable the build lacked.
 std::optional<EosSettings> EosSettings::read(const HaylenVariant& parameters, std::string& failure) {
     EosSettings settings;
-    const std::array<std::pair<std::string_view, std::string*>, 6> fields{{
+    const std::array<std::pair<std::string_view, std::string*>, 7> fields{{
         {"productName", &settings.productName},
+        {"productVersion", &settings.productVersion},
         {"productId", &settings.productId},
         {"sandboxId", &settings.sandboxId},
         {"deploymentId", &settings.deploymentId},
@@ -37,6 +38,10 @@ std::optional<EosSettings> EosSettings::read(const HaylenVariant& parameters, st
         failure = "The secret parameter \"clientSecret\" of the plugin \"epic-online-services\" has no value. Set the environment variable \"EOS_CLIENT_SECRET\" to the secret of the client that the Developer Portal of Epic shows, then build the app again.";
         return std::nullopt;
     }
+    if (missing == "productVersion") {
+        failure = "The parameter \"productVersion\" of the plugin \"epic-online-services\" has no value. Give it the version of the app, such as 1.0.0, in \"haylen.json\".";
+        return std::nullopt;
+    }
     if (missing) {
         failure = "The parameter \"" + *missing + "\" of the plugin \"epic-online-services\" has no value. Give it the value that the Developer Portal of Epic shows in \"haylen.json\".";
         return std::nullopt;
@@ -48,6 +53,9 @@ std::optional<EosSettings> EosSettings::read(const HaylenVariant& parameters, st
 std::optional<std::string> EosSettings::findMissing() const {
     if (productName.empty()) {
         return "productName";
+    }
+    if (productVersion.empty()) {
+        return "productVersion";
     }
     if (productId.empty()) {
         return "productId";
