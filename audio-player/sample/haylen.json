@@ -24,6 +24,9 @@
     "audio": {
         "session": "playback"
     },
+    "lifecycle": {
+        "halt": "never"
+    },
     "plugins": {
         "audio-player": {"path": ".."}
     },

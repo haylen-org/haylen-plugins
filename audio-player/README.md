@@ -96,6 +96,8 @@ One queue holds the items of one player, since the player of the platform moves 
 
 The engine owns the audio focus. While the player of the platform plays, the module asks the session of the engine to yield the mixer of the app as `audioPlayer.setYield` says, and holds the session while the queue plays.
 
+The queue of the mixer moves on with the frames of the app, which halt in the background by default, so an app that plays sounds of its package there sets `lifecycle.halt` of its `haylen.json` to `"never"`, as the sample does. The player of the platform needs no such option.
+
 When the system gives the sound to a call or to another app, the module pauses the queue, so the controls show it paused, and plays it again once the interruption ends. A person who pauses or stops the queue meanwhile keeps it paused. A play during the interruption, from the controls of the system or from the app, asks the system for the sound with `audio.endInterruptionAsync`, also in the background, so the music comes back after another app took it for good. When the system keeps the sound, such as during a call, the queue pauses again and waits for the end of the interruption.
 
 ## Lua API
@@ -187,10 +189,10 @@ audioPlayer.addLibrary({
         end
         return {{id = 'harbor', title = 'Harbor', url = 'https://example.com/harbor.mp3'}}
     end,
-}, {owner = scene})
+})
 ```
 
-A car that starts the app without a window asks the service for a folder before Lua runs. The service holds the engine, so the app starts without a window, and the folder waits up to 30 seconds for the app to call `audioPlayer.addLibrary`. Add the library while the scene enters, before the app loads anything from the network. From then on a folder waits `libraryWait` seconds for the answer of its `children` function, and an empty folder shows after that until the app refreshes it. The function `haylen.launchReason()` returns `'mediaBrowser'` in such a start, so an app can leave the choice of what plays to the car.
+A car that starts the app without a window asks the service for a folder before Lua runs. The service holds the engine, so the app starts without a window, and the folder waits up to 30 seconds for the app to call `audioPlayer.addLibrary`. Add the library in `source/main.lua` before the app pushes its first scene and loads anything from the network. An app without a window is in the background, where the engine halts the scenes by default, so a library that a scene adds may come only once a window opens, which is too late for the car. From then on a folder waits `libraryWait` seconds for the answer of its `children` function, and an empty folder shows after that until the app refreshes it. The function `haylen.launchReason()` returns `'mediaBrowser'` in such a start, so an app can leave the choice of what plays to the car.
 
 ### Events
 

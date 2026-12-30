@@ -29,12 +29,13 @@ function LibraryPanel:actions()
     }
 end
 
+-- Adds the library for as long as the app runs.
 function LibraryPanel:start()
     audioPlayer.addLibrary({
         root = {id = 'root', title = 'Haylen Audio Player', browsable = true},
         children = function(id) return self:children(id) end,
         search = function(query) return self:search(query) end,
-    }, {owner = self.sample})
+    })
 end
 
 function LibraryPanel:children(id)

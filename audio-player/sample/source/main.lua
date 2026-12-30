@@ -40,7 +40,9 @@ Sample.kMeasure = 0.5
 Sample.kPatience = 10
 
 function Sample.new()
-    return setmetatable({lines = {}}, Sample)
+    local sample = setmetatable({lines = {}}, Sample)
+    sample.library = LibraryPanel(sample)
+    return sample
 end
 
 -- Writes a line at the end of the log, which keeps its last lines.
@@ -61,9 +63,9 @@ end
 -- Runs a call of the player and logs its failure, which the UI tests read.
 function Sample:run(name, call)
     haylen.spawn(function()
-        local done, message, failure = call():await()
-        if not done then
-            self:log(string.format('The call "%s" failed with the code "%s": %s', name, tostring(failure and failure.code), message))
+        local _, message, failure = call():await()
+        if failure then
+            self:log(string.format('The call "%s" failed with the code "%s": %s', name, failure.code, message))
         end
     end, {owner = self})
 end
@@ -162,8 +164,8 @@ function Sample:playOverMixer()
     local alone = self:measure()
     self:log('The mixer plays alone.')
 
-    local set, message = audioPlayer.setQueueAsync({{title = 'Harbor bell', artist = 'The island band', file = Sample.kFile}}, {owner = self}):await()
-    if not set then
+    local _, message, failure = audioPlayer.setQueueAsync({{title = 'Harbor bell', artist = 'The island band', file = Sample.kFile}}, {owner = self}):await()
+    if failure then
         self:log(string.format('The file does not play: %s', message))
     elseif audioPlayer.state().player ~= 'platform' then
         self:log('The mixer plays the files of the app on this platform, so it yields to no other player.')
@@ -225,7 +227,6 @@ end
 
 function Sample:enter()
     self.queue = QueuePanel(self)
-    self.library = LibraryPanel(self)
 
     local actions = {
         {'Play or pause', function() self:toggle() end},
@@ -259,12 +260,13 @@ function Sample:enter()
     end
     self:watchSystem()
     self.queue:start()
-    self.library:start()
 
-    -- A car that browses the library starts the app without a window, and picks itself what plays.
-    local play = haylen.launchReason() ~= 'mediaBrowser'
-    self:run('setQueue', function() return audioPlayer.setQueueAsync(Tracks.album(), {play = play, owner = self}) end)
-    self:log(play and 'The queue plays and shows in the controls of the system.' or 'The queue waits for the car.')
+    -- A car that browses the library starts the app without a window and picks itself what plays, maybe before this scene enters, so the scene leaves the queue to it.
+    if haylen.launchReason() == 'mediaBrowser' then
+        return self:log('The queue waits for the car.')
+    end
+    self:run('setQueue', function() return audioPlayer.setQueueAsync(Tracks.album(), {owner = self}) end)
+    self:log('The queue plays and shows in the controls of the system.')
 end
 
 -- Stops the tone and empties the queue, which also leaves the controls of the system, with a call that outlives the scene.
@@ -275,4 +277,7 @@ function Sample:exit()
     audioPlayer.setQueueAsync({})
 end
 
-scene.push(Sample.new())
+-- A car that starts the app browses the library at once, so the library starts before the first scene loads.
+local sample = Sample.new()
+sample.library:start()
+scene.push(sample)
