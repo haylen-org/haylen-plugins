@@ -28,7 +28,7 @@ class AudioPlayerTests : HaylenUiTestCase() {
         waitFor("State: playing.")
         device.openNotification()
         waitFor(By.pkg(SYSTEM_UI).text(TITLE), "the media notification of \"$TITLE\"")
-        waitFor(By.pkg(SYSTEM_UI).desc("Pause"), "the pause button of the media notification").click()
+        waitFor(By.pkg(SYSTEM_UI).desc(pauseLabel()), "the pause button of the media notification").click()
         device.pressBack()
         waitFor(Pattern.compile("Command: (pause|togglePlayPause)\\."))
         waitFor("State: paused.")
@@ -56,5 +56,16 @@ class AudioPlayerTests : HaylenUiTestCase() {
         waitFor("Album: Harbor at dawn, Harbor at dusk.")
         tap("Play dusk from the album")
         waitFor("Item 2: \"Harbor at dusk\".")
+    }
+
+    // The names of the pause button in the language of the device: the one that the player gives the notification, and the one of the media controls that the system draws itself from Android 13.
+    private fun pauseLabel(): Pattern {
+        val names = mapOf(identifier to "media3_controls_pause_description", SYSTEM_UI to "controls_media_button_pause")
+        val labels = names.mapNotNull { (owner, name) ->
+            val resources = instrumentation.context.packageManager.getResourcesForApplication(owner)
+            val id = resources.getIdentifier(name, "string", owner)
+            if (id == 0) null else Pattern.quote(resources.getString(id))
+        }
+        return Pattern.compile(labels.joinToString("|"))
     }
 }
