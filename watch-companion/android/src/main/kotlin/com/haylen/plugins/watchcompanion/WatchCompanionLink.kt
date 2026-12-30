@@ -22,8 +22,7 @@ class WatchCompanionLink(private val context: Context) {
         val nodes = try {
             await(Wearable.getNodeClient(context).connectedNodes)
         } catch (failure: HaylenFailure) {
-            val cause = failure.cause
-            if (cause is ApiException && cause.statusCode == ConnectionResult.API_UNAVAILABLE) {
+            if (failure.code() == UNSUPPORTED) {
                 return JSONObject().put("supported", false).put("paired", false).put("installed", false).put("reachable", false)
             }
             throw failure
@@ -66,12 +65,22 @@ class WatchCompanionLink(private val context: Context) {
     private fun <T> await(task: Task<T>): T = try {
         Tasks.await(task, CALL_SECONDS, TimeUnit.SECONDS)
     } catch (error: ExecutionException) {
-        throw HaylenFailure("The Data Layer of Google Play services refused the call: ${error.cause?.message}", "failed", null).apply { initCause(error.cause) }
+        throw refusal(error.cause)
     } catch (error: TimeoutException) {
         throw HaylenFailure("The Data Layer of Google Play services did not answer within $CALL_SECONDS seconds.", "failed", null)
     }
 
+    // Google Play services tell a phone without the Data Layer by the result of the connection that failed, while the status of the call says only that it is not connected.
+    private fun refusal(cause: Throwable?): HaylenFailure {
+        if (cause is ApiException && cause.status.connectionResult?.errorCode == ConnectionResult.API_UNAVAILABLE) {
+            return HaylenFailure("This phone has no Data Layer of Wear OS, which comes with the Wear OS app of Google, so it pairs with no watch.", UNSUPPORTED, null)
+        }
+        return HaylenFailure("The Data Layer of Google Play services refused the call: ${cause?.message}", "failed", null).apply { initCause(cause) }
+    }
+
     companion object {
+        private const val UNSUPPORTED = "unsupported"
+
         // The prefix of the keys of the images in the data item of the screens, which the Wear OS app reads too.
         const val IMAGE_PREFIX = "image:"
 

@@ -123,7 +123,7 @@ A wrong screen or summary raises a sentence at the call, such as `The link "laps
 | Code | When |
 | --- | --- |
 | `cancelled` | The cancellation of the call came first. |
-| `unsupported` | The platform or the device pairs with no watch, such as an iPad or a desktop. |
+| `unsupported` | The platform or the device pairs with no watch, such as an iPad, a desktop or an Android phone without the Wear OS app of Google. |
 | `unavailable` | No watch pairs with the phone, or the watch app is not installed on it. |
 | `failed` | The system refused the call, such as screens with images too large to send, with its reason. |
 | `timeout` | The call took longer than its `timeout`. |
