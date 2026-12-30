@@ -40,7 +40,7 @@ The command lists the plugin in the `plugins` section of the `haylen.json` of th
 ```
 
 - **Windows.** Windows 11 ships the WebView2 Runtime, and on Windows 10 the person installs the Evergreen WebView2 Runtime from Microsoft where the computer lacks it. Without it, the node fails with a sentence that says so. The build downloads the WebView2 SDK, pinned with its SHA-256, and links its loader into the app.
-- **Linux.** The build needs the development packages of WebKitGTK 4.1, GTK 3 and ATK, such as `libwebkit2gtk-4.1-dev` on Debian and Ubuntu and `webkit2gtk4.1-devel` on Fedora, and the computer of the person needs WebKitGTK 4.1. The web view is an X11 window inside the window of the app, so it shows when the app runs on X11 or XWayland, and on Wayland the node fails with a sentence that says so.
+- **Linux.** The build needs the development packages of WebKitGTK 4.1, GTK 3 and ATK, such as `libwebkit2gtk-4.1-dev` on Debian and Ubuntu and `webkit2gtk4.1-devel` on Fedora, and the computer of the person needs WebKitGTK 4.1. The sysroot that the engine builds every Linux app against holds none of these packages, so the Linux part of this plugin does not build yet. The web view is an X11 window inside the window of the app, so it shows when the app runs on X11 or XWayland, and on Wayland the node fails with a sentence that says so.
 
 ## Lua API
 
