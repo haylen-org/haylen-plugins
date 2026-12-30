@@ -30,7 +30,8 @@ class DeviceMicrophoneBridge final {
     DeviceMicrophoneBridge(std::shared_ptr<DeviceMicrophoneReplies> engine, const Services& value);
 
     void succeed(std::uint64_t call, const Json& result) const;
-    void fail(std::uint64_t call, std::string_view message, std::string_view code) const;
+    // Fails the call, with what the failure tells besides its code in `data`, such as the libraries that the system lacks under `missing`.
+    void fail(std::uint64_t call, std::string_view message, std::string_view code, const Json& data = nullptr) const;
     void emit(std::string_view event, const Json& payload) const;
 
     [[nodiscard]] bool hasStreams() const;

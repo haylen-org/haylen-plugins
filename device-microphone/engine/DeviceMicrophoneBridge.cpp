@@ -10,8 +10,13 @@ void DeviceMicrophoneBridge::succeed(std::uint64_t call, const Json& result) con
     resolve(call, true, result);
 }
 
-void DeviceMicrophoneBridge::fail(std::uint64_t call, std::string_view message, std::string_view code) const {
-    resolve(call, false, {{"message", message}, {"code", code}});
+void DeviceMicrophoneBridge::fail(std::uint64_t call, std::string_view message, std::string_view code, const Json& data) const {
+    Json failure{{"message", message}, {"code", code}};
+    if (!data.is_null()) {
+        failure["data"] = data;
+    }
+
+    resolve(call, false, failure);
 }
 
 void DeviceMicrophoneBridge::emit(std::string_view event, const Json& payload) const {

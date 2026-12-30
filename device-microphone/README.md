@@ -54,7 +54,7 @@ Without `--reference`, the commands copy the plugins into `plugins/system-permis
 - **Apple platforms.** The plugin gives the `Info.plist` its `NSMicrophoneUsageDescription` from the parameter `microphoneUsage`, without which the system shows no prompt, and the permission and the calls that need it fail with the code `unsupported` and `data.missing`. The macOS app signs with the entitlement `com.apple.security.device.audio-input` of the hardened runtime while `macEntitlement` is `true`. It links `AVFoundation.framework`.
 - **Android.** The manifest of the module declares `android.permission.RECORD_AUDIO`, which Android asks the person for, and the feature `android.hardware.microphone` as not required, so devices without a microphone still install the app.
 - **Web.** The page needs a secure context, `https` or `localhost`, a permissions policy that allows `microphone` and the API `AudioWorkletNode`. A browser starts an audio context only after a gesture of the person, such as the tap that started the recording, and keeps it silent until then.
-- **Windows, Linux and the desktop player.** The `engine` part of `plugin.json` names the CMake project of `engine/` for macOS, Windows and Linux, a plugin of the plugin contract of the engine, which the tooling builds with CMake against the installed SDK of the engine, whose target `haylen::native` gives it the C headers of the plugin contract and nlohmann/json. Every app of the plugin on those platforms links it in, and the desktop player loads it as a library. It joins every engine of the app and answers the methods of the plugin wherever no Swift part answers them, so it serves the desktop player, Windows and Linux. Linux needs the library of ALSA, `libasound`, which every desktop distribution ships, and its headers to build, such as the package `libasound2-dev` of Debian and Ubuntu.
+- **Windows, Linux and the desktop player.** The `engine` part of `plugin.json` names the CMake project of `engine/` for macOS, Windows and Linux, a plugin of the plugin contract of the engine, which the tooling builds with CMake against the installed SDK of the engine, whose target `haylen::native` gives it the C headers of the plugin contract and nlohmann/json. Every app of the plugin on those platforms links it in, and the desktop player loads it as a library. It joins every engine of the app and answers the methods of the plugin wherever no Swift part answers them, so it serves the desktop player, Windows and Linux. Linux records through the library of ALSA, `libasound.so.2`, which every desktop distribution ships and which loads while the app runs, so the build needs no package of it.
 
 ## Lua API
 
@@ -180,7 +180,7 @@ end)
 | Code | Message | When |
 | --- | --- | --- |
 | `denied` | One of the two refusal sentences of [`deviceMicrophone.requestPermissionAsync()`](#devicemicrophonerequestpermissionasync). | The person refused the microphone. |
-| `unsupported` | The reason, such as `Apple TV gives apps a microphone from tvOS 17 on.` or `This device has no microphone.`, with `data.missing` for a requirement that the project lacks. | The platform or the device has no microphone for the app. |
+| `unsupported` | The reason, such as `Apple TV gives apps a microphone from tvOS 17 on.` or `This device has no microphone.`, with `data.missing` for a requirement that the project or the system lacks. | The platform or the device has no microphone for the app. |
 | `microphoneFailed` | The reason of the system, such as `The microphone cannot record mono samples at <rate> Hz.` | The microphone did not start, or stopped while it ran. |
 | `cancelled` | `The person closed the picker of the Continuity Camera without a device.` or `The microphone stopped or started again before this start ended.` | The person closed the picker of tvOS, or a `deviceMicrophone.stopAsync()` or another `deviceMicrophone.startAsync()` came while a start still waited for the permission or the microphone, on Apple platforms, Android and the web. |
 
@@ -205,7 +205,7 @@ The audio stream is `microphone-<sampleRate>`, with one channel of 32-bit floats
 | Web | The state of the Permissions API, or `unknown` where the browser tells nothing before it asks. | A page that is not secure, or whose policy does not allow the microphone, fails the permission and the calls with the code `unsupported` and `data.missing`. |
 | macOS desktop player | The authorization of AVFoundation for the app that started the player. | |
 | Windows | The setting of the privacy of the microphone through `AppCapability`: `granted`, `prompt`, `denied`, or `unknown` on a Windows without that API. | |
-| Linux | `granted`, since Linux gates no microphone of an app outside a sandbox. | A system without a capture device fails a start with `unsupported`. |
+| Linux | `granted`, since Linux gates no microphone of an app outside a sandbox. | A system without a capture device fails a start with `unsupported`, and one without `libasound.so.2` also with that name in `data.missing`. |
 
 ## Platforms without the plugin
 

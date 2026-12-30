@@ -2,14 +2,14 @@
 
 #include "MicrophoneDevice.hpp"
 
-#include <alsa/asoundlib.h>
-
 #include <atomic>
 #include <cerrno>
 #include <string>
 #include <thread>
 #include <utility>
 #include <vector>
+
+#include "AlsaLibrary.hpp"
 
 namespace device_microphone_plugin {
 
@@ -21,25 +21,31 @@ struct MicrophoneDevice::System {
             std::unique_ptr<Recording> recording;
             std::string message;
             std::string code = "microphoneFailed";
+            DeviceMicrophoneBridge::Json data;
         };
 
-        // Opens the default capture device for mono floats at the rate, or returns the reason it does not. A system without a capture device answers `unsupported`.
+        // Opens the default capture device for mono floats at the rate, or returns the reason it does not. A system without ALSA or without a capture device answers `unsupported`.
         static Opened open(const DeviceMicrophoneBridge& bridge, int sampleRate) {
-            snd_pcm_t* opened = nullptr;
-            const int status = snd_pcm_open(&opened, "default", SND_PCM_STREAM_CAPTURE, SND_PCM_NONBLOCK);
+            const std::shared_ptr<const AlsaLibrary> alsa = AlsaLibrary::load();
+            if (alsa == nullptr) {
+                return {.recording = nullptr, .message = std::string("The microphone records through ALSA, and this system lacks its library \"") + AlsaLibrary::kName + "\". Install the package of ALSA of the distribution.", .code = "unsupported", .data = {{"missing", {AlsaLibrary::kName}}}};
+            }
+
+            AlsaLibrary::Pcm* opened = nullptr;
+            const int status = alsa->open(&opened, "default", AlsaLibrary::kCapture, AlsaLibrary::kNonBlocking);
             if (status < 0) {
                 const bool absent = status == -ENOENT || status == -ENODEV || status == -ENXIO;
-                const std::string reason = snd_strerror(status);
+                const std::string reason = alsa->describe(status);
                 if (absent) {
                     return {.recording = nullptr, .message = "This device has no microphone that ALSA opens: " + reason + ".", .code = "unsupported"};
                 }
                 return {.recording = nullptr, .message = "The microphone did not open: " + reason + "."};
             }
-            Device device(opened, &snd_pcm_close);
+            Device device(opened, alsa->close);
 
-            const int configured = snd_pcm_set_params(device.get(), SND_PCM_FORMAT_FLOAT_LE, SND_PCM_ACCESS_RW_INTERLEAVED, 1, static_cast<unsigned>(sampleRate), 1, kLatencyMicroseconds);
+            const int configured = alsa->configure(device.get(), AlsaLibrary::kFloatLittleEndian, AlsaLibrary::kInterleavedReads, 1, static_cast<unsigned>(sampleRate), 1, kLatencyMicroseconds);
             if (configured < 0) {
-                return {.recording = nullptr, .message = "The microphone refused mono samples at " + std::to_string(sampleRate) + " Hz: " + snd_strerror(configured) + "."};
+                return {.recording = nullptr, .message = "The microphone refused mono samples at " + std::to_string(sampleRate) + " Hz: " + alsa->describe(configured) + "."};
             }
 
             const std::string name = "microphone-" + std::to_string(sampleRate);
@@ -47,11 +53,11 @@ struct MicrophoneDevice::System {
             if (stream.table == nullptr) {
                 return {.recording = nullptr, .message = "The microphone did not start: the audio stream did not open."};
             }
-            const int started = snd_pcm_start(device.get());
+            const int started = alsa->start(device.get());
             if (started < 0) {
-                return {.recording = nullptr, .message = "The microphone did not start: " + std::string(snd_strerror(started)) + "."};
+                return {.recording = nullptr, .message = "The microphone did not start: " + std::string(alsa->describe(started)) + "."};
             }
-            return {.recording = std::unique_ptr<Recording>(new Recording(bridge, std::move(device), stream, sampleRate)), .message = ""};
+            return {.recording = std::unique_ptr<Recording>(new Recording(bridge, alsa, std::move(device), stream, sampleRate)), .message = ""};
         }
 
         ~Recording() {
@@ -67,22 +73,22 @@ struct MicrophoneDevice::System {
         }
 
       private:
-        using Device = std::unique_ptr<snd_pcm_t, decltype(&snd_pcm_close)>;
+        using Device = std::unique_ptr<AlsaLibrary::Pcm, int (*)(AlsaLibrary::Pcm*)>;
 
         static constexpr unsigned kLatencyMicroseconds = 100000;
         static constexpr int kWaitMilliseconds = 100;
 
-        Recording(const DeviceMicrophoneBridge& owner, Device opened, HaylenObject audioStream, int rate) : bridge(owner), device(std::move(opened)), stream(audioStream), sampleRate(rate), block(static_cast<std::size_t>(rate / 100)), reader(&Recording::read, this) {}
+        Recording(const DeviceMicrophoneBridge& owner, std::shared_ptr<const AlsaLibrary> library, Device opened, HaylenObject audioStream, int rate) : bridge(owner), alsa(std::move(library)), device(std::move(opened)), stream(audioStream), sampleRate(rate), block(static_cast<std::size_t>(rate / 100)), reader(&Recording::read, this) {}
 
         // Reads every block that the device captured and pushes it, until the frame thread stops the recording or the device fails for good. An overrun, when the thread fell behind, starts the device again.
         void read() {
             while (running.load()) {
-                const int waited = snd_pcm_wait(device.get(), kWaitMilliseconds);
+                const int waited = alsa->wait(device.get(), kWaitMilliseconds);
                 if (waited == 0) {
                     continue;
                 }
 
-                const snd_pcm_sframes_t frames = waited < 0 ? waited : snd_pcm_readi(device.get(), block.data(), block.size());
+                const long frames = waited < 0 ? waited : alsa->read(device.get(), block.data(), block.size());
                 if (frames == -EAGAIN) {
                     continue;
                 }
@@ -91,18 +97,19 @@ struct MicrophoneDevice::System {
                     continue;
                 }
 
-                int recovered = snd_pcm_recover(device.get(), static_cast<int>(frames), 1);
+                int recovered = alsa->recover(device.get(), static_cast<int>(frames), 1);
                 if (recovered == 0) {
-                    recovered = snd_pcm_start(device.get());
+                    recovered = alsa->start(device.get());
                 }
                 if (recovered < 0) {
-                    bridge.emit("device-microphone.stopped", {{"message", "The microphone stopped: " + std::string(snd_strerror(recovered)) + "."}, {"code", "microphoneFailed"}});
+                    bridge.emit("device-microphone.stopped", {{"message", "The microphone stopped: " + std::string(alsa->describe(recovered)) + "."}, {"code", "microphoneFailed"}});
                     return;
                 }
             }
         }
 
         DeviceMicrophoneBridge bridge;
+        std::shared_ptr<const AlsaLibrary> alsa;
         Device device;
         HaylenObject stream;
         const int sampleRate;
@@ -123,7 +130,7 @@ void MicrophoneDevice::start(std::uint64_t call, int sampleRate) {
     system->recording.reset();
     System::Recording::Opened opened = System::Recording::open(system->bridge, sampleRate);
     if (!opened.recording) {
-        system->bridge.fail(call, opened.message, opened.code);
+        system->bridge.fail(call, opened.message, opened.code, opened.data);
         return;
     }
 
