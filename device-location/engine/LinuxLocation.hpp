@@ -82,6 +82,7 @@ class LinuxLocation final {
     bool watching = false;
     bool watchPrecise = false;
     bool watchAnswering = false;
+    bool watchHasPlace = false;
     bool threaded = false;
     bool started = false;
     std::thread worker;

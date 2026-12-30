@@ -90,6 +90,7 @@ void LinuxLocation::watch(std::uint64_t call, const Json& params) {
     }
     constexpr std::uint32_t kFarthest = std::numeric_limits<std::uint32_t>::max();
     watching = true;
+    watchHasPlace = false;
     watchPrecise = DeviceLocationBridge::readBool(params, "precise").value_or(false);
     watchDistance = *distance < static_cast<double>(kFarthest) ? static_cast<std::uint32_t>(*distance) : kFarthest;
 
@@ -237,7 +238,9 @@ void LinuxLocation::deliver(const Json& place, bool updated) {
     }
     requests.clear();
 
-    if (updated && watching) {
+    // A watch that joins a client that already runs for a waiting call hears the last place at once, as the first watch of a client does.
+    if (watching && (updated || !watchHasPlace)) {
+        watchHasPlace = true;
         bridge.emit("device-location.changed", place, DeviceLocationBridge::Delivery::Batched);
     }
 }
