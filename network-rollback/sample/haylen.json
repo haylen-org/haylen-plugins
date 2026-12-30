@@ -19,6 +19,9 @@
     "lua": {
         "hashSeed": 7400
     },
+    "engine": {
+        "remove": ["haylen.gltf", "haylen.navigation3d"]
+    },
     "plugins": {
         "network-rollback": {
             "path": ".."

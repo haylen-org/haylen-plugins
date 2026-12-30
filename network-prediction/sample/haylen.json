@@ -16,6 +16,9 @@
         "scaling": "expand"
     },
     "clearColor": "#FF10202E",
+    "engine": {
+        "remove": ["haylen.gltf", "haylen.navigation3d"]
+    },
     "plugins": {
         "network-replication": {
             "path": "../../network-replication"

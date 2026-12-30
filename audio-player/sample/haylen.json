@@ -27,6 +27,9 @@
     "lifecycle": {
         "halt": "never"
     },
+    "engine": {
+        "remove": ["haylen.gltf", "haylen.navigation3d"]
+    },
     "plugins": {
         "audio-player": {"path": ".."}
     },

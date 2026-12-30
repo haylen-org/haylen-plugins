@@ -21,6 +21,9 @@
         "logo": "logo.png",
         "background": "#FF101418"
     },
+    "engine": {
+        "remove": ["haylen.gltf", "haylen.navigation3d"]
+    },
     "plugins": {
         "system-permissions": {
             "path": ".."

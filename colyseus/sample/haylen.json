@@ -25,6 +25,9 @@
         "macos": {"infoPlist": {"NSAppTransportSecurity": {"NSAllowsLocalNetworking": true}}},
         "android": {"manifest": {"applicationAttributes": {"usesCleartextTraffic": "true"}}}
     },
+    "engine": {
+        "remove": ["haylen.gltf", "haylen.navigation3d"]
+    },
     "plugins": {
         "system-permissions": {"path": "../../system-permissions"},
         "local-network": {
