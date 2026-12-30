@@ -30,13 +30,13 @@ class SystemPermissionsTests: HaylenUiTestCase {
         expectLine("The call \"states.use('absent')\" \(absent)")
 
         tap("Check systemPermissions.stateAsync('nobody')")
-        waitFor(element(matching: "The call \"systemPermissions\\.state\\('nobody'\\)\" raised: .*The permission \"nobody\" belongs to no plugin that the app loaded\\..*"))
+        waitFor(element(matching: "The call \"systemPermissions\\.stateAsync\\('nobody'\\)\" raised: .*The permission \"nobody\" belongs to no plugin that the app loaded\\..*"))
         try saveScreenshot("fixed-states")
     }
 
     func testAskedIsRefusedAndThenAllowedInTheSettings() throws {
         tap("Check systemPermissions.stateAsync('asked')")
-        let first = element(matching: "The call \"systemPermissions\\.state\\('asked'\\)\" answered \"(prompt|denied|granted)\"\\.")
+        let first = element(matching: "The call \"systemPermissions\\.stateAsync\\('asked'\\)\" answered \"(prompt|denied|granted)\"\\.")
         waitFor(first)
 
         // The first run of a day refuses the prompt, and a later run turns off in the Settings app what the run before allowed.

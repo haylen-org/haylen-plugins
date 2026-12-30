@@ -42,7 +42,7 @@ class SystemPermissionsTests : HaylenUiTestCase() {
         expectLine("The call \"states.use('absent')\" $absent")
 
         tap("Check systemPermissions.stateAsync('nobody')")
-        waitFor(Pattern.compile("The call \"systemPermissions\\.state\\('nobody'\\)\" raised: .*The permission \"nobody\" belongs to no plugin that the app loaded\\..*", Pattern.DOTALL))
+        waitFor(Pattern.compile("The call \"systemPermissions\\.stateAsync\\('nobody'\\)\" raised: .*The permission \"nobody\" belongs to no plugin that the app loaded\\..*", Pattern.DOTALL))
         saveScreenshot("fixed-states")
     }
 
