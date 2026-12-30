@@ -418,8 +418,11 @@ void LinuxBluetooth::runPermission(const BluetoothRequest& request) {
     bridge.succeed(request.call, Json("granted"));
 }
 
+// The system starts BlueZ with the adapter of the computer, so a call never asks the bus to start it, which a computer without an adapter would answer only after half a minute.
 LinuxBluetooth::Message LinuxBluetooth::newCall(const std::string& path, const char* interface, const char* member) {
-    return Message(dbus_message_new_method_call(kService, path.c_str(), interface, member));
+    Message message(dbus_message_new_method_call(kService, path.c_str(), interface, member));
+    dbus_message_set_auto_start(message.get(), FALSE);
+    return message;
 }
 
 LinuxBluetooth::Message LinuxBluetooth::query(const Message& message) {
