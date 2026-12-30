@@ -35,7 +35,7 @@ std::optional<EosSettings> EosSettings::read(const HaylenVariant& parameters, st
 
     const std::optional<std::string> missing = settings.findMissing();
     if (missing == "clientSecret") {
-        failure = "The secret parameter \"clientSecret\" of the plugin \"epic-online-services\" has no value. Set the environment variable \"EOS_CLIENT_SECRET\" to the secret of the client that the Developer Portal of Epic shows, then build the app again.";
+        failure = "The secret parameter \"clientSecret\" of the plugin \"epic-online-services\" has no value. Set the environment variable that it names in \"haylen.json\", or \"EOS_CLIENT_SECRET\" without one, to the secret of the client that the Developer Portal of Epic shows, then build the app again.";
         return std::nullopt;
     }
     if (missing == "productVersion") {

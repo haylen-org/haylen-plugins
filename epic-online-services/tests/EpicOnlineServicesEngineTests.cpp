@@ -106,7 +106,7 @@ TEST_F(EpicOnlineServicesEngineTest, AClientSecretThatTheBuildLackedNamesItsVari
 
     harness.start();
 
-    EXPECT_EQ(warnings, (std::vector<std::string>{"The secret parameter \"clientSecret\" of the plugin \"epic-online-services\" has no value. Set the environment variable \"EOS_CLIENT_SECRET\" to the secret of the client that the Developer Portal of Epic shows, then build the app again."}));
+    EXPECT_EQ(warnings, (std::vector<std::string>{"The secret parameter \"clientSecret\" of the plugin \"epic-online-services\" has no value. Set the environment variable that it names in \"haylen.json\", or \"EOS_CLIENT_SECRET\" without one, to the secret of the client that the Developer Portal of Epic shows, then build the app again."}));
 }
 
 // The names that the module of the plugin hands to `haylen.net` reach the network of the engine, also while the service is not there.

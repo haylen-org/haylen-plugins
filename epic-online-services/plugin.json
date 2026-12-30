@@ -17,7 +17,7 @@
         "sandboxId": {"type": "string", "platforms": ["ios", "macos", "android", "windows", "linux"], "required": true, "description": "The ID of the sandbox that the build runs in, such as the Dev sandbox while the app is made and the Live sandbox once it ships."},
         "deploymentId": {"type": "string", "platforms": ["ios", "macos", "android", "windows", "linux"], "required": true, "description": "The ID of the deployment of the sandbox that the build runs in."},
         "clientId": {"type": "string", "platforms": ["ios", "macos", "android", "windows", "linux"], "required": true, "description": "The ID of a client of the product whose policy is for game clients, which every copy of the app carries."},
-        "clientSecret": {"type": "string", "platforms": ["ios", "macos", "android", "windows", "linux"], "required": true, "secret": true, "environment": "EOS_CLIENT_SECRET", "engine": true, "description": "The secret of that client, from the environment variable EOS_CLIENT_SECRET of the build, which the program of every copy of the app carries too, so it never belongs to a client of a trusted server."}
+        "clientSecret": {"type": "string", "platforms": ["ios", "macos", "android", "windows", "linux"], "required": true, "secret": true, "default": "$ENV{EOS_CLIENT_SECRET}", "engine": true, "description": "The secret of that client, from the environment variable EOS_CLIENT_SECRET of the build, which the program of every copy of the app carries too, so it never belongs to a client of a trusted server."}
     },
     "contributions": [
         {"type": "toolExtension", "platforms": ["macos", "windows", "linux"], "name": "epicOnlineServicesFiles", "kinds": ["buildStep"], "python": {"module": "epic_online_services_tools.extension"}},
