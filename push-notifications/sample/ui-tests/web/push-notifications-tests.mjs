@@ -3,14 +3,14 @@ export default class PushNotificationsTests {
     static kMessage = { title: "New level", body: "The reef is open.", data: { screen: "reef" } };
     static kWaitSeconds = 10;
 
-    // The registration of the service worker of the site, whose id the browser wants with a message.
-    static async findRegistration(page) {
+    // The registration of the service worker of the site once the worker runs, whose id the browser wants with a message. The extensions that the browser brings have workers of their own.
+    static async findRegistration(page, origin) {
         let found;
-        page.session.listen("ServiceWorker.workerRegistrationUpdated", ({ registrations }) => {
-            found = registrations.find((registration) => !registration.isDeleted) ?? found;
+        page.session.listen("ServiceWorker.workerVersionUpdated", ({ versions }) => {
+            found = versions.find((version) => version.scriptURL.startsWith(origin) && version.status === "activated") ?? found;
         });
         await page.session.send("ServiceWorker.enable");
-        await page.waitUntil("The site registered no service worker.", () => found !== undefined, PushNotificationsTests.kWaitSeconds);
+        await page.waitUntil("The site started no service worker.", () => found !== undefined, PushNotificationsTests.kWaitSeconds);
         return found;
     }
 
@@ -20,8 +20,8 @@ export default class PushNotificationsTests {
 
     async testAMessageReachesTheAppInFront(page) {
         await PushNotificationsTests.setNotifications(page, "granted");
-        const registration = await PushNotificationsTests.findRegistration(page);
         const { result } = await page.session.send("Runtime.evaluate", { expression: "location.origin", returnByValue: true });
+        const registration = await PushNotificationsTests.findRegistration(page, result.value);
         await page.session.send("ServiceWorker.deliverPushMessage", { origin: result.value, registrationId: registration.registrationId, data: JSON.stringify(PushNotificationsTests.kMessage) });
         await page.waitForStart('Received: title "New level", body "The reef is open.", data {"screen":"reef"}, silent false');
     }
