@@ -27,7 +27,7 @@ SteamSession::~SteamSession() {
     }
 }
 
-HaylenResult SteamSession::start(const HaylenKernel* kernel, HaylenObject lifetimeService, HaylenError* error) {
+HaylenResult SteamSession::start(const HaylenKernel* kernel, HaylenObject lifetimeService, const Registries& registries, HaylenError* error) {
     lifetimes = lifetimeService;
     HaylenCoreLifetimesOptions options{};
     options.header.type = HAYLEN_CORE_LIFETIMES_OPTIONS_TYPE;
@@ -45,7 +45,10 @@ HaylenResult SteamSession::start(const HaylenKernel* kernel, HaylenObject lifeti
     network = std::make_unique<SteamNetwork>(client);
     lobbies = std::make_unique<SteamLobbies>(client, group);
     account = std::make_unique<SteamAccount>(client, group);
-    addNetwork(kernel);
+    const HaylenResult joined = addNetwork(registries, error);
+    if (joined != HAYLEN_RESULT_OK) {
+        return joined;
+    }
 
     const HaylenResult hooked = addHook(kernel, error);
     return hooked == HAYLEN_RESULT_OK ? addHandlers(kernel, error) : hooked;
@@ -110,23 +113,31 @@ HaylenResult SteamSession::addHook(const HaylenKernel* kernel, HaylenError* erro
     return static_cast<const HaylenCoreStageHooksTable*>(hooks.table)->add(hooks.self, Contract::text("haylen.stage.platform"), &placement, {&kHookTable, this}, owner, &handle, error);
 }
 
-// An engine without the network context takes none of the network of Steam, and the rest of the plugin still runs.
-void SteamSession::addNetwork(const HaylenKernel* kernel) {
+// An engine without the network context takes none of the network of Steam, and the rest of the plugin still runs. A registry that refuses a part of it stops the app with the reason, which would otherwise find no match and not know why.
+HaylenResult SteamSession::addNetwork(const Registries& registries, HaylenError* error) {
     HaylenHandle handle = 0;
-    const HaylenObject transports = find(kernel, HAYLEN_NET_TRANSPORTS_SERVICE);
-    if (transports.table != nullptr) {
-        static_cast<const HaylenNetTransportsTable*>(transports.table)->add(transports.self, Contract::text("steam.Network"), {&SteamNetwork::kTable, network.get()}, owner, &handle, nullptr);
+    if (registries.transports.table != nullptr) {
+        const HaylenResult added = static_cast<const HaylenNetTransportsTable*>(registries.transports.table)->add(registries.transports.self, Contract::text("steam.Network"), {&SteamNetwork::kTable, network.get()}, owner, &handle, error);
+        if (added != HAYLEN_RESULT_OK) {
+            return added;
+        }
     }
 
-    const HaylenObject matchmakers = find(kernel, HAYLEN_NET_MATCHMAKERS_SERVICE);
-    if (matchmakers.table != nullptr) {
-        static_cast<const HaylenNetMatchmakersTable*>(matchmakers.table)->add(matchmakers.self, Contract::text("steam.Lobbies"), {&SteamLobbies::kTable, lobbies.get()}, owner, &handle, nullptr);
+    if (registries.matchmakers.table != nullptr) {
+        const HaylenResult added = static_cast<const HaylenNetMatchmakersTable*>(registries.matchmakers.table)->add(registries.matchmakers.self, Contract::text("steam.Lobbies"), {&SteamLobbies::kTable, lobbies.get()}, owner, &handle, error);
+        if (added != HAYLEN_RESULT_OK) {
+            return added;
+        }
     }
 
-    const HaylenObject authenticators = find(kernel, HAYLEN_NET_AUTHENTICATORS_SERVICE);
-    if (authenticators.table != nullptr) {
-        static_cast<const HaylenNetAuthenticatorsTable*>(authenticators.table)->add(authenticators.self, Contract::text("steam.Account"), {&SteamAccount::kTable, account.get()}, owner, &handle, nullptr);
+    if (registries.authenticators.table != nullptr) {
+        const HaylenResult added = static_cast<const HaylenNetAuthenticatorsTable*>(registries.authenticators.table)->add(registries.authenticators.self, Contract::text("steam.Account"), {&SteamAccount::kTable, account.get()}, owner, &handle, error);
+        if (added != HAYLEN_RESULT_OK) {
+            return added;
+        }
     }
+
+    return HAYLEN_RESULT_OK;
 }
 
 // A call that Steam cannot serve answers with the reason, and a value that the plugin cannot read answers as an invalid call.

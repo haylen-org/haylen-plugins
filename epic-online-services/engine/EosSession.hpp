@@ -28,12 +28,19 @@ class EosSession final {
   public:
     static constexpr std::array<std::string_view, 2> kMethods{"status", "forgetSignIn"};
 
+    // The registries of the network of the engine, each empty in an app without the network context.
+    struct Registries {
+        HaylenObject transports{};
+        HaylenObject matchmakers{};
+        HaylenObject authenticators{};
+    };
+
     EosSession(EosClient& value, EpicOnlineServicesBridge events);
     EosSession(const EosSession&) = delete;
     EosSession& operator=(const EosSession&) = delete;
     ~EosSession();
 
-    HaylenResult start(const HaylenKernel* kernel, HaylenObject lifetimeService, HaylenError* error);
+    HaylenResult start(const HaylenKernel* kernel, HaylenObject lifetimeService, const Registries& registries, HaylenError* error);
 
   private:
     // The events of the engine that the SDK of a phone or a tablet hears.
@@ -48,7 +55,7 @@ class EosSession final {
     [[nodiscard]] std::vector<std::string> getMethods() const;
     HaylenResult addHandlers(const HaylenKernel* kernel, HaylenError* error);
     HaylenResult addHook(const HaylenKernel* kernel, HaylenError* error);
-    void addNetwork(const HaylenKernel* kernel);
+    HaylenResult addNetwork(const Registries& registries, HaylenError* error);
     void addLifecycle(const HaylenKernel* kernel);
     void handle(const HaylenPlatformNativeCallsCall& call);
     void run(std::string_view method, const nlohmann::json& params, const EosReply& reply);

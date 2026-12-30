@@ -22,7 +22,7 @@ EosSession::~EosSession() {
     }
 }
 
-HaylenResult EosSession::start(const HaylenKernel* kernel, HaylenObject lifetimeService, HaylenError* error) {
+HaylenResult EosSession::start(const HaylenKernel* kernel, HaylenObject lifetimeService, const Registries& registries, HaylenError* error) {
     lifetimes = lifetimeService;
     HaylenCoreLifetimesOptions options{};
     options.header.type = HAYLEN_CORE_LIFETIMES_OPTIONS_TYPE;
@@ -36,8 +36,11 @@ HaylenResult EosSession::start(const HaylenKernel* kernel, HaylenObject lifetime
     network = std::make_unique<EosNetwork>(client);
     lobbies = std::make_unique<EosLobbies>(client, group);
     account = std::make_unique<EosAccount>(client, bridge);
-    addNetwork(kernel);
     addLifecycle(kernel);
+    const HaylenResult joined = addNetwork(registries, error);
+    if (joined != HAYLEN_RESULT_OK) {
+        return joined;
+    }
 
     const HaylenResult hooked = addHook(kernel, error);
     return hooked == HAYLEN_RESULT_OK ? addHandlers(kernel, error) : hooked;
@@ -99,23 +102,31 @@ HaylenResult EosSession::addHook(const HaylenKernel* kernel, HaylenError* error)
     return static_cast<const HaylenCoreStageHooksTable*>(hooks.table)->add(hooks.self, Contract::text("haylen.stage.platform"), &placement, {&kHookTable, this}, owner, &handle, error);
 }
 
-// An engine without the network context takes none of the network of the service, and the rest of the plugin still runs.
-void EosSession::addNetwork(const HaylenKernel* kernel) {
+// An engine without the network context takes none of the network of the service, and the rest of the plugin still runs. A registry that refuses a part of it stops the app with the reason, which would otherwise find no match and not know why.
+HaylenResult EosSession::addNetwork(const Registries& registries, HaylenError* error) {
     HaylenHandle handle = 0;
-    const HaylenObject transports = find(kernel, HAYLEN_NET_TRANSPORTS_SERVICE);
-    if (transports.table != nullptr) {
-        static_cast<const HaylenNetTransportsTable*>(transports.table)->add(transports.self, Contract::text("epic-online-services.Network"), {&EosNetwork::kTable, network.get()}, owner, &handle, nullptr);
+    if (registries.transports.table != nullptr) {
+        const HaylenResult added = static_cast<const HaylenNetTransportsTable*>(registries.transports.table)->add(registries.transports.self, Contract::text("epic-online-services.Network"), {&EosNetwork::kTable, network.get()}, owner, &handle, error);
+        if (added != HAYLEN_RESULT_OK) {
+            return added;
+        }
     }
 
-    const HaylenObject matchmakers = find(kernel, HAYLEN_NET_MATCHMAKERS_SERVICE);
-    if (matchmakers.table != nullptr) {
-        static_cast<const HaylenNetMatchmakersTable*>(matchmakers.table)->add(matchmakers.self, Contract::text("epic-online-services.Lobbies"), {&EosLobbies::kTable, lobbies.get()}, owner, &handle, nullptr);
+    if (registries.matchmakers.table != nullptr) {
+        const HaylenResult added = static_cast<const HaylenNetMatchmakersTable*>(registries.matchmakers.table)->add(registries.matchmakers.self, Contract::text("epic-online-services.Lobbies"), {&EosLobbies::kTable, lobbies.get()}, owner, &handle, error);
+        if (added != HAYLEN_RESULT_OK) {
+            return added;
+        }
     }
 
-    const HaylenObject authenticators = find(kernel, HAYLEN_NET_AUTHENTICATORS_SERVICE);
-    if (authenticators.table != nullptr) {
-        static_cast<const HaylenNetAuthenticatorsTable*>(authenticators.table)->add(authenticators.self, Contract::text("epic-online-services.Account"), {&EosAccount::kTable, account.get()}, owner, &handle, nullptr);
+    if (registries.authenticators.table != nullptr) {
+        const HaylenResult added = static_cast<const HaylenNetAuthenticatorsTable*>(registries.authenticators.table)->add(registries.authenticators.self, Contract::text("epic-online-services.Account"), {&EosAccount::kTable, account.get()}, owner, &handle, error);
+        if (added != HAYLEN_RESULT_OK) {
+            return added;
+        }
     }
+
+    return HAYLEN_RESULT_OK;
 }
 
 // The SDK of a phone or a tablet asks the app to say when it goes to the background and when the network comes and goes.

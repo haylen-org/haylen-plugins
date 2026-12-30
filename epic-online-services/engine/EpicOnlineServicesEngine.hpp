@@ -43,8 +43,9 @@ class EpicOnlineServicesEngine final {
     HaylenObject logs{};
     HaylenObject parameters{};
     EpicOnlineServicesBridge::Services services{};
-    std::array<HaylenServiceRequirement, 4> requirements{};
+    std::array<HaylenServiceRequirement, 7> requirements{};
     std::optional<EosSettings> settings;
+    EosSession::Registries registries;
     std::unique_ptr<EosSession> session;
 };
 

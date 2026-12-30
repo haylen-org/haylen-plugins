@@ -38,8 +38,9 @@ class SteamEngine final {
     HaylenObject logs{};
     HaylenObject parameters{};
     SteamBridge::Services services{};
-    std::array<HaylenServiceRequirement, 5> requirements{};
+    std::array<HaylenServiceRequirement, 8> requirements{};
     std::array<HaylenServiceProvision, 1> provisions{};
+    SteamSession::Registries registries;
     std::unique_ptr<SteamSession> session;
 };
 

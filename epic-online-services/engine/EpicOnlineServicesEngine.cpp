@@ -5,6 +5,7 @@
 #include "Contract.hpp"
 #include "haylen/contract/c/HaylenContractVersion.h"
 #include "haylen/contract/c/HaylenCore.h"
+#include "haylen/contract/c/HaylenNet.h"
 #include "haylen/contract/c/HaylenPlatform.h"
 
 extern "C" HAYLEN_PLUGIN_EXPORT HaylenResult haylen_plugin_epic_online_services_process(const HaylenKernel* kernel, HaylenPluginDefinition* definition) {
@@ -16,11 +17,15 @@ namespace epic_online_services_plugin {
 
 HaylenResult EpicOnlineServicesEngine::define(HaylenPluginDefinition* definition) {
     auto part = std::make_unique<EpicOnlineServicesEngine>();
+    constexpr std::uint32_t kNetwork = HAYLEN_REQUIREMENT_ENGINE | HAYLEN_REQUIREMENT_OPTIONAL;
     part->requirements = {{
         {.service = Contract::text(HAYLEN_CORE_LIFETIMES_SERVICE), .flags = 0, .resolved = &part->lifetimes},
         {.service = Contract::text(HAYLEN_CORE_LOG_SERVICE), .flags = 0, .resolved = &part->logs},
         {.service = Contract::text(HAYLEN_CORE_PLUGIN_PARAMETERS_SERVICE), .flags = 0, .resolved = &part->parameters},
         {.service = Contract::text(HAYLEN_PLATFORM_NATIVE_REPLIES_SERVICE), .flags = 0, .resolved = &part->services.replies},
+        {.service = Contract::text(HAYLEN_NET_TRANSPORTS_SERVICE), .flags = kNetwork, .resolved = &part->registries.transports},
+        {.service = Contract::text(HAYLEN_NET_MATCHMAKERS_SERVICE), .flags = kNetwork, .resolved = &part->registries.matchmakers},
+        {.service = Contract::text(HAYLEN_NET_AUTHENTICATORS_SERVICE), .flags = kNetwork, .resolved = &part->registries.authenticators},
     }};
 
     *definition = {};
@@ -75,7 +80,7 @@ HaylenResult EpicOnlineServicesEngine::start(void* self, const HaylenKernel* ker
             part->startClient();
         }
         part->session = std::make_unique<EosSession>(part->client, EpicOnlineServicesBridge(part->services));
-        return part->session->start(kernel, part->lifetimes, error);
+        return part->session->start(kernel, part->lifetimes, part->registries, error);
     });
 }
 

@@ -16,6 +16,9 @@
         "scaling": "expand"
     },
     "clearColor": "#FF101418",
+    "engine": {
+        "remove": ["haylen.gltf", "haylen.navigation3d"]
+    },
     "plugins": {
         "epic-online-services": {
             "path": "..",
