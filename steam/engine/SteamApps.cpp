@@ -48,7 +48,9 @@ SteamApps::Json SteamApps::getStatus() const {
     status["language"] = steam.apps->GetCurrentGameLanguage();
     status["country"] = steam.utils->GetIPCountry();
     status["buildId"] = steam.apps->GetAppBuildId();
-    status["steamDeck"] = steam.utils->IsSteamRunningOnSteamDeck();
+    status["hardware"] = getName(kHardware, static_cast<std::size_t>(steam.utils->IsRunningOnSteamHardware()));
+    status["defaultSettings"] = getName(kDefaultSettings, static_cast<std::size_t>(steam.utils->GetSteamHardwareDefaultConfig()));
+    status["proton"] = steam.utils->IsRunningUnderProton();
     status["bigPicture"] = steam.utils->IsSteamInBigPictureMode();
     status["overlayEnabled"] = steam.utils->IsOverlayEnabled();
     status["cloudEnabled"] = steam.storage->IsCloudEnabledForAccount() && steam.storage->IsCloudEnabledForApp();

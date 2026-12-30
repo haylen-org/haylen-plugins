@@ -63,7 +63,7 @@ SteamWorkshop::Json SteamWorkshop::getItems() const {
 SteamWorkshop::Json SteamWorkshop::describe(PublishedFileId_t item) const {
     ISteamUGC* workshop = client.getInterfaces().workshop;
     const std::uint32_t state = workshop->GetItemState(item);
-    std::uint64_t size = 0;
+    uint64 size = 0;
     std::uint32_t time = 0;
     std::array<char, 1024> folder{};
     const bool installed = (state & k_EItemStateInstalled) != 0 && workshop->GetItemInstallInfo(item, &size, folder.data(), static_cast<std::uint32_t>(folder.size()), &time);
@@ -129,7 +129,7 @@ void SteamWorkshop::mount(PublishedFileId_t item, const SteamReply& reply) {
         return;
     }
 
-    std::uint64_t size = 0;
+    uint64 size = 0;
     std::uint32_t time = 0;
     std::array<char, 1024> folder{};
     if (!client.getInterfaces().workshop->GetItemInstallInfo(item, &size, folder.data(), static_cast<std::uint32_t>(folder.size()), &time)) {

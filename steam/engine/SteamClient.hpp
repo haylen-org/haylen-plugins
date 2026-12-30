@@ -112,6 +112,9 @@ class SteamClient final {
     // The Steam app id of the parameter `appId`, which the start of the API and the relaunch through Steam take.
     [[nodiscard]] static std::optional<AppId_t> readAppId(const HaylenVariant& parameters, std::string& failure);
 
+    // Tells the person why Steam did not start and what to do, with what Steam itself said.
+    [[nodiscard]] static std::string describe(ESteamAPIInitResult code, std::string_view message);
+
     [[nodiscard]] bool resolve();
     [[nodiscard]] static std::string getVersions();
     void findInterfaces();

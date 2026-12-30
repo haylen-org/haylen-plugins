@@ -37,8 +37,9 @@ SteamClient::Start SteamClient::start(const HaylenVariant& parameters, std::stri
 
     SteamErrMsg message{};
     const std::string versions = getVersions();
-    if (init(versions.c_str(), &message) != k_ESteamAPIInitResult_OK) {
-        reason = "Steam did not start: " + std::string(message) + " Start the app from Steam, or run it with \"haylen app run\", which names the app to Steam.";
+    const ESteamAPIInitResult initialized = init(versions.c_str(), &message);
+    if (initialized != k_ESteamAPIInitResult_OK) {
+        reason = describe(initialized, message);
         failure = reason;
         return Start::Unavailable;
     }
@@ -50,6 +51,14 @@ SteamClient::Start SteamClient::start(const HaylenVariant& parameters, std::stri
     interfaces.input->Init(true);
     running = true;
     return Start::Running;
+}
+
+std::string SteamClient::describe(ESteamAPIInitResult code, std::string_view message) {
+    if (code == k_ESteamAPIInitResult_VersionMismatch) {
+        return "The Steam client of this machine is older than the app needs. Update Steam and start the app again.";
+    }
+
+    return "Steam did not start with the app. Start the Steam client, sign in with a user who owns the app and start the app from there, or run it with \"haylen app run\", which names the app to Steam. Steam said: \"" + std::string(message.substr(0, message.find_last_not_of(".\n ") + 1)) + "\".";
 }
 
 void SteamClient::shutdown() {

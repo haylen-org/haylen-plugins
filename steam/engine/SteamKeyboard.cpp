@@ -13,8 +13,7 @@ bool SteamKeyboard::shows() const {
         return false;
     }
 
-    const SteamClient::Interfaces& steam = client.getInterfaces();
-    return steam.utils->IsSteamRunningOnSteamDeck() || steam.utils->IsSteamInBigPictureMode();
+    return client.getInterfaces().utils->IsSteamInBigPictureMode();
 }
 
 EFloatingGamepadTextInputMode SteamKeyboard::getMode(std::uint32_t kind) {

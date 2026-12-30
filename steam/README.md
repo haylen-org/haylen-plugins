@@ -1,6 +1,6 @@
 # 🎮 Steam
 
-The Steam plugin for [Haylen](https://github.com/haylen-org/haylen) apps brings Steamworks to the Windows, macOS and Linux builds of an app that ships on Steam. Steam starts the app, or the plugin asks Steam to start it again through itself, and the overlay of Steam shows over the app. The app unlocks achievements, keeps stats, posts scores to leaderboards, saves files in Steam Cloud, shows its state to friends with rich presence, checks its downloadable content and mounts the items of the Workshop over its package. Steam Input serves the actions of the app, the floating keyboard of the Steam Deck opens for the text fields of the UI, and the matches of `haylen.net` run through the network and the lobbies of Steam.
+The Steam plugin for [Haylen](https://github.com/haylen-org/haylen) apps brings Steamworks to the Windows, macOS and Linux builds of an app that ships on Steam. Steam starts the app, or the plugin asks Steam to start it again through itself, and the overlay of Steam shows over the app. The app unlocks achievements, keeps stats, posts scores to leaderboards, saves files in Steam Cloud, shows its state to friends with rich presence, checks its downloadable content and mounts the items of the Workshop over its package. Steam Input serves the actions of the app, the floating keyboard of Steam opens for the text fields of the UI in Big Picture, and the matches of `haylen.net` run through the network and the lobbies of Steam.
 
 | Platform | Native part | Steamworks |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ An app that ships on Steam and on other stores lists the plugin in a build profi
 
 ## Setup
 
-- **Not built with the real SDK yet.** The code of the lobbies and of the sign-in follows the contract of Haylen and the public documentation of Steamworks. No build with the Steamworks SDK and no match over Steam has run on it so far, so build it and play a match between two accounts before you ship.
+- **What is checked.** The engine part builds without warnings with Steamworks SDK 1.65 on Windows, Linux and macOS, and an app with it starts there without the Steam client and answers why Steam is not there. The sign-in, the overlay, the lobbies and a match over Steam need the client with an account that owns the app, and nobody has run them yet. Play a match between two accounts before you ship.
 - **The Steamworks SDK.** Valve hands the SDK only to the partners that sign in to Steamworks, so no repository holds it. Download it from [the downloads of Steamworks](https://partner.steamgames.com/downloads/list), unpack it and set the environment variable `STEAMWORKS_SDK_DIR` to its folder `sdk`, which holds `public` and `redistributable_bin`. Every build of the app reads the SDK from that variable, the machine of each developer and the machines of continuous integration alike, and a build without it stops with a sentence that names the variable and the page of the downloads. The path never goes into `haylen.json`, since it belongs to the machine.
 - **The library of Steam.** The engine part compiles against the headers of the SDK and loads the Steam API library when the app starts. On Windows and Linux the build step `steamFiles` of the plugin copies the library of the SDK next to the executable of every build, and on macOS a build phase of the Xcode project copies it into the folder `Frameworks` of the app and signs it with the identity of the app. The desktop player takes the library next to the engine part that it loads. An app whose folder lacks the library still runs, and `steam.statusAsync` answers why Steam is not there.
 - **The app id.** The engine part reads `appId` through the service `haylen.core.PluginParameters` of the engine as the process starts, before any package opens, and hands it to the Steamworks SDK: to `SteamAPI_RestartAppIfNecessary` in every run but a Debug run, which answers whether Steam started the app, and to the variables `SteamAppId` and `SteamGameId` in a Debug run, as the SDK reads them. An `appId` that is not a whole number above 0 that fits 32 bits leaves the app without Steam, and `steam.statusAsync` answers the parameter and what it needs.
@@ -73,12 +73,21 @@ Every function that ends in `Async` returns a promise and takes a last table of 
 
 | Function | Answer |
 | --- | --- |
-| `steam.statusAsync()` | `{available, reason}` while Steam did not start, and otherwise `{available = true, appId, user = {id, name, loggedOn}, language, country, buildId, steamDeck, bigPicture, overlayEnabled, cloudEnabled}`. |
+| `steam.statusAsync()` | `{available, reason}` while Steam did not start, and otherwise `{available = true, appId, user = {id, name, loggedOn}, language, country, buildId, hardware, defaultSettings, proton, bigPicture, overlayEnabled, cloudEnabled}`. |
 | `steam.ownsAppAsync(appId)` | Whether the user owns the app or the downloadable content of the whole number `appId`. |
 | `steam.dlcAsync()` | The list of the downloadable content of the app, each `{appId, name, available, owned, installed}`. |
 | `steam.installDlcAsync(appId)`, `steam.uninstallDlcAsync(appId)` | `true` once Steam started to install or remove the content. |
 | `steam.setNotificationPositionAsync(position)` | `true`, with the corner of the notifications of Steam: `'topLeft'`, `'topRight'`, `'bottomLeft'` or `'bottomRight'`, the default. |
-| `steam.setFloatingKeyboardAsync(enabled)` | `true`. The floating keyboard of Steam opens for the text fields of the UI on a Steam Deck and in Big Picture, unless the app turns it off with `false`. |
+| `steam.setFloatingKeyboardAsync(enabled)` | `true`. The floating keyboard of Steam opens for the text fields of the UI in Big Picture, which is also how a Steam Deck plays games, unless the app turns it off with `false`. |
+
+The fields of `steam.statusAsync` about the machine:
+
+| Field | Value |
+| --- | --- |
+| `hardware` | The hardware of Steam that runs the app: `'steamDeck'`, `'steamMachine'` or `'steamFrame'`, `'none'` on any other machine and `'other'` on hardware that is newer than the SDK of the build. Steam asks apps to read it for statistics and support alone. |
+| `defaultSettings` | The settings that the app starts with on this machine: `'low'`, `'medium'`, `'high'` or `'max'` for one of its presets, `'steamDeck'`, `'steamMachine'` or `'steamFrame'` for settings made for that hardware, `'none'` where Steam knows none and `'other'` for a value that is newer than the SDK of the build. The page of the app in Steamworks changes it for each kind of hardware. |
+| `proton` | Whether the Windows build runs on Linux through Proton. |
+| `bigPicture` | Whether Steam runs in Big Picture, as it does while a Steam Deck plays games. |
 
 ### Achievements and stats
 
@@ -201,7 +210,7 @@ return scene
 | Platform | What it does |
 | --- | --- |
 | Windows and Linux | Everything above. A Linux build for ARM computers takes the library of the SDK for them, which the newest SDKs hold. |
-| macOS | Everything above. The floating keyboard opens only in Big Picture, since a Mac is no Steam Deck. |
+| macOS | Everything above. |
 
 ## Limits
 

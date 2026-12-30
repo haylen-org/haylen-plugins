@@ -28,6 +28,7 @@ class SteamEngineTest : public testing::Test {
     static constexpr std::string_view kMissingAppId = "The parameter \"appId\" of the plugin \"steam\" holds no Steam app id. Give it the app id that Steamworks shows on the page of the app, a whole number such as 480, in \"haylen.json\".";
 
     void SetUp() override {
+        lifetimes.answers.create = [](const haylen::core::LifetimesClient::Options&) { return HaylenOwner{7}; };
         // clang-format off
         log.answers.write = [this](const haylen::core::LogClient::Record& record) {
             if (record.level == haylen::core::LogClient::Level::Warning) {

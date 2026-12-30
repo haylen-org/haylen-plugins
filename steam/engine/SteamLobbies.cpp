@@ -65,7 +65,7 @@ HaylenResult SteamLobbies::joinLobby(void* self, HaylenString lobby, HaylenCallb
         }
 
         const std::string_view text = Contract::view(lobby);
-        std::uint64_t id = 0;
+        uint64 id = 0;
         const auto [end, failure] = std::from_chars(text.data(), text.data() + text.size(), id);
         if (failure != std::errc() || end != text.data() + text.size() || !CSteamID(id).IsLobby()) {
             return Contract::fail(error, HAYLEN_RESULT_INVALID, "The id \"" + std::string(text) + "\" names no Steam lobby. A Steam lobby takes the id that its host, a search or an invitation gives.");

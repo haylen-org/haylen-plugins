@@ -1,9 +1,9 @@
 {
-    "contract": 611,
+    "contract": 618,
     "id": "steam",
     "name": "Steam",
     "version": "1.0.0",
-    "description": "Steamworks on Windows, macOS and Linux: the start of the app through Steam, the overlay, achievements, stats, leaderboards, Steam Cloud, rich presence, downloadable content, the Workshop as content that the app mounts, Steam Input as the source of actions, the floating keyboard of the Steam Deck, and the network and the lobbies of Steam for the matches of haylen.net.",
+    "description": "Steamworks on Windows, macOS and Linux: the start of the app through Steam, the overlay, achievements, stats, leaderboards, Steam Cloud, rich presence, downloadable content, the Workshop as content that the app mounts, Steam Input as the source of actions, the floating keyboard of Steam, and the network and the lobbies of Steam for the matches of haylen.net.",
     "platforms": ["macos", "windows", "linux"],
     "parts": {
         "lua": {},

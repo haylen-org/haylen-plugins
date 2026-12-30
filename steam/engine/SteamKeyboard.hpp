@@ -9,7 +9,7 @@
 
 namespace steam_plugin {
 
-// Wraps the text input of the platform, so a field that starts editing on a Steam Deck or in the Big Picture mode of Steam opens the floating keyboard of Steam over the rest of the field, whose keys reach the text input of the platform as typed text. Everything else goes to the text input that it wraps, and an app turns the keyboard off with `steam.setFloatingKeyboardAsync(false)`.
+// Wraps the text input of the platform, so a field that starts editing in the Big Picture mode of Steam, which is also how a Steam Deck plays games, opens the floating keyboard of Steam over the rest of the field, whose keys reach the text input of the platform as typed text. Everything else goes to the text input that it wraps, and an app turns the keyboard off with `steam.setFloatingKeyboardAsync(false)`.
 class SteamKeyboard final {
   public:
     static const HaylenPlatformTextInputTable kTable;

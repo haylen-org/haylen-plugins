@@ -27,13 +27,13 @@ class Extension:
 
     @staticmethod
     def place(start: dict) -> None:
-        product = pathlib.Path(start["request"]["product"])
+        program_folder = pathlib.Path(start["request"]["executable"]).parent
         folder, name = Extension.library(start["target"])
         sdk = os.environ.get("STEAMWORKS_SDK_DIR", "")
         source = pathlib.Path(sdk) / "redistributable_bin" / folder / name
         if not sdk or not source.is_file():
             raise ValueError(f'The Steam plugin needs the Steamworks SDK. Download it from {Extension.DOWNLOAD}, unpack it and set the environment variable "STEAMWORKS_SDK_DIR" to its folder "sdk".')
-        shutil.copy2(source, product / name)
+        shutil.copy2(source, program_folder / name)
         Extension.write({"message": "log", "level": "info", "text": f"Placed the Steam API library {name} next to the app."})
 
     @staticmethod

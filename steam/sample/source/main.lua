@@ -51,7 +51,7 @@ function Sample:showStatus()
         if not status.available then
             return 'Steam is not there: ' .. status.reason
         end
-        return string.format('Steam runs app %d for %s, in "%s", on a Steam Deck: %s.', status.appId, status.user.name, status.language, tostring(status.steamDeck))
+        return string.format('Steam runs app %d for %s, in "%s", on the hardware "%s".', status.appId, status.user.name, status.language, status.hardware)
     end)
 end
 

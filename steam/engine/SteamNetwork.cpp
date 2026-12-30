@@ -28,7 +28,7 @@ HaylenResult SteamNetwork::open(void* self, uint32_t role, HaylenVariant options
             }
         }
 
-        std::uint64_t id = 0;
+        uint64 id = 0;
         const auto [end, failure] = std::from_chars(text.data(), text.data() + text.size(), id);
         if (text.empty() || failure != std::errc() || end != text.data() + text.size() || !CSteamID(id).IsLobby()) {
             return Contract::fail(error, HAYLEN_RESULT_INVALID, "The transport \"steam.Network\" takes the option \"lobby\" with the id of a Steam lobby that the user entered.");
